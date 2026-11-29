@@ -60,15 +60,17 @@ export function makeResizeObserver<T extends Element>(
  * Create resize observer instance, listening for changes to size of the reactive {@link targets} array.
  *
  * @param targets Elements to be observed. Can be a reactive signal or store top-level array.
+ * An accessor has to be reactive - such as a signal set from a `ref` - because the targets are
+ * read in an effect, which runs before the JSX assigns a plain `let` variable.
  * @param onResize - Function handler to trigger on element resize
  *
  * @example
  * ```tsx
- * let ref
- * createResizeObserver(() => ref, ({ width, height }, el) => {
- *   if (el === ref) console.log(width, height)
+ * const [el, setEl] = createSignal<HTMLDivElement>()
+ * createResizeObserver(el, ({ width, height }, target) => {
+ *   if (target === el()) console.log(width, height)
  * });
- * <div ref={ref}/>
+ * <div ref={setEl}/>
  * ```
  */
 export function createResizeObserver<T extends Element>(
@@ -310,7 +312,9 @@ export function getElementSize(target: Element | false | undefined | null): Null
 
 /**
  * Creates a reactive store-like object of current width/height and clientWidth/clientHeight dimensions of {@link target} element.
- * @param target html element to track the size of. Can be a reactive signal.
+ * @param target html element to track the size of. Can be a reactive signal - and an accessor
+ * has to be reactive, such as a signal set from a `ref`, because it is read in an effect,
+ * which runs before the JSX assigns a plain `let` variable.
  * @returns `{ width: number, height: number, clientWidth: number, clientHeight: number }`
  * @example
  * const size = createElementSize(document.body);

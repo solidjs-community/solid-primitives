@@ -104,18 +104,18 @@ Disposes automatically itself with it's parent reactive owner.
 ### How to use it
 
 ```tsx
+import { createSignal } from "solid-js";
 import { createResizeObserver } from "@solid-primitives/resize-observer";
 
-let ref!: HTMLDivElement;
+// a signal ref - the targets are read in an effect, which runs before the JSX
+// assigns a plain `let` variable, so a non-reactive `let` would never be observed
+const [el, setEl] = createSignal<HTMLDivElement>();
 
-// can use onSettled if the target variable isn't yet populated
-onSettled(() => {
-  createResizeObserver(ref, ({ width, height }, el) => {
-    if (el === ref) console.log(width, height);
-  });
+createResizeObserver(el, ({ width, height }, target) => {
+  if (target === el()) console.log(width, height);
 });
 
-<div ref={ref} />;
+<div ref={setEl} />;
 ```
 
 #### Reactive targets
