@@ -1,5 +1,12 @@
 # @solid-primitives/date
 
+## 3.0.2
+
+### Patch Changes
+
+- Updated dependencies [1d8ac20]
+  - @solid-primitives/timer@2.0.0
+
 ## 3.0.1
 
 ### Patch Changes
