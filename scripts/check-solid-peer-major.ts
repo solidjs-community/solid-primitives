@@ -58,17 +58,32 @@ function resolvePeer(
   return spec?.startsWith("catalog:") ? catalog["solid-js"] : spec;
 }
 
-/** Reads the `catalogs.peer` entries of pnpm-workspace.yaml (no YAML parser needed). */
-function readPeerCatalog(): Record<string, string> {
-  const text = fs.readFileSync(path.join(repoRoot, "pnpm-workspace.yaml"), "utf8");
-  const block = text.match(/^catalogs:\n(?:[ ]+.*\n?)*?[ ]+peer:\n((?:[ ]{4,}.*\n?)*)/m)?.[1] ?? "";
+/** Reads the `catalogs.peer` entries of a pnpm-workspace.yaml (no YAML parser needed). */
+export function parsePeerCatalog(yaml: string): Record<string, string> {
+  const lines = yaml.split("\n");
+  const unquote = (value: string) => value.replace(/^['"]|['"]$/g, "");
   const entries: Record<string, string> = {};
-  for (const line of block.split("\n")) {
-    const m = line.match(/^\s+'?([^':]+)'?:\s*'?([^'\s]+)'?\s*$/);
-    if (m) entries[m[1]!] = m[2]!;
+  let inCatalogs = false;
+  let inPeer = false;
+  for (const line of lines) {
+    const text = line.trim();
+    if (!text) continue;
+    const indent = line.length - line.trimStart().length;
+    if (indent === 0) {
+      inCatalogs = text === "catalogs:";
+      inPeer = false;
+    } else if (inCatalogs && indent === 2) {
+      inPeer = text === "peer:";
+    } else if (inPeer && indent >= 4) {
+      const colon = text.indexOf(":");
+      if (colon > 0) entries[unquote(text.slice(0, colon))] = unquote(text.slice(colon + 1).trim());
+    }
   }
   return entries;
 }
+
+const readPeerCatalog = () =>
+  parsePeerCatalog(fs.readFileSync(path.join(repoRoot, "pnpm-workspace.yaml"), "utf8"));
 
 function readPendingBumps(): Map<string, string[]> {
   const dir = path.join(repoRoot, ".changeset");
@@ -86,7 +101,7 @@ function readPendingBumps(): Map<string, string[]> {
 
 async function fetchPublished(name: string): Promise<Published | undefined | "error"> {
   try {
-    const res = await fetch(`https://registry.npmjs.org/${name.replace("/", "%2f")}`, {
+    const res = await fetch(`https://registry.npmjs.org/${name.replaceAll("/", "%2f")}`, {
       headers: { accept: "application/vnd.npm.install-v1+json" },
       signal: AbortSignal.timeout(20_000),
     });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evaluate, majorOf, type Input } from "./check-solid-peer-major.ts";
+import { evaluate, majorOf, parsePeerCatalog, type Input } from "./check-solid-peer-major.ts";
 
 const base: Input = {
   name: "@solid-primitives/timer",
@@ -46,4 +46,28 @@ test("ignores packages without a solid-js peer on either side", () => {
     evaluate({ ...base, published: { version: "1.4.4", solidPeer: undefined } }),
     undefined,
   );
+});
+
+test("parsePeerCatalog reads only the peer catalog", () => {
+  const yaml = [
+    "packages:",
+    "  - packages/*",
+    "catalog:",
+    "  solid-js: ^1.9.0",
+    "catalogs:",
+    "  other:",
+    "    solid-js: ^9.0.0",
+    "  peer:",
+    "    solid-js: ^2.0.0",
+    "    '@solidjs/web': ^2.0.0",
+    "",
+    "onlyBuiltDependencies:",
+    "  - esbuild",
+  ].join("\n");
+  assert.deepEqual(parsePeerCatalog(yaml), { "solid-js": "^2.0.0", "@solidjs/web": "^2.0.0" });
+});
+
+test("parsePeerCatalog survives pathological whitespace", () => {
+  const yaml = "catalogs:\n" + " ".repeat(50_000) + "x";
+  assert.deepEqual(parsePeerCatalog(yaml), {});
 });
