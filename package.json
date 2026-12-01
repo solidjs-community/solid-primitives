@@ -30,6 +30,8 @@
     "jsr:sync-versions:check": "node --import=@nothing-but/node-resolve-ts ./scripts/sync-jsr-versions.ts --check",
     "update-readme": "node --import=@nothing-but/node-resolve-ts ./scripts/update-readme.ts",
     "measure": "node --import=@nothing-but/node-resolve-ts ./scripts/measure.ts",
+    "check:peer-major": "node --import=@nothing-but/node-resolve-ts ./scripts/check-solid-peer-major.ts",
+    "test:scripts": "node --import=@nothing-but/node-resolve-ts --test scripts/*.test.ts",
     "verify:manifests": "node --import=@nothing-but/node-resolve-ts ./scripts/verify-published-manifests.ts",
     "version": "changeset version && pnpm jsr:sync-versions && pnpm i --no-frozen-lockfile && git add .",
     "setup:trusted-publishing": "node --import=@nothing-but/node-resolve-ts ./scripts/setup-trusted-publishing.ts",

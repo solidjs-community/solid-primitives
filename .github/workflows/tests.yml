@@ -32,6 +32,9 @@ jobs:
       - name: Verify packed packages (manifests and built output)
         run: pnpm run verify:manifests
 
+      - name: Check solid-js peer changes ship as a major
+        run: pnpm run test:scripts && pnpm run check:peer-major
+
       - name: Lint
         # Will run the step even if build step failed
         if: success() || failure()
