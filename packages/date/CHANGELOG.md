@@ -1,5 +1,12 @@
 # @solid-primitives/date
 
+## 2.1.13
+
+### Patch Changes
+
+- Updated dependencies [f314eaa]
+  - @solid-primitives/timer@1.5.1
+
 ## 2.1.12
 
 ### Patch Changes
