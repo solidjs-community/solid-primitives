@@ -3,6 +3,7 @@ import {
   type Accessor,
   createEffect,
   createMemo,
+  createRenderEffect,
   createRoot,
   createSignal,
   flush,
@@ -63,6 +64,143 @@ describe("createPresence", () => {
       expect(second.isAnimating()).toBe(false);
       dispose();
     }));
+
+  it("unmounts a timer-only exit with zero duration in the same flush", () => {
+    const [show, setShow] = createSignal(true);
+    const [presence, dispose] = createRoot(
+      dispose => [createPresence(show, { transitionDuration: 0 }), dispose] as const,
+    );
+    try {
+      flush();
+      setShow(false);
+      flush();
+
+      expect(presence.isMounted()).toBe(false);
+      expect(presence.isExiting()).toBe(false);
+      presence.done();
+      presence.done();
+      flush();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("renders only the incoming panel during its enter reflow", () => {
+    const [active, setActive] = createSignal("foo");
+    const container = document.body.appendChild(document.createElement("div"));
+    const panels = ["foo", "bar"].map(id => {
+      const panel = document.createElement("div");
+      panel.id = id;
+      return panel;
+    });
+    const rendered: string[][] = [];
+    const reflows: string[][] = [];
+    const panelIds = () => Array.from(container.children, panel => panel.id);
+    const offsetHeight = vi.spyOn(document.body, "offsetHeight", "get").mockImplementation(() => {
+      reflows.push(panelIds());
+      return 0;
+    });
+    const dispose = createRoot(dispose => {
+      const presences = panels.map(panel =>
+        createPresence(() => active() === panel.id, { transitionDuration: 0 }),
+      );
+      createRenderEffect(
+        () => panels.filter((_, index) => presences[index]!.isMounted()),
+        mounted => {
+          container.replaceChildren(...mounted);
+          rendered.push(panelIds());
+        },
+      );
+      return dispose;
+    });
+    try {
+      flush();
+      expect(panelIds()).toEqual(["foo"]);
+      setActive("bar");
+      flush();
+
+      expect(reflows).toEqual([["bar"]]);
+      expect(panelIds()).toEqual(["bar"]);
+      expect(rendered.every(panels => panels.length <= 1)).toBe(true);
+    } finally {
+      dispose();
+      offsetHeight.mockRestore();
+      container.remove();
+    }
+  });
+
+  it.each([0, 50])(
+    "samples an exitDuration accessor at the start of a %i ms exit",
+    async duration => {
+      const [show, setShow] = createSignal(true);
+      const [exitDuration, setExitDuration] = createSignal(50 - duration);
+      const [presence, dispose] = createRoot(
+        dispose => [createPresence(show, { enterDuration: 0, exitDuration }), dispose] as const,
+      );
+      try {
+        flush();
+        setExitDuration(duration);
+        setShow(false);
+        flush();
+
+        const waitsForTimer = duration > 0;
+        expect(presence.isMounted()).toBe(waitsForTimer);
+        expect(presence.isExiting()).toBe(waitsForTimer);
+        setExitDuration(50 - duration);
+        flush();
+        expect(presence.isMounted()).toBe(waitsForTimer);
+        expect(presence.isExiting()).toBe(waitsForTimer);
+
+        if (waitsForTimer) {
+          await vi.advanceTimersByTimeAsync(duration - 1);
+          expect(presence.isMounted()).toBe(true);
+          await vi.advanceTimersByTimeAsync(1);
+          flush();
+          expect(presence.isMounted()).toBe(false);
+        }
+        expect(vi.getTimerCount()).toBe(0);
+      } finally {
+        dispose();
+      }
+    },
+  );
+
+  it("waits for an observable exit animation even with zero transition duration", async () => {
+    let finish!: VoidFunction;
+    const finished = new Promise<void>(resolve => (finish = resolve));
+    const element = document.body.appendChild(document.createElement("div"));
+    const getAnimations = vi.fn((): Animation[] => [{ finished } as unknown as Animation]);
+    Object.defineProperty(element, "getAnimations", { value: getAnimations });
+    const [show, setShow] = createSignal(true);
+    const [presence, dispose] = createRoot(
+      dispose =>
+        [
+          createPresence(show, { transitionDuration: 0, animations: true, element: () => element }),
+          dispose,
+        ] as const,
+    );
+    try {
+      flush();
+      setShow(false);
+      flush();
+
+      expect(getAnimations).toHaveBeenCalledWith({ subtree: true });
+      await vi.advanceTimersByTimeAsync(1);
+      expect(presence.isMounted()).toBe(true);
+      expect(presence.isExiting()).toBe(true);
+
+      getAnimations.mockReturnValue([]);
+      finish();
+      await vi.advanceTimersByTimeAsync(0);
+      flush();
+      expect(presence.isMounted()).toBe(false);
+      expect(presence.isExiting()).toBe(false);
+    } finally {
+      dispose();
+      element.remove();
+    }
+  });
 
   it("is animating if the initial render state is true and the initialEnter option is provided as true", () =>
     createRoot(dispose => {
@@ -326,38 +464,43 @@ describe("createPresence", () => {
     dispose();
   });
 
-  it("unmounts the old item before it mounts the next one", async () => {
-    const [data, setData] = createSignal<Data>("foo");
-    const transitionDuration = 150;
+  it.each([0, 150])(
+    "unmounts the old item before mounting the next after a %i ms exit",
+    async transitionDuration => {
+      const [data, setData] = createSignal<Data>("foo");
 
-    // what a consumer renders from: the committed values after every flush
-    const committed: Array<[boolean, Data | undefined]> = [];
-    let mountedItem!: Accessor<Data | undefined>;
-    const dispose = createRoot(d => {
-      let isMounted!: Accessor<boolean>;
-      ({ isMounted, mountedItem } = createPresence(data, { transitionDuration }));
-      createEffect(
-        () => [isMounted(), mountedItem()] as const,
-        ([mounted, item]) => void committed.push([mounted, item]),
-      );
-      return d;
-    });
-    flush();
+      // what a consumer renders from: the committed values after every flush
+      const committed: Array<[boolean, Data | undefined]> = [];
+      let mountedItem!: Accessor<Data | undefined>;
+      const dispose = createRoot(d => {
+        let isMounted!: Accessor<boolean>;
+        ({ isMounted, mountedItem } = createPresence(data, { transitionDuration }));
+        createEffect(
+          () => [isMounted(), mountedItem()] as const,
+          ([mounted, item]) => void committed.push([mounted, item]),
+        );
+        return d;
+      });
+      flush();
 
-    setData("bar");
-    flush();
-    await vi.advanceTimersByTimeAsync(transitionDuration + transitionTimeOffset);
-    expect(mountedItem()).toBe("bar");
-    // `<Show when={isMounted()}>` has to see the gap, otherwise it patches the old subtree in
-    // place instead of disposing it and creating a fresh one for the new item
-    const mountedStates = committed.map(([mounted]) => mounted);
-    const gap = mountedStates.indexOf(false);
-    expect(gap).toBeGreaterThan(0);
-    expect(committed[gap - 1]).toEqual([true, "foo"]);
-    expect(mountedStates.lastIndexOf(true)).toBeGreaterThan(gap);
-    expect(committed.at(-1)).toEqual([true, "bar"]);
-    dispose();
-  });
+      setData("bar");
+      flush();
+      if (transitionDuration > 0) {
+        await vi.advanceTimersByTimeAsync(transitionDuration);
+      }
+      await Promise.resolve();
+      flush();
+      expect(mountedItem()).toBe("bar");
+      // `<Show when={isMounted()}>` has to see the gap, otherwise it patches the old subtree in
+      // place instead of disposing it and creating a fresh one for the new item
+      expect(committed).toEqual([
+        [true, "foo"],
+        [false, "foo"],
+        [true, "bar"],
+      ]);
+      dispose();
+    },
+  );
 
   it("does not let an exit that was cancelled cut a later exit short", async () => {
     const [data, setData] = createSignal<Data>("foo");
@@ -1013,24 +1156,27 @@ describe("createPresence reactivity diagnostics", () => {
     expect(feedbackLoops(codes)).toEqual([]);
   });
 
-  it("does not feed its own writes back into itself when swapping or clearing the item", async () => {
-    const [item, setItem] = createSignal<string | undefined>("foo");
-    const codes = await withDiagnostics(async () => {
-      const dispose = createRoot(d => {
-        createPresence(item, { transitionDuration: 50 });
-        return d;
+  it.each([0, 50])(
+    "has no feedback loops when swapping or clearing after a %i ms exit",
+    async transitionDuration => {
+      const [item, setItem] = createSignal<string | undefined>("foo");
+      const codes = await withDiagnostics(async () => {
+        const dispose = createRoot(d => {
+          createPresence(item, { transitionDuration });
+          return d;
+        });
+        flush();
+        for (const next of ["bar", "baz", undefined, "foo", "bar", undefined]) {
+          setItem(next);
+          flush();
+          await vi.advanceTimersByTimeAsync(200);
+          flush();
+        }
+        dispose();
       });
-      flush();
-      for (const next of ["bar", "baz", undefined, "foo", "bar", undefined]) {
-        setItem(next);
-        flush();
-        await vi.advanceTimersByTimeAsync(200);
-        flush();
-      }
-      dispose();
-    });
-    expect(feedbackLoops(codes)).toEqual([]);
-  });
+      expect(feedbackLoops(codes)).toEqual([]);
+    },
+  );
 
   it("does not feed its own writes back into itself when transitions are ended with done()", async () => {
     const [item, setItem] = createSignal<string | undefined>("foo");
