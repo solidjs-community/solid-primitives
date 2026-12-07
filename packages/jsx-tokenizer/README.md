@@ -318,7 +318,7 @@ The `tokenData` function runs when the token component is created, under its JSX
 
 ## `resolveTokens`
 
-A function similar to Solid's [`children()`](https://www.solidjs.com/docs/latest#children). Resolves passed JSX structure, searching for tokens with the given tokenizer id.
+A function similar to Solid's [`children()`](https://docs.solidjs.com/). Resolves passed JSX structure, searching for tokens with the given tokenizer id.
 
 ```tsx repl
 import { render } from "@solidjs/web";
