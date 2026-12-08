@@ -1,5 +1,11 @@
 # @solid-primitives/presence
 
+## 1.1.1
+
+### Patch Changes
+
+- 24db629: Unmount timer-only zero-duration exits in the same reactive flush instead of deferring with `setTimeout(..., 0)`
+
 ## 1.1.0
 
 ### Minor Changes
