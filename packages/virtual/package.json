@@ -64,8 +64,6 @@
     "solid-js": "catalog:peer"
   },
   "devDependencies": {
-    "@babel/core": "catalog:",
-    "@solidjs/babel-plugin": "catalog:",
     "@solidjs/web": "catalog:",
     "solid-js": "catalog:peer"
   }

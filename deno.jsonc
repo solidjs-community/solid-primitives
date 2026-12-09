@@ -35,9 +35,8 @@
     "solid-js": "2.0.5",
     "@solidjs/web": "2.0.5",
     "@solidjs/signals": "2.0.5",
-    "@solidjs/babel-plugin": "2.0.4",
-    "@solidjs/vite-plugin": "3.0.1",
-    "@babel/core": "^7.29.7"
+    "@solidjs/compiler": "2.0.4",
+    "@solidjs/vite-plugin": "3.0.1"
   },
   "catalogs": {
     "peer": {

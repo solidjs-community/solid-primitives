@@ -34,30 +34,29 @@
  * hydrate pipeline — no custom harness of our own to second-guess.
  */
 
-import { transformAsync } from "@babel/core";
-import babelTypescript from "@babel/preset-typescript";
-import babelSolid from "@solidjs/babel-plugin";
+import { transformAsync } from "@solidjs/compiler";
+import { transformWithOxc } from "vite";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 async function compile(source: string, generate: "ssr" | "dom"): Promise<string> {
-  const result = await transformAsync(source, {
+  // Same pipeline as the package build (unplugin-solid): the Solid compiler leaves TypeScript
+  // syntax in place, so types are stripped from its output afterwards.
+  const { code } = await transformAsync(source, {
     filename: "hydration-app.tsx",
-    // Plugins run before presets, so the Solid plugin would see TS syntax; the typescript
-    // preset is a sibling visitor pass and strips types in the same traversal.
-    plugins: [[babelSolid, { moduleName: "@solidjs/web", generate, hydratable: true }]],
-    presets: [[babelTypescript, { isTSX: true, allExtensions: true }]],
-    ast: false,
-    sourceMaps: false,
-    configFile: false,
-    babelrc: false,
-    parserOpts: { plugins: ["jsx", "typescript"] },
+    moduleName: "@solidjs/web",
+    generate,
+    hydratable: true,
   });
-  if (!result?.code)
-    throw new Error("[hydration-harness] @solidjs/babel-plugin produced no output");
-  return result.code;
+  if (!code) throw new Error("[hydration-harness] @solidjs/compiler produced no output");
+  const stripped = await transformWithOxc(code, "hydration-app.tsx", {
+    lang: "tsx",
+    sourcemap: false,
+    target: "esnext",
+  });
+  return stripped.code;
 }
 
 type PreparedFixture = { html: string; domFile: string };
