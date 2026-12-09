@@ -1103,3 +1103,89 @@ describe("a layer whose targets are all detached", () => {
     expect(late.hasAttribute("aria-hidden")).toBe(false);
   });
 });
+
+describe("ignoreSelector", () => {
+  test("keeps matching elements and their path exposed, under both strategies", () => {
+    const toaster = el("div", { "data-top-layer": "" }, el("section"));
+    for (const strategy of ["aria-hidden", "inert"] as const) {
+      const cleanup = makeInertOthers(dialog, { ignoreSelector: "[data-top-layer]", strategy });
+      const attr = strategy === "inert" ? "inert" : "aria-hidden";
+      expect(app.hasAttribute(attr)).toBe(true);
+      expect(toaster.closest(`[${attr}]`)).toBeNull();
+      cleanup();
+    }
+  });
+
+  test("keeps a match nested in content added while open exposed", async () => {
+    const cleanup = makeInertOthers(dialog, { ignoreSelector: "[data-top-layer]" });
+    const portal = el("div");
+    const other = el("p", {}, portal);
+    const toaster = el("div", { "data-top-layer": "" }, portal);
+    await tick();
+    expect(toaster.closest("[aria-hidden]")).toBeNull();
+    expect(other.getAttribute("aria-hidden")).toBe("true");
+    cleanup();
+    expect(other.hasAttribute("aria-hidden")).toBe(false);
+  });
+
+  test("exposes a match added inside an already hidden branch", async () => {
+    const before = el("p", {}, app);
+    const cleanup = makeInertOthers(dialog, { ignoreSelector: "[data-top-layer]" });
+    expect(app.getAttribute("aria-hidden")).toBe("true");
+    const toaster = el("div", { "data-top-layer": "" }, app);
+    await tick();
+    expect(toaster.closest("[aria-hidden]")).toBeNull();
+    expect(before.getAttribute("aria-hidden")).toBe("true");
+    cleanup();
+  });
+
+  test("exposes an existing element that starts matching through a sibling change", async () => {
+    const exempt = el("div", { class: "exempt" }, app);
+    const cleanup = makeInertOthers(dialog, { ignoreSelector: ".marker + .exempt" });
+    expect(app.getAttribute("aria-hidden")).toBe("true");
+    const marker = document.createElement("div");
+    marker.className = "marker";
+    app.insertBefore(marker, exempt);
+    await tick();
+    expect(exempt.closest("[aria-hidden]")).toBeNull();
+    expect(marker.getAttribute("aria-hidden")).toBe("true");
+    cleanup();
+  });
+
+  test("a lower layer does not hide an upper layer's matches", () => {
+    const toaster = el("div", { "data-top-layer": "" });
+    const second = el("div", { id: "second" });
+    const lower = makeInertOthers(dialog);
+    const upper = makeInertOthers(second, { ignoreSelector: "[data-top-layer]" });
+    expect(toaster.hasAttribute("aria-hidden")).toBe(false);
+    expect(second.hasAttribute("aria-hidden")).toBe(false);
+    upper();
+    expect(toaster.getAttribute("aria-hidden")).toBe("true");
+    lower();
+  });
+
+  test("a match added inside a branch held by a lower layer too is exposed", async () => {
+    const second = el("div", { id: "second" });
+    const lower = makeInertOthers(dialog);
+    const upper = makeInertOthers(second, { ignoreSelector: "[data-top-layer]" });
+    expect(app.getAttribute("aria-hidden")).toBe("true");
+    const toaster = el("div", { "data-top-layer": "" }, app);
+    await tick();
+    expect(toaster.closest("[aria-hidden]")).toBeNull();
+    upper();
+    lower();
+  });
+
+  test("createInertOthers passes it through", async () => {
+    const toaster = el("div", { "data-top-layer": "" });
+    const dispose = createRoot(d => {
+      createInertOthers(() => dialog, true, { ignoreSelector: "[data-top-layer]" });
+      return d;
+    });
+    flush();
+    await tick();
+    expect(app.getAttribute("aria-hidden")).toBe("true");
+    expect(toaster.hasAttribute("aria-hidden")).toBe(false);
+    dispose();
+  });
+});
