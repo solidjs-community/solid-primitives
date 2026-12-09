@@ -253,18 +253,23 @@ function openLayer(
   const exposedSelector = [strategy === "aria-hidden" && LIVE_SELECTOR, ignoreSelector]
     .filter(Boolean)
     .join(",");
+  // The held branch a mutation happened in (the observed element itself or an ancestor of the target).
+  const branchOf = (node: Node | null): Element | undefined => {
+    for (; node; node = node.parentNode) if (held.has(node as Element)) return node as Element;
+  };
   const deepObserver = new MutationObserver(records => {
     if (disposed) return;
+    // Query the whole branch, not only the added nodes: a selector can depend on siblings or position
+    // (`.a + .b`, `:first-child`), so an addition or removal can make an existing element match.
     if (
       exposedSelector &&
-      records.some(record =>
-        Array.from(record.addedNodes).some(
-          node =>
-            node.nodeType === 1 &&
-            ((node as Element).matches(exposedSelector) ||
-              (node as Element).querySelector(exposedSelector) !== null),
-        ),
-      )
+      records.some(record => {
+        const branch = branchOf(record.target);
+        return (
+          !!branch &&
+          (branch.matches(exposedSelector) || branch.querySelector(exposedSelector) !== null)
+        );
+      })
     ) {
       layer.sweep();
       return;

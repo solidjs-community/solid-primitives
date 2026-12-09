@@ -1139,6 +1139,19 @@ describe("ignoreSelector", () => {
     cleanup();
   });
 
+  test("exposes an existing element that starts matching through a sibling change", async () => {
+    const exempt = el("div", { class: "exempt" }, app);
+    const cleanup = makeInertOthers(dialog, { ignoreSelector: ".marker + .exempt" });
+    expect(app.getAttribute("aria-hidden")).toBe("true");
+    const marker = document.createElement("div");
+    marker.className = "marker";
+    app.insertBefore(marker, exempt);
+    await tick();
+    expect(exempt.closest("[aria-hidden]")).toBeNull();
+    expect(marker.getAttribute("aria-hidden")).toBe("true");
+    cleanup();
+  });
+
   test("a lower layer does not hide an upper layer's matches", () => {
     const toaster = el("div", { "data-top-layer": "" });
     const second = el("div", { id: "second" });
