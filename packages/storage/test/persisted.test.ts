@@ -132,7 +132,7 @@ describe("makePersisted", () => {
     expect(mockStorage.getItem("test3")).toBeNull();
   });
 
-  it("persists a store", () => {
+  it("persists a store", async () => {
     const [store, setStore] = makePersisted(createStore({ test: "test" }), {
       storage: mockStorage,
       name: "test4",
@@ -141,8 +141,30 @@ describe("makePersisted", () => {
       s.test = "persisted";
     });
     flush();
+    // a store write is visible at its flush; it is persisted right after
+    await Promise.resolve();
     expect(store.test).toBe("persisted");
     expect(mockStorage.getItem("test4")).toBe(JSON.stringify({ test: "persisted" }));
+  });
+
+  it("persists a store once per flush, with the final value", async () => {
+    const setItem = vi.spyOn(mockStorage, "setItem");
+    const [, setStore] = makePersisted(createStore({ n: 0 }), {
+      storage: mockStorage,
+      name: "test4b",
+    });
+    setItem.mockClear();
+    setStore(s => {
+      s.n = 1;
+    });
+    setStore(s => {
+      s.n = 2;
+    });
+    flush();
+    await Promise.resolve();
+    expect(setItem).toHaveBeenCalledTimes(1);
+    expect(mockStorage.getItem("test4b")).toBe(JSON.stringify({ n: 2 }));
+    setItem.mockRestore();
   });
 
   it("only updates the leaves in initialization", async () => {
@@ -288,7 +310,7 @@ describe("makePersisted", () => {
       expect(store).toEqual({ a: 2 });
     });
 
-    it("keeps defaults for keys missing in the stored store data", () => {
+    it("keeps defaults for keys missing in the stored store data", async () => {
       mockStorage.setItem("merge2", JSON.stringify({ a: 2 }));
       const [store, setStore] = makePersisted(createStore({ a: 1, b: 1 }), {
         storage: mockStorage,
@@ -303,6 +325,7 @@ describe("makePersisted", () => {
         s.b = 3;
       });
       flush();
+      await Promise.resolve();
       expect(mockStorage.getItem("merge2")).toBe(JSON.stringify({ a: 2, b: 3 }));
     });
 

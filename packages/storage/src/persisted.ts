@@ -8,6 +8,7 @@ import {
   snapshot,
   DEV,
   NotReadyError,
+  onFlush,
   runWithOwner,
 } from "solid-js";
 import { isServer } from "@solid-primitives/utils";
@@ -293,6 +294,20 @@ export function makePersisted<
     }
   };
   const persist = () => persistValue(untrack(() => latest(getter)));
+  // As of @solidjs/signals 2.0.5 a store write, like a signal write, only becomes visible at the
+  // flush that carries it, so a store is read back for persisting once that flush has run.
+  // Several writes in one frame share a single persist.
+  let persistQueued = false;
+  const persistAfterFlush = () => {
+    if (persistQueued) return;
+    persistQueued = true;
+    runWithOwner(null, () =>
+      onFlush(() => {
+        persistQueued = false;
+        persist();
+      }),
+    );
+  };
   return [
     signal[0],
     (value: any) =>
@@ -302,10 +317,12 @@ export function makePersisted<
         // reading it back through `getter` here would still report the *previous* value —
         // which would persist stale data, or wipe the entry entirely when the previous
         // value was nullish. A plain signal setter returns the value it just wrote, so
-        // persist that directly. Stores mutate in place and are still read back through
-        // `getter`, as are action-wrapped setters, whose value settles with the promise.
-        if (isSignal && !(output instanceof Promise)) persistValue(output as T);
-        else persist();
+        // persist that directly. Stores are read back through
+        // `getter` after their flush, as are action-wrapped setters, whose value settles
+        // with the promise.
+        if (output instanceof Promise) persist();
+        else if (isSignal) persistValue(output as T);
+        else persistAfterFlush();
         unchanged = false;
         return output instanceof Promise
           ? output.then(
