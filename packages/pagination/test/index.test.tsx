@@ -120,6 +120,29 @@ describe("createPagination", () => {
     }
   });
 
+  test("createPagination with ellipsis keeps the current page when maxPages is small", () => {
+    for (const [pages, maxPages, page, expected] of [
+      [5, 4, 3, ["1", "2", "3", "4"]],
+      [6, 4, 4, ["1", "...", "4", "5"]],
+      [4, 3, 2, ["1", "2", "3"]],
+    ] as const) {
+      const { paginationProps, dispose } = createRoot(dispose => {
+        const [paginationProps] = createPagination({
+          pages,
+          maxPages,
+          initialPage: page,
+          showEllipsis: true,
+        });
+        return { paginationProps, dispose };
+      });
+      const items = paginationProps()
+        .slice(1, -1)
+        .map(({ children }) => children);
+      expect(items, `page ${page} of ${pages}, maxPages ${maxPages}`).toEqual(expected);
+      dispose();
+    }
+  });
+
   test("createPagination applies default aria-labels", () => {
     const { paginationProps, dispose } = createRoot(dispose => {
       const [paginationProps] = createPagination({ pages: 100 });
