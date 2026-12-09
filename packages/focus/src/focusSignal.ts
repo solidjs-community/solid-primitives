@@ -56,13 +56,21 @@ export function createFocusSignal(target: MaybeAccessor<Element | FalsyValue>): 
     return () => false;
   }
   const [isActive, setIsActive] = createSignal(false, INTERNAL_OPTIONS);
+  // Bumped to re-run compute once a plain ref has been assigned (see below).
+  const [refreshed, refresh] = createSignal(0, INTERNAL_OPTIONS);
+  let retried = false;
   createEffect(
-    // Track signal-backed targets here, but don't rely on the value: compute runs
-    // during setup, before a JSX ref has been assigned.
-    () => void access(target),
-    () => {
+    // compute runs during setup, before a JSX ref has been assigned.
+    () => (refreshed(), access(target)),
+    tracked => {
       // apply runs after mount, so a plain `let` ref is assigned by now.
       const el = untrack(() => access(target));
+      if (el !== tracked && !retried) {
+        // compute saw the target before the ref was assigned, so it may have short-circuited
+        // past signals in the expression (e.g. `() => ref && enabled()`). Re-run it so they're tracked.
+        retried = true;
+        refresh(n => n + 1);
+      } else if (el === tracked) retried = false;
       if (!el) {
         setIsActive(false);
         return;

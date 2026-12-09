@@ -116,6 +116,32 @@ describe("createFocusSignal", () => {
     dispose();
   });
 
+  test("tracks signals read after a plain ref in the accessor", () => {
+    let el: HTMLInputElement | undefined;
+    const [enabled, setEnabled] = createSignal(true);
+    const { isFocused, dispose } = createRoot(dispose => {
+      // `enabled()` is unreachable while `el` is undefined during setup
+      const isFocused = createFocusSignal(() => el && enabled() && el);
+      el = mount();
+      return { isFocused, dispose };
+    });
+    flush();
+    el!.focus();
+    flush();
+    expect(isFocused()).toBe(true);
+    setEnabled(false);
+    flush();
+    expect(isFocused()).toBe(false);
+    el!.blur();
+    el!.focus();
+    flush();
+    expect(isFocused()).toBe(false);
+    setEnabled(true);
+    flush();
+    expect(isFocused()).toBe(true);
+    dispose();
+  });
+
   test("signal accessor switches targets", () => {
     const a = mount();
     const b = mount();
