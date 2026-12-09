@@ -228,7 +228,7 @@ function getResolvedTokens(
 }
 
 /**
- * A function similar to Solid's [`children()`](https://www.solidjs.com/docs/latest#children). Resolves passed JSX structure, searching for tokens with the given tokenizer id.
+ * A function similar to Solid's [`children()`](https://docs.solidjs.com/reference/solid-js/components-context/children). Resolves passed JSX structure, searching for tokens with the given tokenizer id.
  * @param tokenizer identity object returned by {@link createTokenizer} or a {@link TokenComponent}. An array of multiple tokenizers can be passed.
  * @param fn accessor that returns a JSX Element structure (e.g. `() => props.children`)
  * @param options options for the resolver
