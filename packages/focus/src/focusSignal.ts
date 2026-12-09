@@ -1,7 +1,13 @@
-import { type Accessor } from "solid-js";
+import { type Accessor, createEffect, createSignal, untrack } from "solid-js";
+import { createOwner } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
-import { type MaybeAccessor, createHydratableSignal } from "@solid-primitives/utils";
-import { makeEventListener, createEventListener } from "@solid-primitives/event-listener";
+import {
+  type FalsyValue,
+  type MaybeAccessor,
+  access,
+  INTERNAL_OPTIONS,
+} from "@solid-primitives/utils";
+import { makeEventListener } from "@solid-primitives/event-listener";
 
 /**
  * Attaches "blur" and "focus" event listeners to the element.
@@ -31,6 +37,11 @@ export function makeFocusListener(
 
 /**
  * Provides a signal representing element's focus state.
+ *
+ * When given an accessor, the target is resolved after the component mounts, so a
+ * plain `let` ref (`createFocusSignal(() => el)`) works. Accessors that read signals
+ * are tracked: switching to a new target moves the listeners and re-reads its state.
+ *
  * @param target element or a reactive function returning one
  * @returns boolean signal representing element's focus state
  * @see https://github.com/solidjs-community/solid-primitives/tree/main/packages/focus#createFocusSignal
@@ -38,15 +49,42 @@ export function makeFocusListener(
  * const isFocused = createFocusSignal(() => el)
  * isFocused() // T: boolean
  */
-export function createFocusSignal(target: MaybeAccessor<Element>): Accessor<boolean> {
+export function createFocusSignal(target: MaybeAccessor<Element | FalsyValue>): Accessor<boolean> {
   if (isServer) {
+    // Match the one effect owner the client creates, keeping hydration ids aligned.
+    createOwner();
     return () => false;
   }
-  const [isActive, setIsActive] = createHydratableSignal(
-    false,
-    () => document.activeElement === target,
+  const [isActive, setIsActive] = createSignal(false, INTERNAL_OPTIONS);
+  // Bumped to re-run compute once a plain ref has been assigned (see below).
+  const [refreshed, refresh] = createSignal(0, INTERNAL_OPTIONS);
+  let retried = false;
+  createEffect(
+    // compute runs during setup, before a JSX ref has been assigned.
+    () => (refreshed(), access(target)),
+    tracked => {
+      // apply runs after mount, so a plain `let` ref is assigned by now.
+      const el = untrack(() => access(target));
+      if (el !== tracked && !retried) {
+        // compute saw the target before the ref was assigned, so it may have short-circuited
+        // past signals in the expression (e.g. `() => ref && enabled()`). Re-run it so they're tracked.
+        retried = true;
+        refresh(n => n + 1);
+      } else if (el === tracked) retried = false;
+      if (!el) {
+        setIsActive(false);
+        return;
+      }
+      setIsActive(document.activeElement === el);
+      const onFocus = () => setIsActive(true);
+      const onBlur = () => setIsActive(false);
+      el.addEventListener("focus", onFocus, true);
+      el.addEventListener("blur", onBlur, true);
+      return () => {
+        el.removeEventListener("focus", onFocus, true);
+        el.removeEventListener("blur", onBlur, true);
+      };
+    },
   );
-  createEventListener(target, "blur", () => setIsActive(false), true);
-  createEventListener(target, "focus", () => setIsActive(true), true);
   return isActive;
 }

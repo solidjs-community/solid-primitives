@@ -8,9 +8,23 @@ import {
   createPressKeepsFocus,
   makeRovingScope,
   createRovingScope,
+  createFocusSignal,
+  makeFocusListener,
 } from "../src/index.js";
 
 describe("API doesn't break in SSR", () => {
+  it("createFocusSignal() - SSR", () => {
+    createRoot(dispose => {
+      const isFocused = createFocusSignal(() => undefined);
+      expect(isFocused()).toBe(false);
+      dispose();
+    });
+  });
+
+  it("makeFocusListener() - SSR", () => {
+    expect(() => makeFocusListener({} as Element, () => {})()).not.toThrow();
+  });
+
   it("createAutofocus() - SSR", () => {
     createRoot(dispose => {
       expect(() => createAutofocus(() => null)).not.toThrow();
