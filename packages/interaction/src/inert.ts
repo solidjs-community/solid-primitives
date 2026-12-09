@@ -26,6 +26,12 @@ export type InertOthersOptions = {
    */
   ignore?: Element | readonly (Element | null | undefined)[] | null;
   /**
+   * Elements matching this selector stay exposed like `ignore`, including ones added anywhere
+   * while the layer is open, for example a toast region portalled in later. Read once when the
+   * layer opens.
+   */
+  ignoreSelector?: string;
+  /**
    * Element whose subtree is walked. Everything outside the targets but inside this root is hidden.
    * Read once when the layer opens. When omitted it follows the first target's document.
    * @default the `body` of the first target's document
@@ -58,6 +64,8 @@ type Layer = {
   targets: HTMLElement[];
   /** Elements the layer keeps exposed besides its targets; lower layers must not hide them either. */
   ignore: Element[];
+  /** Like `ignore`, but queried on every sweep. */
+  ignoreSelector: string | undefined;
   sweep: (force?: boolean) => void;
 };
 
@@ -208,13 +216,14 @@ type LayerHandle = {
 function openLayer(
   initialTargets: HTMLElement[],
   initialIgnore: Element[],
-  options: { strategy?: InertStrategy; root?: Element },
+  options: { strategy?: InertStrategy; root?: Element; ignoreSelector?: string },
 ): LayerHandle {
   const { layers } = getRegistry();
   let own = initialTargets;
   let ignore = initialIgnore;
 
   const strategy = options.strategy ?? "aria-hidden";
+  const { ignoreSelector } = options;
   const explicitRoot = options.root;
   // without an explicit root it follows the first target (which may move to another document)
   let root = explicitRoot ?? own[0]!.ownerDocument.body;
@@ -239,16 +248,21 @@ function openLayer(
   // - live regions added later (aria-hidden strategy only): only a live-region node causes a re-sweep;
   // - removals inside a branch whose aria-hidden is deferred because it contains focus: Firefox and Safari
   //   dispatch no blur/focusout when the focused element leaves the DOM, so retry the pending holds here.
+  // Re-sweep when a hidden branch gains something that must stay exposed: a live region
+  // (aria-hidden strategy only) or a match of `ignoreSelector` (any strategy).
+  const exposedSelector = [strategy === "aria-hidden" && LIVE_SELECTOR, ignoreSelector]
+    .filter(Boolean)
+    .join(",");
   const deepObserver = new MutationObserver(records => {
     if (disposed) return;
     if (
-      strategy === "aria-hidden" &&
+      exposedSelector &&
       records.some(record =>
         Array.from(record.addedNodes).some(
           node =>
             node.nodeType === 1 &&
-            ((node as Element).matches(LIVE_SELECTOR) ||
-              (node as Element).querySelector(LIVE_SELECTOR) !== null),
+            ((node as Element).matches(exposedSelector) ||
+              (node as Element).querySelector(exposedSelector) !== null),
         ),
       )
     ) {
@@ -304,6 +318,7 @@ function openLayer(
     get ignore() {
       return ignore;
     },
+    ignoreSelector,
     sweep(force) {
       if (disposed) return;
       // Every target was removed from the document while the layer is open: freeze what is held until the
@@ -312,7 +327,9 @@ function openLayer(
       // and only lets go of holds that cover something an upper layer needs exposed.
       const frozen = !force && held.size > 0 && own.every(t => !t.isConnected);
       // protected = own targets + ignore + live regions + targets of layers opened above this one
-      const protectedEls: Element[] = [...own, ...ignore];
+      const matches = (selector: string | undefined) =>
+        selector ? Array.from(root.querySelectorAll(selector)) : [];
+      const protectedEls: Element[] = [...own, ...ignore, ...matches(ignoreSelector)];
       // Live regions stay exposed only for aria-hidden (announcements still reach AT). With `inert` they
       // would stay interactive behind the modal, so they are hidden like everything else. A live region
       // that contains a lower layer's targets is never protected, so lower layers are always hidden.
@@ -323,7 +340,11 @@ function openLayer(
           if (!lower.some(t => live.contains(t))) protectedEls.push(live);
       }
       for (let i = index + 1; i < layers.length; i++)
-        protectedEls.push(...layers[i]!.targets, ...layers[i]!.ignore);
+        protectedEls.push(
+          ...layers[i]!.targets,
+          ...layers[i]!.ignore,
+          ...matches(layers[i]!.ignoreSelector),
+        );
       const inRoot = protectedEls.filter(el => root.contains(el));
 
       if (frozen) {
@@ -370,9 +391,10 @@ function openLayer(
       observer.disconnect();
       for (const parent of parents) observer.observe(parent, { childList: true });
       deepObserver.disconnect();
-      // aria-hidden: every held branch (live regions); otherwise only branches with a deferred aria-hidden
+      // every held branch when something added inside it may need exposing (live regions, ignoreSelector);
+      // otherwise only branches with a deferred aria-hidden
       for (const [el, hold] of held)
-        if (strategy === "aria-hidden" || hold.pendingAria)
+        if (exposedSelector || hold.pendingAria)
           deepObserver.observe(el, { childList: true, subtree: true });
       syncFocusListeners();
     },
@@ -409,7 +431,7 @@ function openLayer(
 /**
  * Reactive {@link makeInertOthers}: hides everything outside the target(s) while `enabled` is true,
  * and restores it when disabled or when the owner is disposed. `enabled`, `targets` and `ignore` are
- * tracked (changing targets or ignore updates the layer in place); `strategy` and `root` are read when
+ * tracked (changing targets or ignore updates the layer in place); `strategy`, `root` and `ignoreSelector` are read when
  * the layer opens, so changing them requires disabling and re-enabling (a new layer on top).
  *
  * @param targets element(s), or an accessor of them (for example a ref signal); `undefined`/`null` disables it

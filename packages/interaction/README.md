@@ -532,6 +532,7 @@ type InertStrategy = "aria-hidden" | "inert" | "both";
 type InertOthersOptions = {
   strategy?: InertStrategy; // default "aria-hidden"
   ignore?: Element | readonly (Element | null | undefined)[] | null;
+  ignoreSelector?: string; // matches stay exposed, including ones added while open
   root?: Element; // default: the target's document.body
 };
 
@@ -572,11 +573,12 @@ createInertOthers(dialog, open);
 <div ref={setDialog} role="dialog" />;
 ```
 
-The layer is applied after render, so a ref signal works as `targets`. Changing `targets` or `ignore` updates the layer in place (it keeps its stack position); turning `enabled` off restores the DOM, and turning it on again opens a new layer on top. Disposal of the owner restores it too. Only `enabled`, `targets` and `ignore` are reactive: `strategy` and `root` are read once when the layer opens, so to change them disable and re-enable (which opens a new layer on top).
+The layer is applied after render, so a ref signal works as `targets`. Changing `targets` or `ignore` updates the layer in place (it keeps its stack position); turning `enabled` off restores the DOM, and turning it on again opens a new layer on top. Disposal of the owner restores it too. Only `enabled`, `targets` and `ignore` are reactive: `strategy`, `root` and `ignoreSelector` are read once when the layer opens, so to change them disable and re-enable (which opens a new layer on top).
 
 ### Behavior
 
 - **Root and ignore:** without an explicit `root`, the root follows the first target's document `body` (re-evaluated when reactive targets change). A layer's `ignore` elements also stay exposed to the layers below it.
+- **`ignoreSelector`:** elements matching it stay exposed like `ignore`, under any strategy, and the selector is checked again whenever the document changes while the layer is open, so a match portalled in later (even nested inside new content, or inside a branch that is already hidden) stays exposed. Use it for regions that must stay reachable but are rendered outside the modal, such as a toast region. Like `ignore`, a layer's matches stay exposed to the layers below it.
 - **Skipped nodes:** `ignore` elements, live regions (`aria-live` other than `off`, and `role` `alert` / `status` / `log`; only with the default `aria-hidden` strategy, and never a live region that contains a lower layer's target), `script` / `style` / `template` / `noscript` / `link` / `meta`, and nodes that were already `aria-hidden="true"` (or `inert`) before the layer opened. A branch that contains a protected element stays exposed and its other children are hidden.
 - **Restore:** a node's previous `aria-hidden` / `inert` value (or absence) is put back when its last holder closes.
 - **Stacking:** opening a second layer hides the first one and exposes the second. Stacking order is opening order, like a real modal stack: the layer that opened last is on top. A `createInertOthers` layer keeps its position while it stays open, however its `targets` or `ignore` change, but disabling it and enabling it again is a new open and puts it on top (a layer that was created first but enabled later is above the layers that opened before it, and the layers that were open in between are hidden by it). Each node keeps a shared per-strategy ref count, so the layers can close in any order and a node stays hidden until every layer that hides it is closed. A lower layer's `ignore` elements are still hidden by an upper layer, on purpose.
