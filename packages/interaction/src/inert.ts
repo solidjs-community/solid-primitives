@@ -271,7 +271,9 @@ function openLayer(
         );
       })
     ) {
-      layer.sweep();
+      // Layers below protect this layer's matches too, but only when they sweep, so sweep them as well
+      // or their holds keep the new match hidden.
+      for (const l of layers.slice(0, layers.indexOf(layer) + 1)) l.sweep();
       return;
     }
     if (

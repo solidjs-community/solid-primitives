@@ -1164,6 +1164,18 @@ describe("ignoreSelector", () => {
     lower();
   });
 
+  test("a match added inside a branch held by a lower layer too is exposed", async () => {
+    const second = el("div", { id: "second" });
+    const lower = makeInertOthers(dialog);
+    const upper = makeInertOthers(second, { ignoreSelector: "[data-top-layer]" });
+    expect(app.getAttribute("aria-hidden")).toBe("true");
+    const toaster = el("div", { "data-top-layer": "" }, app);
+    await tick();
+    expect(toaster.closest("[aria-hidden]")).toBeNull();
+    upper();
+    lower();
+  });
+
   test("createInertOthers passes it through", async () => {
     const toaster = el("div", { "data-top-layer": "" });
     const dispose = createRoot(d => {
