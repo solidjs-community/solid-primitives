@@ -12,7 +12,7 @@ describe("size css vars", () => {
 
   test("getSizeCssVars", () => {
     expect(getSizeCssVars(middlewareData)).toEqual({
-      "--available-width": "580px",
+      "--available-width": "900px",
       "--available-height": "460px",
       "--transform-origin": "30px 0px",
     });
@@ -22,7 +22,7 @@ describe("size css vars", () => {
     const el = document.createElement("div");
     applySizeCssVars(el, middlewareData);
     expect(el.style.getPropertyValue("--available-height")).toBe("460px");
-    expect(el.style.getPropertyValue("--available-width")).toBe("580px");
+    expect(el.style.getPropertyValue("--available-width")).toBe("900px");
     expect(el.style.getPropertyValue("--transform-origin")).toBe("30px 0px");
   });
 });

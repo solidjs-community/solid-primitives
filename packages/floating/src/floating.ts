@@ -1,21 +1,16 @@
 import { type Accessor, createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { isServer } from "@solidjs/web";
 import { access, INTERNAL_OPTIONS, type MaybeAccessor } from "@solid-primitives/utils";
-import { computePosition } from "./compute.ts";
+import { computePosition } from "./dom.ts";
 import { type AutoUpdateOptions, makeAutoUpdate } from "./autoUpdate.ts";
 import type {
   ArrowOptions,
-  Boundary,
   ComputePositionOptions,
   ComputePositionResult,
-  FlipOptions,
   MiddlewareData,
-  OffsetOptions,
   Placement,
+  PositionOptions,
   ReferenceElement,
-  RootBoundary,
-  ShiftOptions,
-  SizeOptions,
   Strategy,
 } from "./types.ts";
 
@@ -26,26 +21,41 @@ export type FloatingStyles = {
   transform?: string;
 };
 
+type ReactiveKey =
+  | "placement"
+  | "strategy"
+  | "rtl"
+  | "offset"
+  | "flip"
+  | "shift"
+  | "size"
+  | "hide"
+  | "boundary"
+  | "rootBoundary";
+
+const KEYS: ReactiveKey[] = [
+  "placement",
+  "strategy",
+  "rtl",
+  "offset",
+  "flip",
+  "shift",
+  "size",
+  "hide",
+  "boundary",
+  "rootBoundary",
+];
+
 export type CreateFloatingOptions = {
+  [K in ReactiveKey]?: MaybeAccessor<PositionOptions[K] | undefined>;
+} & {
   reference: MaybeAccessor<ReferenceElement | null | undefined>;
   floating: MaybeAccessor<HTMLElement | null | undefined>;
-  /** Default `"bottom"`. */
-  placement?: MaybeAccessor<Placement | undefined>;
-  /** Default `"absolute"`. */
-  strategy?: MaybeAccessor<Strategy | undefined>;
-  rtl?: MaybeAccessor<boolean | undefined>;
-  offset?: MaybeAccessor<OffsetOptions | undefined>;
-  flip?: MaybeAccessor<boolean | FlipOptions | undefined>;
-  shift?: MaybeAccessor<boolean | ShiftOptions | undefined>;
-  size?: MaybeAccessor<SizeOptions | undefined>;
   arrow?: MaybeAccessor<
-    { element: MaybeAccessor<Element | null | undefined>; padding?: number } | undefined
+    | (Omit<ArrowOptions, "element"> & { element: MaybeAccessor<Element | null | undefined> })
+    | undefined
   >;
-  boundary?: MaybeAccessor<Boundary | undefined>;
-  rootBoundary?: MaybeAccessor<RootBoundary | undefined>;
-  /**
-   * Position with `transform: translate()` (default) instead of `top` / `left`.
-   */
+  /** Position with `transform: translate()` (default) instead of `top` / `left`. */
   transform?: MaybeAccessor<boolean | undefined>;
   /**
    * Runs while both elements exist, e.g. `makeAutoUpdate`. Receives `update`; returns a cleanup.
@@ -79,28 +89,7 @@ type Config = {
   reference: ReferenceElement | null | undefined;
   floating: HTMLElement | null | undefined;
   options: ComputePositionOptions;
-  transform: boolean;
 };
-
-function sameResult(a: ComputePositionResult | undefined, b: ComputePositionResult | undefined) {
-  if (!a || !b) return a === b;
-  const am = a.middlewareData;
-  const bm = b.middlewareData;
-  return (
-    a.x === b.x &&
-    a.y === b.y &&
-    a.placement === b.placement &&
-    a.strategy === b.strategy &&
-    am.flipped === bm.flipped &&
-    am.shifted === bm.shifted &&
-    am.availableWidth === bm.availableWidth &&
-    am.availableHeight === bm.availableHeight &&
-    am.transformOrigin === bm.transformOrigin &&
-    am.arrow?.x === bm.arrow?.x &&
-    am.arrow?.y === bm.arrow?.y &&
-    am.arrow?.centerOffset === bm.arrow?.centerOffset
-  );
-}
 
 /**
  * Reactive floating-element positioning. Recomputes whenever the elements or any option
@@ -109,34 +98,18 @@ function sameResult(a: ComputePositionResult | undefined, b: ComputePositionResu
 export function createFloating(options: CreateFloatingOptions): FloatingReturn {
   const readConfig = (): Config => {
     const arrow = access(options.arrow);
+    const opts = Object.fromEntries(KEYS.map(key => [key, access(options[key])]));
     return {
       reference: access(options.reference),
       floating: access(options.floating),
-      transform: access(options.transform) ?? true,
-      options: {
-        placement: access(options.placement),
-        strategy: access(options.strategy),
-        rtl: access(options.rtl),
-        offset: access(options.offset),
-        flip: access(options.flip),
-        shift: access(options.shift),
-        size: access(options.size),
-        boundary: access(options.boundary),
-        rootBoundary: access(options.rootBoundary),
-        arrow:
-          arrow &&
-          ({
-            element: access(arrow.element),
-            padding: arrow.padding,
-          } satisfies ArrowOptions),
-      },
+      options: { ...opts, arrow: arrow && { ...arrow, element: access(arrow.element) } },
     };
   };
 
   const config = createMemo(readConfig);
   const [result, setResult] = createSignal<ComputePositionResult | undefined>(undefined, {
     ...INTERNAL_OPTIONS,
-    equals: sameResult,
+    equals: (a, b) => JSON.stringify(a) === JSON.stringify(b),
   });
 
   // The latest config the first effect has seen; lets `update` run from untracked contexts.

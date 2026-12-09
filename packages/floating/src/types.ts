@@ -6,7 +6,7 @@ export type Strategy = "absolute" | "fixed";
 export type Point = { x: number; y: number };
 export type Size = { width: number; height: number };
 export type Rect = Point & Size;
-export type Sides = { top: number; right: number; bottom: number; left: number };
+export type Sides = Record<Side, number>;
 /** A single number applies to all four sides. */
 export type Padding = number | Partial<Sides>;
 
@@ -20,35 +20,41 @@ export type VirtualElement = {
     width: number;
     height: number;
   };
-  /** Used by `makeAutoUpdate` to find scrollable ancestors for a virtual anchor. */
+  /** Scroll and clipping ancestors are looked up from this element. */
   contextElement?: Element;
 };
 export type ReferenceElement = Element | VirtualElement;
 
-export type OffsetOptions = number | { mainAxis?: number; crossAxis?: number };
+/**
+ * `mainAxis` moves away from the reference, `crossAxis` along it. `alignmentAxis` replaces
+ * `crossAxis` on `-start` / `-end` placements and is inverted for `-end`.
+ */
+export type OffsetOptions =
+  number | { mainAxis?: number; crossAxis?: number; alignmentAxis?: number | null };
 
 export type FlipOptions = {
-  /**
-   * Placements to try, in order, when the preferred one overflows.
-   * Defaults to the opposite side with the same alignment.
-   */
+  /** Default: the opposite side; for aligned placements the opposite alignment first. */
   fallbackPlacements?: readonly Placement[];
-  /** Distance kept between the floating element and the boundary. Default `0`. */
+  /** Also count overflow on the alignment sides. Default `true`. */
+  crossAxis?: boolean;
+  /** Try the opposite alignment (`bottom-end` → `bottom-start`). Default `true`. */
+  flipAlignment?: boolean;
+  /** When nothing fits: the least overflowing candidate, or the initial placement. Default `"bestFit"`. */
+  fallbackStrategy?: "bestFit" | "initialPlacement";
   padding?: Padding;
 };
 
 export type ShiftOptions = {
-  /** Distance kept between the floating element and the boundary. Default `0`. */
-  padding?: Padding;
-  /** Shift along the axis perpendicular to the placement side. Default `true`. */
-  crossAxis?: boolean;
-  /** Shift along the placement axis, letting the element overlap the reference. Default `false`. */
+  /** Shift along the reference edge (x for top/bottom). Default `true`. */
   mainAxis?: boolean;
+  /** Shift on the placement axis, overlapping the reference. Default `false`. */
+  crossAxis?: boolean;
   /**
-   * Keep the floating element attached to the reference: shifting never moves it past the
-   * reference edges. `true` or `{ offset }` (distance that must stay overlapping).
+   * Stop shifting once the element would detach from the reference. `offset` is how far it
+   * stays attached (a number applies to `mainAxis`).
    */
-  limit?: boolean | { offset?: number };
+  limit?: boolean | { offset?: number | { mainAxis?: number; crossAxis?: number } };
+  padding?: Padding;
 };
 
 export type SizeApplyArgs = {
@@ -60,19 +66,17 @@ export type SizeApplyArgs = {
 };
 
 export type SizeOptions = {
-  /** Distance kept between the floating element and the boundary. Default `0`. */
   padding?: Padding;
-  /**
-   * Called after the position is solved. Mutating the floating element's size here makes
-   * `computePosition` measure again and re-solve once.
-   */
+  /** Called with the result; if it resizes the floating element, the position is solved again. */
   apply?: (args: SizeApplyArgs) => void;
 };
+
+export type HideOptions = { padding?: Padding };
 
 export type ArrowOptions = {
   element: Element | null | undefined;
   /** Minimum distance between the arrow and the floating element's edges. Default `0`. */
-  padding?: number;
+  padding?: Padding;
 };
 
 export type Boundary = Element | readonly Element[] | Rect;
@@ -86,39 +90,44 @@ export type PositionOptions = {
   /** Flips what `-start` / `-end` mean on top and bottom placements. */
   rtl?: boolean;
   offset?: OffsetOptions;
-  /** Opt in with `true` or options. */
   flip?: boolean | FlipOptions;
-  /** Opt in with `true` or options. */
   shift?: boolean | ShiftOptions;
   size?: SizeOptions;
-  /** Elements (or a rect, in viewport coordinates) the floating element must stay within. */
+  /** Report `middlewareData.hide`. */
+  hide?: boolean | HideOptions;
+  /** Default: the clipping (overflow) ancestors. Elements, or a rect in viewport coordinates. */
   boundary?: Boundary;
   /** Default `"viewport"`, using `visualViewport` when available. */
   rootBoundary?: RootBoundary;
 };
 
-export type ComputePositionOptions = PositionOptions & {
-  arrow?: ArrowOptions;
-};
+export type ComputePositionOptions = PositionOptions & { arrow?: ArrowOptions };
 
 export type ArrowData = {
   /** Set for top/bottom placements. */
   x?: number;
   /** Set for left/right placements. */
   y?: number;
-  /** Non-zero when the arrow had to be clamped and no longer points at the reference center. */
+  /** How far the arrow is from pointing at the reference center. */
   centerOffset: number;
+  /** How far the floating element was moved so the arrow still points at a small reference. */
+  alignmentOffset?: number;
 };
 
 export type MiddlewareData = {
   arrow?: ArrowData;
+  hide?: {
+    /** The reference is fully clipped by its clipping ancestors. */
+    referenceHidden: boolean;
+    /** The floating element is fully outside the reference's clipping ancestors. */
+    escaped: boolean;
+  };
   /** The final placement differs from the requested one. */
   flipped: boolean;
   /** The floating element was moved by `shift`. */
   shifted: boolean;
-  /** How far `shift` moved the element on each axis. */
   shift: Point;
-  /** Space between the floating element's start and the boundary edge, in px. */
+  /** Room for the floating element inside the boundary, in px. Can be negative. */
   availableWidth: number;
   availableHeight: number;
   /** Origin pointing at the reference (or arrow) center, e.g. `"24px 0px"`. */

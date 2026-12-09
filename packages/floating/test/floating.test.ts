@@ -173,7 +173,7 @@ describe("createFloating", () => {
     root(() => createFloating({ reference: e.reference, floating: e.floating, size: { apply } }));
     flush();
     expect(apply).toHaveBeenCalledWith(
-      expect.objectContaining({ availableHeight: 460, availableWidth: 580 }),
+      expect.objectContaining({ availableHeight: 460, availableWidth: 900 }),
     );
   });
 
@@ -380,16 +380,21 @@ describe("createFloating", () => {
       window.dispatchEvent(new Event("scroll"));
       flush();
       expect(f.y()).toBe(340);
+      // makeAutoUpdate updates on setup
       setAuto({ ancestorScroll: false });
       flush();
-      window.dispatchEvent(new Event("scroll"));
-      flush();
-      expect(f.y()).toBe(340);
-      setAuto(true);
-      flush();
+      expect(f.y()).toBe(140);
+      box = rect(400, 200, 100, 40);
       window.dispatchEvent(new Event("scroll"));
       flush();
       expect(f.y()).toBe(140);
+      setAuto(true);
+      flush();
+      expect(f.y()).toBe(240);
+      box = rect(400, 300, 100, 40);
+      window.dispatchEvent(new Event("scroll"));
+      flush();
+      expect(f.y()).toBe(340);
     });
 
     test("whileElementsMounted takes precedence", () => {

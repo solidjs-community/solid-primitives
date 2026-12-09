@@ -516,6 +516,9 @@ importers:
         specifier: workspace:^
         version: link:../utils
     devDependencies:
+      '@floating-ui/core':
+        specifier: ^1.8.0
+        version: 1.8.0
       '@solidjs/web':
         specifier: 'catalog:'
         version: 2.0.5(solid-js@2.0.5)

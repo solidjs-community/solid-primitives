@@ -1,11 +1,6 @@
 export * from "./types.ts";
-export {
-  computePosition,
-  computePositionFromRects,
-  getClippingRect,
-  getOppositePlacement,
-  type SolveExtras,
-} from "./compute.ts";
+export { computePositionFromRects, getOppositePlacement, type SolveExtras } from "./compute.ts";
+export { computePosition, getClippingRect } from "./dom.ts";
 export { makeAutoUpdate, autoUpdate, type AutoUpdateOptions } from "./autoUpdate.ts";
 export { getSizeCssVars, applySizeCssVars } from "./css.ts";
 export {

@@ -2,6 +2,7 @@
   "version": "5",
   "specifiers": {
     "npm:@changesets/cli@^2.31.1": "2.31.1_@types+node@26.6.11",
+    "npm:@floating-ui/core@^1.8.0": "1.8.0",
     "npm:@fontsource-variable/geist-mono@^5.3.1": "5.3.1",
     "npm:@fontsource-variable/geist@^5.3.1": "5.3.1",
     "npm:@graphql-codegen/cli@5": "5.0.7_graphql@16.14.2_@types+node@26.6.11",
@@ -8395,6 +8396,7 @@
       "packages/floating": {
         "packageJson": {
           "dependencies": [
+            "npm:@floating-ui/core@^1.8.0",
             "npm:@solidjs/web@2.0.5",
             "npm:solid-js@2"
           ]

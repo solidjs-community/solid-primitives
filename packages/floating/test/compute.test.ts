@@ -2,10 +2,11 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   computePosition,
   computePositionFromRects,
+  getClippingRect,
   getOppositePlacement,
   type Placement,
 } from "../src/index.js";
-import { defineGlobal, mockRect, rect } from "./helpers.js";
+import { defineGlobal, mockBox, mockRect, rect } from "./helpers.js";
 
 const ref = rect(400, 300, 100, 40);
 const fl = { width: 60, height: 30 };
@@ -79,14 +80,22 @@ describe("offset", () => {
     expect(at("right", { offset: 10 }).x).toBe(510);
   });
 
-  test("crossAxis moves inward for end alignment", () => {
-    expect(at("bottom-end", { offset: { crossAxis: 5 } }).x).toBe(435);
+  test("crossAxis moves along the reference", () => {
+    expect(at("bottom-end", { offset: { crossAxis: 5 } }).x).toBe(445);
     expect(at("bottom", { offset: { crossAxis: 5 } }).x).toBe(425);
     expect(at("right-start", { offset: { mainAxis: 2, crossAxis: 5 } })).toMatchObject({
       x: 502,
       y: 305,
     });
-    expect(at("right-end", { offset: { crossAxis: 5 } }).y).toBe(305);
+    expect(at("right-end", { offset: { crossAxis: 5 } }).y).toBe(315);
+  });
+
+  test("alignmentAxis replaces crossAxis on aligned placements, inverted for end", () => {
+    const offset = { crossAxis: 7, alignmentAxis: 5 };
+    expect(at("bottom-start", { offset }).x).toBe(405);
+    expect(at("bottom-end", { offset }).x).toBe(435);
+    expect(at("right-end", { offset }).y).toBe(305);
+    expect(at("bottom", { offset }).x).toBe(427);
   });
 });
 
@@ -163,6 +172,69 @@ describe("flip", () => {
   });
 });
 
+describe("flip alignment and cross axis", () => {
+  const nearLeft = rect(10, 300, 40, 20); // bottom-end would start at x = -10
+
+  test("tries the opposite alignment before the opposite side", () => {
+    expect(at("bottom-end", { flip: true }, nearLeft).placement).toBe("bottom-start");
+  });
+
+  test("flipAlignment: false only tries the opposite side", () => {
+    expect(at("bottom-end", { flip: { flipAlignment: false } }, nearLeft).placement).toBe(
+      "bottom-end",
+    );
+  });
+
+  test("crossAxis: false ignores overflow on the alignment sides", () => {
+    expect(at("bottom-end", { flip: { crossAxis: false } }, nearLeft).placement).toBe("bottom-end");
+  });
+
+  test("fallbackStrategy initialPlacement keeps the requested placement when nothing fits", () => {
+    const tiny = rect(0, 0, 1000, 50);
+    const options = { flip: { fallbackStrategy: "initialPlacement" as const } };
+    expect(at("top", options, rect(400, 10, 100, 20), fl, tiny).placement).toBe("top");
+  });
+});
+
+describe("hide", () => {
+  test("is opt-in", () => {
+    expect(at("bottom").middlewareData.hide).toBeUndefined();
+  });
+
+  test("reports a fully clipped reference and an escaped floating element", () => {
+    expect(at("bottom", { hide: true }).middlewareData.hide).toEqual({
+      referenceHidden: false,
+      escaped: false,
+    });
+    const above = rect(400, -100, 100, 40); // floating at y = -60..-30
+    expect(at("bottom", { hide: true }, above).middlewareData.hide).toEqual({
+      referenceHidden: true,
+      escaped: true,
+    });
+  });
+
+  test("padding counts towards hidden", () => {
+    const edge = rect(400, -30, 100, 40); // 10px still visible
+    expect(at("top", { hide: true }, edge).middlewareData.hide!.referenceHidden).toBe(false);
+    expect(at("top", { hide: { padding: 10 } }, edge).middlewareData.hide!.referenceHidden).toBe(
+      true,
+    );
+  });
+
+  test("uses the reference clipping rect when given", () => {
+    const r = computePositionFromRects(
+      ref,
+      fl,
+      clip,
+      { hide: true },
+      {
+        referenceClipping: rect(0, 0, 100, 100),
+      },
+    );
+    expect(r.middlewareData.hide).toEqual({ referenceHidden: true, escaped: true });
+  });
+});
+
 describe("shift", () => {
   test("is opt-in", () => {
     expect(at("bottom", {}, rect(980, 300, 10, 40)).x).toBe(955);
@@ -195,14 +267,14 @@ describe("shift", () => {
     expect(r.middlewareData.shift).toEqual({ x: 0, y: 0 });
   });
 
-  test("does not move the main axis by default; mainAxis lets it overlap the reference", () => {
+  test("does not move the placement axis by default; crossAxis lets it overlap the reference", () => {
     const edge = rect(400, 790, 100, 10); // bottom: y = 800, 30 tall
     expect(at("bottom", { shift: true }, edge).y).toBe(800);
-    expect(at("bottom", { shift: { mainAxis: true } }, edge).y).toBe(770);
+    expect(at("bottom", { shift: { crossAxis: true } }, edge).y).toBe(770);
   });
 
-  test("crossAxis: false", () => {
-    expect(at("bottom", { shift: { crossAxis: false } }, rect(980, 300, 10, 40)).x).toBe(955);
+  test("mainAxis: false", () => {
+    expect(at("bottom", { shift: { mainAxis: false } }, rect(980, 300, 10, 40)).x).toBe(955);
   });
 
   test("without a limiter the element detaches from an off-screen reference", () => {
@@ -263,15 +335,25 @@ describe("size / available space", () => {
     );
   });
 
-  test("never negative", () => {
-    expect(at("bottom", {}, rect(400, 900, 100, 10)).middlewareData.availableHeight).toBe(0);
+  test("negative when the element cannot fit", () => {
+    expect(at("bottom", {}, rect(400, 900, 100, 10)).middlewareData.availableHeight).toBe(-110);
+  });
+
+  test("centered placements without shift get symmetric room", () => {
+    // bottom, ref center 450: 450px left of it, 550 right -> 2 * 450
+    expect(at("bottom").middlewareData.availableWidth).toBe(900);
+    expect(at("bottom-start").middlewareData.availableWidth).toBe(600);
   });
 
   test("measured after flip and shift", () => {
     const r = at("bottom", { flip: true }, rect(400, 770, 100, 20));
     expect(r.middlewareData.availableHeight).toBe(770);
+    // shift keeps it inside on x, so the whole boundary width is available
     const s = at("bottom", { shift: true }, rect(980, 300, 10, 40));
-    expect(s.middlewareData.availableWidth).toBe(60);
+    expect(s.middlewareData.availableWidth).toBe(1000);
+    expect(s.middlewareData.availableHeight).toBe(460);
+    const both = at("bottom", { shift: { crossAxis: true } }, rect(980, 300, 10, 40));
+    expect(both.middlewareData.availableHeight).toBe(800);
   });
 });
 
@@ -346,8 +428,9 @@ describe("arrow", () => {
     expect(r.middlewareData.transformOrigin).toBe("10px 0px");
   });
 
-  test("padding is capped at half the free space and the transform origin follows the clamped arrow", () => {
-    // 40px box, 10px arrow, free space 30, padding 20 -> capped to 15. bottom-end: x = 440 - 20 + ...
+  test("padding is capped below half the free space and the transform origin follows the clamped arrow", () => {
+    // 40px box, 10px arrow, padding 20 -> capped to 40 / 2 - 10 / 2 - 1 = 14.
+    // bottom-end: floating x = 400 + 100 - 40 = 460; center = 15 + 450 - 460 - 20 = -15
     const r = computePositionFromRects(
       rect(400, 300, 100, 40),
       { width: 40, height: 30 },
@@ -355,12 +438,24 @@ describe("arrow", () => {
       { placement: "bottom-end" },
       { arrow: { ...arrow, padding: 20 } },
     );
-    // floating x = 450 + 50 - 40 = 460 -> wait: end aligns right edges: 400 + 100 - 40 = 460; desired = 450 - 460 - 5 = -15
-    expect(r.middlewareData.arrow).toEqual({ x: 15, centerOffset: -30 });
-    expect(r.middlewareData.transformOrigin).toBe("20px 0px");
+    expect(r.middlewareData.arrow).toEqual({ x: 14, centerOffset: -29 });
+    expect(r.middlewareData.transformOrigin).toBe("19px 0px");
   });
 
-  test("an arrow wider than the floating element overflows from the start edge", () => {
+  test("moves an aligned floating element so the arrow can point at a small reference", () => {
+    // bottom-start on a 10px reference: floating x = 400, the arrow would sit at 0 < padding 20.
+    const r = computePositionFromRects(
+      rect(400, 300, 10, 10),
+      { width: 100, height: 30 },
+      clip,
+      { placement: "bottom-start" },
+      { arrow: { ...arrow, padding: 20 } },
+    );
+    expect(r.x).toBe(380);
+    expect(r.middlewareData.arrow).toEqual({ x: 20, centerOffset: 0, alignmentOffset: -20 });
+  });
+
+  test("an arrow wider than the floating element is centered on it", () => {
     const r = computePositionFromRects(
       ref,
       { width: 8, height: 30 },
@@ -368,7 +463,7 @@ describe("arrow", () => {
       { placement: "bottom" },
       { arrow: { ...arrow, padding: 4 } },
     );
-    expect(r.middlewareData.arrow!.x).toBe(0);
+    expect(r.middlewareData.arrow!.x).toBe(-1);
   });
 
   test("rtl", () => {
@@ -1241,7 +1336,7 @@ describe("computePosition (DOM)", () => {
 
     test("boundary element is intersected with the viewport", () => {
       const { reference, floating } = setup(rect(400, 300, 20, 20));
-      const boundary = mockRect(document.createElement("div"), rect(100, 100, 340, 400));
+      const boundary = mockBox(document.createElement("div"), rect(100, 100, 340, 400));
       const r = computePosition(reference, floating, { shift: true, boundary });
       // boundary right = 440 -> x max 380
       expect(r.x).toBe(380);
@@ -1249,8 +1344,8 @@ describe("computePosition (DOM)", () => {
 
     test("multiple boundary elements are intersected", () => {
       const { reference, floating } = setup(rect(400, 300, 20, 20));
-      const a = mockRect(document.createElement("div"), rect(0, 0, 500, 500));
-      const b = mockRect(document.createElement("div"), rect(0, 0, 440, 500));
+      const a = mockBox(document.createElement("div"), rect(0, 0, 500, 500));
+      const b = mockBox(document.createElement("div"), rect(0, 0, 440, 500));
       expect(computePosition(reference, floating, { shift: true, boundary: [a, b] }).x).toBe(380);
     });
 
@@ -1284,7 +1379,70 @@ describe("computePosition (DOM)", () => {
       const { reference, floating } = setup();
       const boundary = rect(2000, 2000, 10, 10);
       const r = computePosition(reference, floating, { boundary });
-      expect(r.middlewareData.availableHeight).toBe(0);
+      expect(r.middlewareData.availableHeight).toBeLessThan(0);
+    });
+  });
+
+  describe("clipping ancestors", () => {
+    const scroller = (style: Partial<CSSStyleDeclaration> = { overflow: "hidden" }) => {
+      const el = mockBox(document.createElement("div"), rect(100, 100, 300, 300));
+      Object.assign(el.style, style);
+      document.body.append(el);
+      return el;
+    };
+
+    test("are the default boundary", () => {
+      const { reference, floating } = setup(rect(380, 200, 20, 20));
+      scroller().append(floating);
+      // bottom: x = 360, the clipping ancestor ends at 400 -> 340
+      expect(computePosition(reference, floating, { shift: true }).x).toBe(340);
+    });
+
+    test("an explicit boundary replaces them", () => {
+      const { reference, floating } = setup(rect(380, 200, 20, 20));
+      scroller().append(floating);
+      expect(computePosition(reference, floating, { shift: true, boundary: clip }).x).toBe(360);
+    });
+
+    test("visible overflow, inline and display: contents elements do not clip", () => {
+      const { reference, floating } = setup(rect(380, 200, 20, 20));
+      for (const style of [{ overflow: "visible" }, { overflow: "hidden", display: "inline" }]) {
+        scroller(style).append(floating);
+        expect(computePosition(reference, floating, { shift: true }).x).toBe(360);
+      }
+    });
+
+    test("a fixed element escapes an ancestor that is not its containing block", () => {
+      const { reference, floating } = setup(rect(380, 200, 20, 20));
+      floating.style.position = "fixed";
+      scroller().append(floating);
+      expect(computePosition(reference, floating, { shift: true, strategy: "fixed" }).x).toBe(360);
+    });
+
+    test("an absolute element escapes a static ancestor but not a positioned one", () => {
+      const { floating } = setup(rect(380, 200, 20, 20));
+      floating.style.position = "absolute";
+      const outer = scroller();
+      const positioned = document.createElement("div");
+      outer.append(positioned);
+      positioned.append(floating);
+      positioned.style.position = "relative";
+      expect(getClippingRect(floating)).toEqual(rect(100, 100, 300, 300));
+      positioned.style.position = "static";
+      outer.style.position = "static";
+      expect(getClippingRect(floating).width).toBe(1000);
+    });
+
+    test("hide measures the reference against its own clipping ancestors", () => {
+      const { reference, floating } = setup(rect(150, 450, 20, 20)); // below the scroller
+      scroller({ overflow: "auto" }).append(reference);
+      expect(computePosition(reference, floating, { hide: true }).middlewareData.hide).toEqual({
+        referenceHidden: true,
+        escaped: true,
+      });
+      expect(
+        computePosition(reference, floating, { hide: true, boundary: clip }).middlewareData.hide,
+      ).toEqual({ referenceHidden: false, escaped: false });
     });
   });
 
@@ -1305,6 +1463,15 @@ describe("computePosition (DOM)", () => {
       const arrow = mockRect(document.createElement("div"), rect(0, 0, 10, 10));
       const r = computePosition(reference, floating, { arrow: { element: arrow } });
       expect(r.middlewareData.arrow).toEqual({ x: 25, centerOffset: 0 });
+    });
+
+    test("positions the arrow inside the floating element's padding box", () => {
+      const { reference, floating } = setup();
+      global(floating, "clientWidth", 50); // 5px borders
+      const element = mockRect(document.createElement("i"), rect(0, 0, 10, 10));
+      floating.append(element);
+      const r = computePosition(reference, floating, { arrow: { element } });
+      expect(r.middlewareData.arrow).toEqual({ x: 20, centerOffset: 0 });
     });
 
     test("a missing arrow element is ignored", () => {

@@ -18,6 +18,18 @@ export function mockRect<T extends Element>(el: T, rect: RectInput | (() => Rect
   return el;
 }
 
+/** `mockRect` plus a matching padding box (`clientWidth` / `clientHeight`, no border). */
+export function mockBox<T extends Element>(el: T, r: RectInput): T {
+  for (const [key, value] of Object.entries({
+    clientWidth: r.width,
+    clientHeight: r.height,
+    clientLeft: 0,
+    clientTop: 0,
+  }))
+    Object.defineProperty(el, key, { value, configurable: true });
+  return mockRect(el, r);
+}
+
 export const rect = (x: number, y: number, width: number, height: number): Rect => ({
   x,
   y,
