@@ -1,0 +1,16 @@
+diff --git a/dist/components/preview.jsx b/dist/components/preview.jsx
+index 246053adda775c6c5796a5fed6a4d85c4b2ac43e..5ca464994fdf0d89a65964d566a9253b1b8f3752 100644
+--- a/dist/components/preview.jsx
++++ b/dist/components/preview.jsx
+@@ -232,7 +232,10 @@ export const Preview = (props) => {
+     const devtoolsUrl = URL.createObjectURL(new Blob([devtoolsHtml], { type: 'text/html' }));
+     onCleanup(() => URL.revokeObjectURL(devtoolsUrl));
+     const devtoolsSrc = `${devtoolsUrl}#?embedded=${encodeURIComponent(location.origin)}`;
+-    const pointerEvents = () => (props.pointerEvents ? 'inherit' : 'none');
++    // Patched (solid-primitives): keep the preview interactive even when its panel isn't the
++    // active one, so the first click reaches the iframe instead of only activating the panel.
++    // Dockview already disables iframe pointer events during sash resizes and drag-and-drop.
++    const pointerEvents = () => 'inherit';
+     const iframeStyle = () => {
+         if (zoomState.scale === 100 || !zoomState.scaleIframe)
+             return `pointer-events: ${pointerEvents()};`;
