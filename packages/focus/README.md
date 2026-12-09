@@ -485,7 +485,7 @@ const clear = makePressKeepsFocus(toolbarEl);
 
 ## `makeFocusListener`
 
-`makeFocusListener` imperatively attaches `focus` and `blur` listeners to an element and returns a function that removes them.
+`makeFocusListener` imperatively attaches `focus` and `blur` listeners to an element and returns a function that removes them. When called under an owner (e.g. a component body), the listeners are also removed when that owner is disposed.
 
 ```tsx repl
 import { render } from "@solidjs/web";
@@ -494,13 +494,18 @@ import { makeFocusListener } from "@solid-primitives/focus";
 
 function Demo() {
   const [log, setLog] = createSignal<string[]>([]);
-  const track = (name: string) => (el: HTMLInputElement) =>
+  const track = (name: string, el: HTMLInputElement) => {
     makeFocusListener(el, focused => setLog(l => [`${name}: ${focused ? "focus" : "blur"}`, ...l]));
+    return el;
+  };
+
+  const a = track("A", (<input placeholder="Input A" />) as HTMLInputElement);
+  const b = track("B", (<input placeholder="Input B" />) as HTMLInputElement);
 
   return (
     <>
-      <input ref={track("A")} placeholder="Input A" />
-      <input ref={track("B")} placeholder="Input B" />
+      {a}
+      {b}
       <ul>
         <For each={log().slice(0, 5)}>{entry => <li>{entry}</li>}</For>
       </ul>
@@ -510,6 +515,8 @@ function Demo() {
 
 render(() => <Demo />, document.getElementById("app")!);
 ```
+
+> **Note:** don't call `makeFocusListener` directly inside a `ref` callback. It registers `onCleanup` with the current owner, which Solid 2 forbids inside ref callbacks (`CLEANUP_IN_FORBIDDEN_SCOPE`). Call it in the component body, or use [`createFocusSignal`](#createfocussignal), which accepts a ref accessor.
 
 ## `createFocusSignal`
 
