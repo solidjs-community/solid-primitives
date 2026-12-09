@@ -372,7 +372,7 @@ export const createPagination = (
 
   const paginationProps = createMemo<PaginationProps>(() => {
     const firstEllipsis = showEllipsis() && start() > 0;
-    const lastEllipsis = showEllipsis() && start() + maxPages() < pages().length - 1;
+    const lastEllipsis = showEllipsis() && start() + maxPages() < pages().length;
     const props = [];
 
     if (showFirst() && !showEllipsis()) props.push(first);
