@@ -6,9 +6,9 @@ overrides:
   react: 19.2.7
   react-dom: 19.2.7
   # @kobalte/solidbase 3.0.0 hard-pins @solidjs/meta and @solidjs/router to next builds. Force the stable
-  # 2.0.0 so the site (and solidbase) share a single copy of each, and no pre-release is installed.
+  # 2.0.x so the site (and solidbase) share a single copy of each, and no pre-release is installed.
   '@solidjs/meta': 2.0.0
-  '@solidjs/router': 2.0.0
+  '@solidjs/router': 2.0.1
   # @vercel/og 1.0.2+ bundles harfbuzzjs with a `require("fs")` shim and a missing hb.wasm, so its
   # node entry crashes on import under plain Node ESM (it only works when Next.js bundles it).
   # 1.0.1 is the last release that loads. Used by the site's OG image server functions.
@@ -55,13 +55,13 @@ onlyBuiltDependencies:
   - esbuild
 
 catalog:
-  tsdown: ^0.23.7
+  tsdown: ^0.23.9
   unplugin-solid: ^3.0.0
-  solid-js: 2.0.0
-  '@solidjs/web': 2.0.0
-  '@solidjs/signals': 2.0.0
-  '@solidjs/babel-plugin': 2.0.0
-  '@solidjs/vite-plugin': 3.0.0
+  solid-js: 2.0.5
+  '@solidjs/web': 2.0.5
+  '@solidjs/signals': 2.0.5
+  '@solidjs/babel-plugin': 2.0.4
+  '@solidjs/vite-plugin': 3.0.1
   '@babel/core': ^7.29.7
 
 catalogs:
