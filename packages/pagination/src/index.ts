@@ -372,7 +372,11 @@ export const createPagination = (
 
   const paginationProps = createMemo<PaginationProps>(() => {
     const firstEllipsis = showEllipsis() && start() > 0;
-    const lastEllipsis = showEllipsis() && start() + maxPages() < pages().length - 1;
+    const end = start() + maxPages();
+    // the last ellipsis takes two page items, so when only the last page is hidden and maxPages
+    // is too small to keep the current page in view as well, keep the pages as they are
+    const lastEllipsis =
+      showEllipsis() && end < pages().length && (end < pages().length - 1 || page() < end - 1);
     const props = [];
 
     if (showFirst() && !showEllipsis()) props.push(first);
