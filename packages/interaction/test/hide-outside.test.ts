@@ -159,6 +159,91 @@ describe("ariaHideOutside", () => {
 
     sibling.removeAttribute("aria-hidden");
   });
+
+  describe("Shadow DOM", () => {
+    // A target rendered inside a shadow root is not a DOM descendant of its host's ancestors:
+    // `body.contains(target)` is `false`. Without composed containment the walk finds no target
+    // under `root`, hides `root` itself, and the target goes with it.
+    let host: HTMLDivElement;
+    let shadowTarget: HTMLDivElement;
+    let outside: HTMLDivElement;
+
+    beforeEach(() => {
+      host = document.createElement("div");
+      shadowTarget = document.createElement("div");
+      outside = document.createElement("div");
+      host.attachShadow({ mode: "open" }).appendChild(shadowTarget);
+      document.body.append(host, outside);
+    });
+
+    afterEach(() => {
+      host.remove();
+      outside.remove();
+    });
+
+    it("keeps the root and the host visible when the target is in a shadow root", () => {
+      const cleanup = ariaHideOutside([shadowTarget]);
+
+      expect(document.body.getAttribute("aria-hidden")).toBeNull();
+      expect(host.getAttribute("aria-hidden")).toBeNull();
+      expect(shadowTarget.getAttribute("aria-hidden")).toBeNull();
+      cleanup();
+    });
+
+    it("still hides light DOM content outside the host", () => {
+      const cleanup = ariaHideOutside([shadowTarget]);
+
+      // `container` holds no target, so it is hidden as a whole.
+      expect(outside.getAttribute("aria-hidden")).toBe("true");
+      expect(container.getAttribute("aria-hidden")).toBe("true");
+      cleanup();
+      expect(outside.getAttribute("aria-hidden")).toBeNull();
+      expect(container.getAttribute("aria-hidden")).toBeNull();
+    });
+
+    it("keeps every host visible when the target is in a nested shadow root", () => {
+      const inner = document.createElement("div");
+      const nestedTarget = document.createElement("div");
+      inner.attachShadow({ mode: "open" }).appendChild(nestedTarget);
+      host.shadowRoot!.appendChild(inner);
+
+      const cleanup = ariaHideOutside([nestedTarget]);
+
+      expect(document.body.getAttribute("aria-hidden")).toBeNull();
+      expect(host.getAttribute("aria-hidden")).toBeNull();
+      expect(outside.getAttribute("aria-hidden")).toBe("true");
+      cleanup();
+    });
+
+    it("keeps the host's light DOM ancestors visible", () => {
+      const wrapper = document.createElement("div");
+      const wrapperSibling = document.createElement("div");
+      wrapper.append(host, wrapperSibling);
+      document.body.appendChild(wrapper);
+
+      const cleanup = ariaHideOutside([shadowTarget]);
+
+      expect(wrapper.getAttribute("aria-hidden")).toBeNull();
+      expect(host.getAttribute("aria-hidden")).toBeNull();
+      expect(wrapperSibling.getAttribute("aria-hidden")).toBe("true");
+      cleanup();
+      wrapper.remove();
+    });
+
+    it("hides light DOM content added later, while the host stays visible", async () => {
+      const cleanup = ariaHideOutside([shadowTarget]);
+
+      const late = document.createElement("div");
+      document.body.appendChild(late);
+      await Promise.resolve();
+
+      expect(late.getAttribute("aria-hidden")).toBe("true");
+      expect(host.getAttribute("aria-hidden")).toBeNull();
+      expect(document.body.getAttribute("aria-hidden")).toBeNull();
+      cleanup();
+      late.remove();
+    });
+  });
 });
 
 describe("createHideOutside", () => {
