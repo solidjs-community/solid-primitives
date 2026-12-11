@@ -59,7 +59,7 @@ async function compile(source: string, generate: "ssr" | "dom"): Promise<string>
   return stripped.code;
 }
 
-type PreparedFixture = { html: string; scripts: string[]; domFile: string };
+type PreparedFixture = { html: string; scripts: string[]; App: (props: object) => unknown };
 
 export type HydrationRoundTripOptions = {
   /**
@@ -75,25 +75,8 @@ const SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
 // Compiling + spawning the SSR subprocess is deterministic given (appSource, cwd), so it's
 // cached and reused across every `it()` block in a test file that shares the same fixture
 // source — each test still gets its own fresh container/hydrate() call, only the expensive
-// "produce the server HTML" step is shared. Temp files are cleaned up once, at process exit,
-// rather than per-call, since the cached domFile path is reused across calls.
+// "produce the server HTML" step is shared.
 const fixtureCache = new Map<string, Promise<PreparedFixture>>();
-const tempDirsPendingCleanup = new Set<string>();
-let exitCleanupRegistered = false;
-
-function registerExitCleanup(): void {
-  if (exitCleanupRegistered) return;
-  exitCleanupRegistered = true;
-  process.once("exit", () => {
-    for (const dir of tempDirsPendingCleanup) {
-      try {
-        rmSync(dir, { recursive: true, force: true });
-      } catch {
-        // best-effort — the process is exiting regardless
-      }
-    }
-  });
-}
 
 async function prepareFixture(
   appSource: string,
@@ -120,15 +103,22 @@ async function prepareFixture(
         stdio: ["pipe", "pipe", "inherit"],
       });
 
+      // The dom module is written next to the package so its bare imports resolve like the
+      // package's own, imported once (the cache keeps the component, not the path), and deleted
+      // right away. An exit hook is not enough: Vitest ends workers without emitting "exit".
       const tmpDir = mkdtempSync(join(cwd, ".hydration-harness-"));
-      tempDirsPendingCleanup.add(tmpDir);
-      registerExitCleanup();
-      const domFile = join(tmpDir, "app.dom.mjs");
-      writeFileSync(domFile, domCode);
+      let App: PreparedFixture["App"];
+      try {
+        const domFile = join(tmpDir, "app.dom.mjs");
+        writeFileSync(domFile, domCode);
+        App = (await import(pathToFileURL(domFile).href)).default;
+      } finally {
+        rmSync(tmpDir, { recursive: true, force: true });
+      }
 
       // jsdom does not run scripts assigned through innerHTML: split them out to run in order.
       const scripts = Array.from(output.matchAll(SCRIPT), match => match[1]!);
-      return { html: output.replace(SCRIPT, ""), scripts, domFile };
+      return { html: output.replace(SCRIPT, ""), scripts, App };
     })();
     fixtureCache.set(key, entry);
   }
@@ -159,7 +149,7 @@ async function runHydrationRoundTrip(
   cwd: string,
   options: HydrationRoundTripOptions,
 ): Promise<HydrationRoundTripResult> {
-  const { html, scripts, domFile } = await prepareFixture(appSource, cwd, !!options.stream);
+  const { html, scripts, App } = await prepareFixture(appSource, cwd, !!options.stream);
 
   const container = document.createElement("div");
   container.innerHTML = html;
@@ -178,7 +168,6 @@ async function runHydrationRoundTrip(
   };
 
   try {
-    const { default: App } = await import(pathToFileURL(domFile).href);
     const { hydrate } = await import("@solidjs/web");
     if (options.stream) {
       delete (globalThis as any)._$HY;
