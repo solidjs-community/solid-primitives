@@ -5,6 +5,7 @@ import {
   Projections,
   sameItems,
   ValueProjections,
+  withDraft,
   type CollectionCompute,
   type ComputedCollectionOptions,
   type ReactiveCollectionOptions,
@@ -91,21 +92,22 @@ class ReactiveMap<K, V> extends Map<K, V> {
  * Pass entries for local state, or a compute function for derived state: it
  * may return a `Map`, a promise of one, or an async iterable of successive
  * maps, and it reruns when its dependencies change or on `refresh(map)`.
- * Writes to a computed map last until the next compute.
+ * The next draft includes writes made to a computed map.
  */
 export function createReactiveMap<K, V>(
   entries?: Iterable<readonly [K, V]>,
   options?: ReactiveCollectionOptions,
 ): Map<K, V>;
 export function createReactiveMap<K, V>(
-  compute: CollectionCompute<ReadonlyMap<K, V>>,
+  compute: CollectionCompute<Map<K, V>, ReadonlyMap<K, V>>,
   options?: ComputedCollectionOptions<ReadonlyMap<K, V>>,
 ): Refreshable<Map<K, V>>;
 export function createReactiveMap<K, V>(
-  input: Iterable<readonly [K, V]> | CollectionCompute<ReadonlyMap<K, V>> = [],
+  input: Iterable<readonly [K, V]> | CollectionCompute<Map<K, V>, ReadonlyMap<K, V>> = [],
   options?: ComputedCollectionOptions<ReadonlyMap<K, V>>,
 ): Refreshable<Map<K, V>> {
-  const initial = typeof input === "function" ? input : new Map(input);
+  const initial =
+    typeof input === "function" ? withDraft(input, prev => new Map(prev)) : new Map(input);
   return new ReactiveMap(createSource(initial, options, EMPTY)) as unknown as Refreshable<
     Map<K, V>
   >;

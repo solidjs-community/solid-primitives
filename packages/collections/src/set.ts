@@ -3,6 +3,7 @@ import {
   createSource,
   forwardRefresh,
   Projections,
+  withDraft,
   type CollectionCompute,
   type ComputedCollectionOptions,
   type ReactiveCollectionOptions,
@@ -103,20 +104,21 @@ class ReactiveSet<T> extends Set<T> {
  * Pass values for local state, or a compute function for derived state: it
  * may return a `Set`, a promise of one, or an async iterable of successive
  * sets, and it reruns when its dependencies change or on `refresh(set)`.
- * Writes to a computed set last until the next compute.
+ * The next draft includes writes made to a computed set.
  */
 export function createReactiveSet<T>(
   values?: Iterable<T>,
   options?: ReactiveCollectionOptions,
 ): Set<T>;
 export function createReactiveSet<T>(
-  compute: CollectionCompute<ReadonlySet<T>>,
+  compute: CollectionCompute<Set<T>, ReadonlySet<T>>,
   options?: ComputedCollectionOptions<ReadonlySet<T>>,
 ): Refreshable<Set<T>>;
 export function createReactiveSet<T>(
-  input: Iterable<T> | CollectionCompute<ReadonlySet<T>> = [],
+  input: Iterable<T> | CollectionCompute<Set<T>, ReadonlySet<T>> = [],
   options?: ComputedCollectionOptions<ReadonlySet<T>>,
 ): Refreshable<Set<T>> {
-  const initial = typeof input === "function" ? input : new Set(input);
+  const initial =
+    typeof input === "function" ? withDraft(input, prev => new Set(prev)) : new Set(input);
   return new ReactiveSet(createSource(initial, options, EMPTY)) as unknown as Refreshable<Set<T>>;
 }

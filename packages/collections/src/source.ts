@@ -32,12 +32,34 @@ export interface ComputedCollectionOptions<C> extends ReactiveCollectionOptions 
 }
 
 /**
- * Computes a collection. Passed to Solid unchanged, so it may return the
- * collection, a promise of it, or an async iterable of successive versions.
- * Every result counts as a change, so a compute may mutate and return `prev`,
- * or mutate and re-yield one collection, as well as return new ones.
+ * Computes a collection from a draft: a fresh mutable copy of the current
+ * contents (empty on the first run). Mutate the draft and return nothing, or
+ * return a replacement. Async computes may resolve to nothing or a replacement;
+ * async iterables yield the draft or replacements.
  */
-export type CollectionCompute<C> = (prev: C | undefined) => C | PromiseLike<C> | AsyncIterable<C>;
+export type CollectionCompute<Draft, Result> = (
+  draft: Draft,
+) => void | Result | PromiseLike<void | Result> | AsyncIterable<Result>;
+
+/**
+ * Adapt a draft compute to Solid's compute contract. The committed collection
+ * is never handed out, so mutations stay invisible until the result commits,
+ * including while a transition holds the previous value. Async iterables pass
+ * through untouched so Solid keeps tracing and streaming them.
+ */
+export function withDraft<C, D extends C>(
+  compute: CollectionCompute<D, C>,
+  copy: (from: C | undefined) => D,
+): (prev: C | undefined) => C | PromiseLike<C> | AsyncIterable<C> {
+  return prev => {
+    const draft = copy(prev);
+    const result = compute(draft);
+    if (result === undefined) return draft;
+    if (typeof (result as PromiseLike<unknown>).then === "function")
+      return (result as PromiseLike<void | C>).then(value => (value === undefined ? draft : value));
+    return result as C | AsyncIterable<C>;
+  };
+}
 
 /** The single Solid node that owns a collection's current contents. */
 export interface Source<C> {
@@ -47,13 +69,13 @@ export interface Source<C> {
 }
 
 export function createSource<C>(
-  input: C | CollectionCompute<C>,
+  input: C | ((prev: C | undefined) => C | PromiseLike<C> | AsyncIterable<C>),
   options: ComputedCollectionOptions<C> | undefined,
   empty: C,
 ): Source<C> {
-  // Compute results may be the same instance mutated in place, so they always
-  // notify. Only this package's own writes, which copy and never mutate, can
-  // be no-ops. Solid compares synchronously inside the setter.
+  // Compute results may be one collection re-yielded after mutation, so they
+  // always notify. Only this package's own writes, which copy and never
+  // mutate, can be no-ops. Solid compares synchronously inside the setter.
   let writing = false;
   const equals = (prev: C, next: C) => writing && prev === next;
   // Spread, not pick: `loadingValue: undefined` is a declaration Solid honors.

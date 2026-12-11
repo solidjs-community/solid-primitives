@@ -104,19 +104,88 @@ describe("computed collections", () => {
     expect([...iterator]).toEqual(["a"]);
   });
 
-  it("accept prev mutated in place", () => {
+  it("commit a mutated draft when the compute returns nothing", () => {
+    const [items, setItems] = createSignal(["a", "b"]);
+    const set = root(() =>
+      createReactiveSet<string>(draft => {
+        draft.clear();
+        for (const item of items()) draft.add(item);
+      }),
+    );
+    const a = observe(() => set.has("a"));
+    const c = observe(() => set.has("c"));
+    const all = observe(() => [...set]);
+    setItems(["a", "c"]);
+    flush();
+    expect(all.values).toEqual([
+      ["a", "b"],
+      ["a", "c"],
+    ]);
+    expect(a.runs).toBe(1);
+    expect(c.values).toEqual([false, true]);
+  });
+
+  it("start the draft from the current contents", () => {
     const [n, setN] = createSignal(1);
     const map = root(() =>
-      createReactiveMap<number, number>(prev =>
-        ((prev as Map<number, number>) ?? new Map()).set(n(), n()),
-      ),
+      createReactiveMap<number, number>(draft => {
+        draft.set(n(), n());
+      }),
     );
-    const size = observe(() => map.size);
-    const two = observe(() => map.get(2));
+    map.set(0, 0);
+    flush();
     setN(2);
     flush();
+    expect([...map.keys()]).toEqual([1, 0, 2]);
+  });
+
+  it("keep the committed collection untouched while a transition holds it", async () => {
+    const [n, setN] = createSignal(0);
+    const set = root(() =>
+      createReactiveSet<number>(draft => {
+        draft.add(n());
+      }),
+    );
+    observe(() => [...set]);
+    const gate = deferred<void>();
+    const held = action(function* () {
+      yield gate.promise;
+    })();
+    setN(1);
+    flush();
+    expect(set.has(1)).toBe(false);
+    gate.resolve();
+    await held;
+    await settle();
+    expect([...set]).toEqual([0, 1]);
+  });
+
+  it("commit the draft when an async compute resolves to nothing", async () => {
+    const set = root(() =>
+      createReactiveSet<string>(async draft => {
+        await Promise.resolve();
+        draft.add("loaded");
+      }),
+    );
+    const all = observe(() => [...set]);
+    await settle();
+    expect(all.values.at(-1)).toEqual(["loaded"]);
+  });
+
+  it("follow async iterables that yield their draft", async () => {
+    const gate = deferred<void>();
+    const map = root(() =>
+      createReactiveMap<string, number>(async function* (draft) {
+        yield draft.set("a", 1);
+        await gate.promise;
+        yield draft.set("b", 2);
+      }),
+    );
+    const size = observe(() => map.size);
+    await settle();
+    gate.resolve();
+    await settle();
     expect(size.values).toEqual([1, 2]);
-    expect(two.values).toEqual([undefined, 2]);
   });
 
   it("surface compute errors to readers", async () => {
@@ -129,7 +198,7 @@ describe("computed collections", () => {
     expect(() => map.get("a")).toThrow("boom");
   });
 
-  it("keep writes until the next compute", () => {
+  it("discard writes when the compute returns a replacement", () => {
     const [n, setN] = createSignal(1);
     const map = root(() => createReactiveMap(() => new Map([["n", n()]])));
     const value = observe(() => map.get("n"));

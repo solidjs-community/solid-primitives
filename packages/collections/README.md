@@ -39,18 +39,26 @@ const users = createReactiveMap(async () => {
 });
 ```
 
-Pass entries for local state, or a compute function for derived state. The compute is handed to Solid unchanged, so it may return a `Map`, a promise of one, or an async iterable of successive maps. It receives the previous map as its argument.
-
-Every returned or yielded collection counts as a new version, even if it is the same instance. A compute can mutate one collection and yield it again, mutate `prev` and return it, or produce new collections:
+Pass entries for local state, or a compute function for derived state. The compute receives a **draft**: a mutable copy of the current contents, empty on the first run. Mutate the draft and return nothing, or return a replacement `Map`. Async computes work the same way: resolve to nothing to commit the draft, or to a replacement.
 
 ```ts
-const live = createReactiveMap<string, User>(async function* () {
-  const users = new Map<string, User>();
-  for await (const user of updates()) yield users.set(user.id, user);
+const byId = createReactiveMap<string, Item>(draft => {
+  draft.clear();
+  for (const item of items()) draft.set(item.id, item);
 });
 ```
 
-Readers update when the collection is returned or yielded, not when it is mutated: mutate it only inside the compute, right before yielding it.
+The current collection is never mutated, so a recompute held by a transition stays invisible until it commits.
+
+An async iterable yields the draft (or replacements) for each version. Yielding the same draft again after mutating it counts as a new version:
+
+```ts
+const live = createReactiveMap<string, User>(async function* (draft) {
+  for await (const user of updates()) yield draft.set(user.id, user);
+});
+```
+
+After a yield, the draft is the live collection: readers update at the next yield, so mutate it right before yielding.
 
 ```ts
 function createReactiveMap<K, V>(
@@ -59,8 +67,12 @@ function createReactiveMap<K, V>(
 ): Map<K, V>;
 function createReactiveMap<K, V>(
   compute: (
-    prev: ReadonlyMap<K, V> | undefined,
-  ) => ReadonlyMap<K, V> | PromiseLike<ReadonlyMap<K, V>> | AsyncIterable<ReadonlyMap<K, V>>,
+    draft: Map<K, V>,
+  ) =>
+    | void
+    | ReadonlyMap<K, V>
+    | PromiseLike<void | ReadonlyMap<K, V>>
+    | AsyncIterable<ReadonlyMap<K, V>>,
   options?: {
     name?: string;
     optimistic?: boolean;
@@ -89,7 +101,7 @@ The same rules as `createReactiveMap` apply. `has(v)` and `size` are tracked ind
 - **Tracking.** `get(k)` and `has(k)` are tracked per key and separately, so a value change doesn't rerun `has` readers, and a key added with `undefined` doesn't rerun `get` readers. `size` and `keys()` don't rerun on value-only changes. `values()`, `entries()`, `forEach()` and iteration track the whole collection.
 - **Batching.** Writes follow Solid's batching: a read before the next flush returns the previous contents. Each write copies the collection, so it costs O(n); prefer one replacement from a compute over many individual writes for bulk changes.
 - **Iteration.** Iterators are snapshots of the collection at the time they were created, even if a compute later mutates it in place.
-- **Writes to computed collections** last until the compute runs again. Before the first value has loaded, a write treats the collection as empty.
+- **Writes to computed collections** are part of the current contents, so the next draft starts with them; a compute that clears its draft or returns a replacement discards them. Before the first value has loaded, a write treats the collection as empty.
 - **Async.** Reading a collection whose first value is still loading suspends like any async Solid source: wrap readers in `<Loading>`, or pass `loadingValue`. Use `isPending(() => map.size)` for later reloads and `refresh(map)` to rerun the compute.
 - **Values are stored as-is**, including promises: `map.get(k)` returns a stored promise rather than awaiting it.
 
