@@ -8,8 +8,6 @@ import { StreamingSet } from "./examples/set-streaming.js";
 import StreamingSetSource from "./examples/set-streaming.tsx?raw";
 import { OptimisticSet } from "./examples/set-optimistic.js";
 import OptimisticSetSource from "./examples/set-optimistic.tsx?raw";
-import { WeakSetExample } from "./examples/set-weak.js";
-import WeakSetExampleSource from "./examples/set-weak.tsx?raw";
 
 const meta = preview.meta({
   title: "Reactivity/Collections/Set",
@@ -57,7 +55,7 @@ export const DerivedAsyncIterable = meta.story({
       source: { code: StreamingSetSource, language: "tsx", type: "code" },
       description: {
         story:
-          "An async generator adds one city every 500 ms and yields its draft edits. Switch regions mid-stream to supersede the old producer and observe the replacement set arrive incrementally.",
+          "An async generator yields a new set with one more city every 500 ms. Switch regions mid-stream to supersede the old stream and watch the replacement arrive incrementally.",
       },
     },
   },
@@ -72,20 +70,6 @@ export const DerivedAsyncOptimistic = meta.story({
       description: {
         story:
           "An async computed set with `optimistic: true`. A Solid `action` immediately toggles membership and holds the tentative result through a simulated save and `refresh(set)`. Accept a toggle to persist it or reject it to see rollback.",
-      },
-    },
-  },
-});
-
-export const WeakVariant = meta.story({
-  name: "Weak variant",
-  render: WeakSetExample,
-  parameters: {
-    docs: {
-      source: { code: WeakSetExampleSource, language: "tsx", type: "code" },
-      description: {
-        story:
-          "`createReactiveWeakSet` tracks whether particular document objects have been reviewed. Replacing a document creates a new identity with no review. The UI enumerates an explicit list, since weak sets have neither iteration nor size.",
       },
     },
   },

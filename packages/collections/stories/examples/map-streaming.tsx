@@ -5,14 +5,15 @@ import { wait } from "./shared.ts";
 
 export function StreamingMap() {
   const [round, setRound] = createSignal(1);
-  const scores = createReactiveMap<string, number>(async function* (draft) {
+  const scores = createReactiveMap<string, number>(async function* () {
     const currentRound = round();
-    draft.clear();
-    yield;
+    // Each yield publishes a new map; never mutate one after yielding it.
+    let current = new Map<string, number>();
+    yield current;
     for (const [index, name] of ["Alice", "Bob", "Carol"].entries()) {
       await wait(500);
-      draft.set(name, currentRound * 10 + index);
-      yield;
+      current = new Map(current).set(name, currentRound * 10 + index);
+      yield current;
     }
   });
   return (

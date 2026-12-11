@@ -1,0 +1,129 @@
+import {
+  createMemo,
+  createOptimistic,
+  createRoot,
+  createSignal,
+  getObserver,
+  isHydrating,
+  runWithOwner,
+  type Accessor,
+} from "solid-js";
+import { isServer } from "@solidjs/web";
+import { $REFRESH } from "@solidjs/signals";
+
+export interface ReactiveCollectionOptions {
+  /** Debug name passed to Solid. */
+  name?: string;
+}
+
+export interface ComputedCollectionOptions<C> extends ReactiveCollectionOptions {
+  /**
+   * Back the collection with `createOptimistic`: writes inside an action are
+   * guesses that revert when the action settles, unless the compute (usually
+   * after `refresh`) returns them.
+   */
+  optimistic?: boolean;
+  /** Contents to show while the first compute is pending. */
+  loadingValue?: C;
+  /** Hold the SSR stream until the first value resolves. */
+  deferStream?: boolean;
+  /** Where the initial value comes from during hydration. Defaults to `"server"`. */
+  ssrSource?: "server" | "hybrid" | "client";
+}
+
+/**
+ * Computes a collection. Passed to Solid unchanged, so it may return the
+ * collection, a promise of it, or an async iterable of successive versions.
+ * Return a new collection for every version; never mutate one after returning it.
+ */
+export type CollectionCompute<C> = (prev: C | undefined) => C | PromiseLike<C> | AsyncIterable<C>;
+
+/** The single Solid node that owns a collection's current immutable contents. */
+export interface Source<C> {
+  read: Accessor<C>;
+  /** Apply a copy-on-write change. Return `undefined` for "no change". */
+  update(change: (current: C) => C | undefined): void;
+}
+
+export function createSource<C>(
+  input: C | CollectionCompute<C>,
+  options: ComputedCollectionOptions<C> | undefined,
+  empty: C,
+): Source<C> {
+  // Spread, not pick: `loadingValue: undefined` is a declaration Solid honors.
+  const { optimistic, ...rest } = options ?? {};
+  const [read, write] = (optimistic ? createOptimistic : createSignal)(input as any, rest as any);
+  return {
+    read: read as Accessor<C>,
+    // Before the first value of a computed collection, writes see it as empty.
+    update: change =>
+      void (write as (fn: (prev: C | undefined) => C | undefined) => void)(
+        prev => change(prev ?? empty) ?? prev,
+      ),
+  };
+}
+
+/** Forward `refresh(collection)` to the source node. */
+export function forwardRefresh(target: object, source: Source<unknown>): void {
+  Object.defineProperty(target, $REFRESH, { get: () => (source.read as any)[$REFRESH] });
+}
+
+/**
+ * Lazily created, shared memos keyed by an argument, so a reader of `get(a)`
+ * only reruns when the result for `a` changes. Untracked reads, server reads
+ * and reads during hydration go straight to the source: no node is created,
+ * and hydration sees exactly what the source adopted from the server.
+ */
+export class Projections<K, R> {
+  #memos = new Map<K, Accessor<R>>();
+
+  constructor(
+    private readonly select: (key: K) => R,
+    private readonly equals?: (prev: R, next: R) => boolean,
+  ) {}
+
+  read(key: K): R {
+    if (isServer || !getObserver() || isHydrating()) return this.select(key);
+    let memo = this.#memos.get(key);
+    if (!memo) {
+      // Detached from the reader's owner: the memo is shared by every reader
+      // of this key, and is disposed when the last one stops observing it.
+      memo = runWithOwner(null, () =>
+        createRoot(dispose => {
+          const node: Accessor<R> = createMemo(() => this.select(key), {
+            equals: this.equals,
+            transparent: true,
+            unobserved: () => {
+              if (this.#memos.get(key) === node) this.#memos.delete(key);
+              dispose();
+            },
+          });
+          return node;
+        }),
+      );
+      this.#memos.set(key, memo);
+    }
+    return memo();
+  }
+}
+
+type Box<T> = { readonly value: T };
+const sameBox = (a: Box<unknown>, b: Box<unknown>) => Object.is(a.value, b.value);
+
+/**
+ * Projections of arbitrary values. The value is boxed inside the memo: a
+ * memo returning a promise or async iterable would treat it as an async source.
+ */
+export class ValueProjections<K, R> {
+  #inner: Projections<K, Box<R>>;
+  constructor(select: (key: K) => R) {
+    this.#inner = new Projections(key => ({ value: select(key) }), sameBox);
+  }
+  read(key: K): R {
+    return this.#inner.read(key).value;
+  }
+}
+
+export function sameItems(a: readonly unknown[], b: readonly unknown[]): boolean {
+  return a.length === b.length && a.every((item, index) => Object.is(item, b[index]));
+}

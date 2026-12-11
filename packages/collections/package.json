@@ -1,7 +1,7 @@
 {
   "name": "@solid-primitives/collections",
   "version": "0.0.0",
-  "description": "Reactive Map, Set, WeakMap, and WeakSet primitives with async sources, optimistic updates, and SSR.",
+  "description": "Reactive Map and Set with fine-grained tracking, async and refreshable sources, optimistic updates, and SSR.",
   "license": "MIT",
   "homepage": "https://primitives.solidjs.community/package/collections",
   "repository": {
@@ -16,9 +16,7 @@
     "stage": 0,
     "list": [
       "createReactiveMap",
-      "createReactiveSet",
-      "createReactiveWeakMap",
-      "createReactiveWeakSet"
+      "createReactiveSet"
     ],
     "category": "Reactivity"
   },
@@ -28,9 +26,9 @@
     "collections",
     "map",
     "set",
-    "weakmap",
-    "weakset",
-    "reactive"
+    "reactive",
+    "async",
+    "optimistic"
   ],
   "private": false,
   "sideEffects": false,
@@ -41,35 +39,21 @@
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
-    ".": {
-      "import": {
-        "@solid-primitives/source": "./src/index.ts",
-        "types": "./dist/index.d.ts",
-        "default": "./dist/index.js"
-      }
-    },
-    "./serialization": {
-      "import": {
-        "@solid-primitives/source": "./src/serialization.ts",
-        "types": "./dist/serialization.d.ts",
-        "default": "./dist/serialization.js"
-      }
+    "import": {
+      "@solid-primitives/source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
     }
   },
-  "typesVersions": {
-    "*": {
-      "serialization": [
-        "./dist/serialization.d.ts"
-      ]
-    }
+  "tsdown": {
+    "entry": "src/**/*.{ts,tsx}",
+    "outDir": "dist"
   },
   "scripts": {
-    "build": "tsdown",
-    "test": "node scripts/test.mjs",
-    "test:gc": "node scripts/test-gc.mjs",
-    "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.test.json",
-    "lint": "oxlint src test --max-warnings 0",
-    "bench": "node scripts/bench.mjs"
+    "build": "pnpm -w build",
+    "vitest": "vitest -c ../../configs/vitest.config.ts",
+    "test": "pnpm run vitest",
+    "test:ssr": "pnpm run vitest --mode ssr"
   },
   "peerDependencies": {
     "@solidjs/signals": "catalog:peer",

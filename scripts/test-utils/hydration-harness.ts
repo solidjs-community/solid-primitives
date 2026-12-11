@@ -59,7 +59,18 @@ async function compile(source: string, generate: "ssr" | "dom"): Promise<string>
   return stripped.code;
 }
 
-type PreparedFixture = { html: string; domFile: string };
+type PreparedFixture = { html: string; scripts: string[]; domFile: string };
+
+export type HydrationRoundTripOptions = {
+  /**
+   * Render with `renderToStream` instead of `renderToString`, wait for the whole stream, and run
+   * its hydration scripts (bootstrap included) before `hydrate()`. Needed for async values: only
+   * the streamed payload carries them to the client.
+   */
+  stream?: boolean;
+};
+
+const SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
 
 // Compiling + spawning the SSR subprocess is deterministic given (appSource, cwd), so it's
 // cached and reused across every `it()` block in a test file that shares the same fixture
@@ -84,8 +95,12 @@ function registerExitCleanup(): void {
   });
 }
 
-async function prepareFixture(appSource: string, cwd: string): Promise<PreparedFixture> {
-  const key = `${cwd}\0${appSource}`;
+async function prepareFixture(
+  appSource: string,
+  cwd: string,
+  stream: boolean,
+): Promise<PreparedFixture> {
+  const key = `${cwd}\0${stream}\0${appSource}`;
   let entry = fixtureCache.get(key);
   if (!entry) {
     entry = (async () => {
@@ -94,9 +109,11 @@ async function prepareFixture(appSource: string, cwd: string): Promise<PreparedF
         compile(appSource, "dom"),
       ]);
 
-      const serverEntry = `${ssrCode}\nimport { renderToString } from "@solidjs/web";\nprocess.stdout.write(renderToString(() => App({})));\n`;
+      const serverEntry = stream
+        ? `${ssrCode}\nimport { generateHydrationScript, renderToStream } from "@solidjs/web";\nlet out = generateHydrationScript();\nconst decoder = new TextDecoder();\nfor await (const chunk of renderToStream(() => App({})).readable) out += decoder.decode(chunk, { stream: true });\nprocess.stdout.write(out + decoder.decode());\n`
+        : `${ssrCode}\nimport { renderToString } from "@solidjs/web";\nprocess.stdout.write(renderToString(() => App({})));\n`;
 
-      const html = execFileSync(process.execPath, ["--input-type=module"], {
+      const output = execFileSync(process.execPath, ["--input-type=module"], {
         cwd,
         input: serverEntry,
         encoding: "utf8",
@@ -109,7 +126,9 @@ async function prepareFixture(appSource: string, cwd: string): Promise<PreparedF
       const domFile = join(tmpDir, "app.dom.mjs");
       writeFileSync(domFile, domCode);
 
-      return { html, domFile };
+      // jsdom does not run scripts assigned through innerHTML: split them out to run in order.
+      const scripts = Array.from(output.matchAll(SCRIPT), match => match[1]!);
+      return { html: output.replace(SCRIPT, ""), scripts, domFile };
     })();
     fixtureCache.set(key, entry);
   }
@@ -138,8 +157,9 @@ let runQueue: Promise<unknown> = Promise.resolve();
 async function runHydrationRoundTrip(
   appSource: string,
   cwd: string,
+  options: HydrationRoundTripOptions,
 ): Promise<HydrationRoundTripResult> {
-  const { html, domFile } = await prepareFixture(appSource, cwd);
+  const { html, scripts, domFile } = await prepareFixture(appSource, cwd, !!options.stream);
 
   const container = document.createElement("div");
   container.innerHTML = html;
@@ -160,10 +180,16 @@ async function runHydrationRoundTrip(
   try {
     const { default: App } = await import(pathToFileURL(domFile).href);
     const { hydrate } = await import("@solidjs/web");
-    // Equivalent of executing the inline <script> generateHydrationScript() embeds in real SSR
-    // HTML — jsdom doesn't run scripts assigned via .innerHTML, so this sets up the same global
-    // hydrate() otherwise expects to already be there.
-    (globalThis as any)._$HY = { events: [], completed: new WeakSet(), r: {}, fe() {} };
+    if (options.stream) {
+      delete (globalThis as any)._$HY;
+      // Indirect eval: run each script in global scope, as a browser would.
+      for (const script of scripts) (0, eval)(script);
+    } else {
+      // Equivalent of executing the inline <script> generateHydrationScript() embeds in real SSR
+      // HTML — jsdom doesn't run scripts assigned via .innerHTML, so this sets up the same global
+      // hydrate() otherwise expects to already be there.
+      (globalThis as any)._$HY = { events: [], completed: new WeakSet(), r: {}, fe() {} };
+    }
     dispose = hydrate(() => App({}), container);
     // Solid finalizes hydration (drainHydrationCallbacks) via a `setTimeout`, after any
     // microtask-scheduled reactive updates have settled — wait for both ticks so a
@@ -199,8 +225,9 @@ async function runHydrationRoundTrip(
 export function renderHydrationRoundTrip(
   appSource: string,
   cwd: string,
+  options: HydrationRoundTripOptions = {},
 ): Promise<HydrationRoundTripResult> {
-  const run = runQueue.then(() => runHydrationRoundTrip(appSource, cwd));
+  const run = runQueue.then(() => runHydrationRoundTrip(appSource, cwd, options));
   // Keep the queue alive even if this run rejects, so a failing test doesn't wedge the ones after it.
   runQueue = run.then(
     () => undefined,

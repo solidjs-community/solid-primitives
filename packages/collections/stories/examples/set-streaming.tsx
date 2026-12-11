@@ -5,15 +5,16 @@ import { wait } from "./shared.ts";
 
 export function StreamingSet() {
   const [region, setRegion] = createSignal("Europe");
-  const cities = createReactiveSet<string>(async function* (draft) {
+  const cities = createReactiveSet<string>(async function* () {
     const names =
       region() === "Europe" ? ["Paris", "Berlin", "Oslo"] : ["Tokyo", "Seoul", "Taipei"];
-    draft.clear();
-    yield;
+    // Each yield publishes a new set; never mutate one after yielding it.
+    let current = new Set<string>();
+    yield current;
     for (const name of names) {
       await wait(500);
-      draft.add(name);
-      yield;
+      current = new Set(current).add(name);
+      yield current;
     }
   });
   return (
