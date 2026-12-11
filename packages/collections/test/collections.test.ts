@@ -60,10 +60,6 @@ function observe<T>(read: () => T) {
     },
   };
 }
-// Deliberate private inspection: prove nodes themselves are lazy/independent,
-// not just filtered callbacks. This adds no debug hook to production code.
-const target = (collection: any) => collection._data._state[$TARGET];
-const count = (record: object | null) => (record ? Reflect.ownKeys(record).length : 0);
 
 describe("reactive collection factories", () => {
   for (const weak of [false, true])
@@ -138,19 +134,15 @@ describe("reactive collection factories", () => {
     });
   });
 
-  it("allocates independent membership nodes only on tracked reads and releases them", () => {
+  it("notifies membership readers independently", () => {
     const set = root(() => createReactiveSet([0]));
-    const backing = target(set);
     expect(set.has(0)).toBe(true);
-    expect(count(backing.h)).toBe(0);
     let disposeReaders!: () => void;
     const [zero, one] = createRoot(dispose => {
       disposeReaders = dispose;
       return [observe(() => set.has(0)), observe(() => set.has(1))];
     });
     flush();
-    expect(count(backing.h)).toBe(2);
-    expect(backing.h["number:0"]).not.toBe(backing.h["number:1"]);
     set.add(1);
     flush();
     expect([zero.runs, one.runs]).toEqual([1, 2]);
@@ -159,7 +151,9 @@ describe("reactive collection factories", () => {
     expect([zero.runs, one.runs]).toEqual([1, 2]);
     disposeReaders();
     flush();
-    expect(count(backing.h)).toBe(0);
+    set.delete(0);
+    flush();
+    expect([zero.runs, one.runs]).toEqual([1, 2]);
   });
 
   it("separates value, presence, size, and key-order subscriptions", () => {

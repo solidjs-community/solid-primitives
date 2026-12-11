@@ -126,7 +126,7 @@ class WeakData<K extends WeakKey, V> {
       void this._state.keys;
       return false;
     }
-    return this._slots._slot(key, this._state) in this._state;
+    return "k:" + this._slots._slot(key, this._state) in this._state;
   }
   _get(key: K): V | undefined {
     if (!isWeakKey(key)) {
@@ -145,14 +145,16 @@ class WeakData<K extends WeakKey, V> {
 
   private _setEntry(state: State, key: K, value: V): void {
     const slot = this._slots._slot(key, state);
-    const present = slot in state;
+    // Presence lives on the key slot; undefined values have no value slot.
+    const present = "k:" + slot in state;
     if (!present) {
       state["k:" + slot] = createWeakCollectionToken(key, key);
       this._slots._install(key, slot);
       if (this._publishKeys) this._slots._publish(state);
     }
     if (!present || !Object.is(read(state[slot], key), value)) {
-      state[slot] = value === undefined ? undefined : createWeakCollectionToken(key, value);
+      if (value === undefined) delete state[slot];
+      else state[slot] = createWeakCollectionToken(key, value);
       this._revision++;
     }
   }
@@ -162,7 +164,7 @@ class WeakData<K extends WeakKey, V> {
     this._write(state => {
       if (this._maintain) this._slots._drain(state);
       const slot = this._slots._slot(key, state);
-      if (!(slot in state)) return;
+      if (!("k:" + slot in state)) return;
       this._deleteEntry(state, slot);
       deleted = true;
     });

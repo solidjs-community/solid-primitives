@@ -131,9 +131,12 @@ class KeyEncoder extends KeyAliases<State> {
   }
 }
 
+// Presence lives on the key slot. An undefined value has no value slot, so
+// absent and present-undefined reads share a node that never changes.
 function writeValue(state: State, slot: string, value: unknown, present: boolean): boolean {
   if (present && Object.is(unbox(state[slot]), value)) return false;
-  state[slot] = box(value);
+  if (value === undefined) delete state[slot];
+  else state[slot] = box(value);
   return true;
 }
 
@@ -154,7 +157,7 @@ class CollectionData<K, V> {
     if (key === 0) key = 0 as K;
     this._write(state => {
       const slot = this._slot(key, state);
-      const present = slot in state;
+      const present = "k:" + slot in state;
       if (!present) {
         const id = this._slots._reserve(state.order, 1);
         state["k:" + slot] = boxKey(key);
@@ -169,7 +172,7 @@ class CollectionData<K, V> {
     let deleted = false;
     this._write(state => {
       const slot = this._slot(key, state);
-      if (!(slot in state)) return;
+      if (!("k:" + slot in state)) return;
       deleted = true;
       this._revision++;
       state.order = this._slots._order(state.order.filter(entry => entry.slot !== slot));
@@ -204,7 +207,7 @@ class CollectionData<K, V> {
       let index = 0;
       for (const [key, value] of incoming) {
         const slot = slots[index++]!;
-        const present = slot in state;
+        const present = "k:" + slot in state;
         if (!present) state["k:" + slot] = boxKey(key);
         writeValue(state, slot, value, present);
       }
@@ -278,7 +281,7 @@ class CollectionMap<K, V> extends Map<K, V> {
     return this._data._state.size;
   }
   override has(key: K) {
-    return this._data._slot(key) in this._data._state;
+    return "k:" + this._data._slot(key) in this._data._state;
   }
   override get(key: K) {
     return unbox<V | undefined>(this._data._state[this._data._slot(key)]);
@@ -317,7 +320,7 @@ class CollectionSet<T> extends Set<T> {
     return this._data._state.size;
   }
   override has(value: T) {
-    return this._data._slot(value) in this._data._state;
+    return "k:" + this._data._slot(value) in this._data._state;
   }
   override add(value: T): this {
     this._data._set(value, true);

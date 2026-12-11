@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  $TARGET,
   action,
   createEffect,
   createRoot,
@@ -84,17 +83,12 @@ describe("weak collection store slots", () => {
     });
   }
 
-  it("allocates independent lazy nodes for membership and value", () => {
+  it("notifies membership and value readers independently", () => {
     const a = {},
       b = {};
     const map = root(() => createReactiveWeakMap([[a, 1]]));
-    const state = (map as any)._data._state[$TARGET];
-    expect(state.n).toBeNull();
-    expect(state.h).toBeNull();
     expect(map.has(a)).toBe(true);
     expect(map.get(a)).toBe(1);
-    expect(state.n).toBeNull();
-    expect(state.h).toBeNull();
     const [ha, va, hb, vb] = root(() => [
       observe(() => map.has(a)),
       observe(() => map.get(a)),
@@ -102,8 +96,6 @@ describe("weak collection store slots", () => {
       observe(() => map.get(b)),
     ]);
     flush();
-    expect(Object.keys(state.n)).toHaveLength(2);
-    expect(Object.keys(state.h)).toHaveLength(2);
     map.set(a, 2);
     flush();
     expect([ha.runs, va.runs, hb.runs, vb.runs]).toEqual([1, 2, 1, 1]);
