@@ -55,7 +55,7 @@ export const DerivedAsyncIterable = meta.story({
       source: { code: StreamingSetSource, language: "tsx", type: "code" },
       description: {
         story:
-          "An async generator yields a new set with one more city every 500 ms. Switch regions mid-stream to supersede the old stream and watch the replacement arrive incrementally.",
+          "An async generator adds one city every 500 ms and yields the same set again. Switch regions mid-stream to supersede the old stream and watch the replacement arrive incrementally.",
       },
     },
   },

@@ -7,13 +7,11 @@ export function StreamingMap() {
   const [round, setRound] = createSignal(1);
   const scores = createReactiveMap<string, number>(async function* () {
     const currentRound = round();
-    // Each yield publishes a new map; never mutate one after yielding it.
-    let current = new Map<string, number>();
-    yield current;
+    const received = new Map<string, number>();
+    yield received;
     for (const [index, name] of ["Alice", "Bob", "Carol"].entries()) {
       await wait(500);
-      current = new Map(current).set(name, currentRound * 10 + index);
-      yield current;
+      yield received.set(name, currentRound * 10 + index);
     }
   });
   return (

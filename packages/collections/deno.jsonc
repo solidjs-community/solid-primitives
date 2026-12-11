@@ -6,6 +6,6 @@
   "exports": "./src/index.ts",
   "publish": {
     "include": ["README.md", "LICENSE", "src/**/*.ts", "package.json"],
-    "exclude": ["dist", "test", "node_modules", "tsconfig.json"]
-  }
+    "exclude": ["dist", "test", "node_modules", "tsconfig.json"],
+  },
 }

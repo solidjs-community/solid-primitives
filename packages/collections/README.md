@@ -41,14 +41,16 @@ const users = createReactiveMap(async () => {
 
 Pass entries for local state, or a compute function for derived state. The compute is handed to Solid unchanged, so it may return a `Map`, a promise of one, or an async iterable of successive maps. It receives the previous map as its argument.
 
-**Return a new collection for every version** and never mutate one after returning or yielding it. A stream builds each version from the last:
+Every returned or yielded collection counts as a new version, even if it is the same instance. A compute can mutate one collection and yield it again, mutate `prev` and return it, or produce new collections:
 
 ```ts
 const live = createReactiveMap<string, User>(async function* () {
-  let current = new Map<string, User>();
-  for await (const user of updates()) yield (current = new Map(current).set(user.id, user));
+  const users = new Map<string, User>();
+  for await (const user of updates()) yield users.set(user.id, user);
 });
 ```
+
+Readers update when the collection is returned or yielded, not when it is mutated: mutate it only inside the compute, right before yielding it.
 
 ```ts
 function createReactiveMap<K, V>(
@@ -86,7 +88,7 @@ The same rules as `createReactiveMap` apply. `has(v)` and `size` are tracked ind
 
 - **Tracking.** `get(k)` and `has(k)` are tracked per key and separately, so a value change doesn't rerun `has` readers, and a key added with `undefined` doesn't rerun `get` readers. `size` and `keys()` don't rerun on value-only changes. `values()`, `entries()`, `forEach()` and iteration track the whole collection.
 - **Batching.** Writes follow Solid's batching: a read before the next flush returns the previous contents. Each write copies the collection, so it costs O(n); prefer one replacement from a compute over many individual writes for bulk changes.
-- **Iteration.** Iterators are snapshots of the collection at the time they were created.
+- **Iteration.** Iterators are snapshots of the collection at the time they were created, even if a compute later mutates it in place.
 - **Writes to computed collections** last until the compute runs again. Before the first value has loaded, a write treats the collection as empty.
 - **Async.** Reading a collection whose first value is still loading suspends like any async Solid source: wrap readers in `<Loading>`, or pass `loadingValue`. Use `isPending(() => map.size)` for later reloads and `refresh(map)` to rerun the compute.
 - **Values are stored as-is**, including promises: `map.get(k)` returns a stored promise rather than awaiting it.

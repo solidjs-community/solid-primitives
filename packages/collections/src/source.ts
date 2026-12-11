@@ -34,11 +34,12 @@ export interface ComputedCollectionOptions<C> extends ReactiveCollectionOptions 
 /**
  * Computes a collection. Passed to Solid unchanged, so it may return the
  * collection, a promise of it, or an async iterable of successive versions.
- * Return a new collection for every version; never mutate one after returning it.
+ * Every result counts as a change, so a compute may mutate and return `prev`,
+ * or mutate and re-yield one collection, as well as return new ones.
  */
 export type CollectionCompute<C> = (prev: C | undefined) => C | PromiseLike<C> | AsyncIterable<C>;
 
-/** The single Solid node that owns a collection's current immutable contents. */
+/** The single Solid node that owns a collection's current contents. */
 export interface Source<C> {
   read: Accessor<C>;
   /** Apply a copy-on-write change. Return `undefined` for "no change". */
@@ -50,16 +51,31 @@ export function createSource<C>(
   options: ComputedCollectionOptions<C> | undefined,
   empty: C,
 ): Source<C> {
+  // Compute results may be the same instance mutated in place, so they always
+  // notify. Only this package's own writes, which copy and never mutate, can
+  // be no-ops. Solid compares synchronously inside the setter.
+  let writing = false;
+  const equals = (prev: C, next: C) => writing && prev === next;
   // Spread, not pick: `loadingValue: undefined` is a declaration Solid honors.
   const { optimistic, ...rest } = options ?? {};
-  const [read, write] = (optimistic ? createOptimistic : createSignal)(input as any, rest as any);
+  const [read, write] = (optimistic ? createOptimistic : createSignal)(
+    input as any,
+    {
+      ...rest,
+      equals,
+    } as any,
+  ) as [Accessor<C>, (fn: (prev: C | undefined) => C | undefined) => void];
   return {
-    read: read as Accessor<C>,
-    // Before the first value of a computed collection, writes see it as empty.
-    update: change =>
-      void (write as (fn: (prev: C | undefined) => C | undefined) => void)(
-        prev => change(prev ?? empty) ?? prev,
-      ),
+    read,
+    update: change => {
+      writing = true;
+      try {
+        // Before the first value of a computed collection, writes see it as empty.
+        write(prev => change(prev ?? empty) ?? prev);
+      } finally {
+        writing = false;
+      }
+    },
   };
 }
 

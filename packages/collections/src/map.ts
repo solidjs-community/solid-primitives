@@ -14,7 +14,7 @@ import {
 const EMPTY: ReadonlyMap<any, any> = new Map();
 
 /**
- * A `Map` whose contents live in one Solid signal as an immutable snapshot.
+ * A `Map` whose contents live in one Solid signal.
  * Tracking is fine-grained: `has(k)`, `get(k)`, `size` and `keys()` only
  * rerun their readers when their own result changes. `values()`, `entries()`,
  * `forEach()` and iteration track the whole map. Iterators are snapshots.
@@ -72,10 +72,10 @@ class ReactiveMap<K, V> extends Map<K, V> {
     return this.#keys.read().values() as MapIterator<K>;
   }
   override values(): MapIterator<V> {
-    return this.#source.read().values();
+    return Array.from(this.#source.read().values()).values() as MapIterator<V>;
   }
   override entries(): MapIterator<[K, V]> {
-    return this.#source.read().entries();
+    return Array.from(this.#source.read().entries()).values() as MapIterator<[K, V]>;
   }
   override [Symbol.iterator](): MapIterator<[K, V]> {
     return this.entries();

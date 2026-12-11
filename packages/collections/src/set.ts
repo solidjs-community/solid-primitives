@@ -12,7 +12,7 @@ import {
 const EMPTY: ReadonlySet<any> = new Set();
 
 /**
- * A `Set` whose contents live in one Solid signal as an immutable snapshot.
+ * A `Set` whose contents live in one Solid signal.
  * `has(v)` and `size` only rerun their readers when their own result changes;
  * iteration and the set-algebra methods track the whole set. Iterators are snapshots.
  */
@@ -57,13 +57,13 @@ class ReactiveSet<T> extends Set<T> {
   }
 
   override values(): SetIterator<T> {
-    return this.#source.read().values();
+    return Array.from(this.#source.read()).values() as SetIterator<T>;
   }
   override keys(): SetIterator<T> {
     return this.values();
   }
   override entries(): SetIterator<[T, T]> {
-    return this.#source.read().entries();
+    return Array.from(this.#source.read().entries()).values() as SetIterator<[T, T]>;
   }
   override [Symbol.iterator](): SetIterator<T> {
     return this.values();

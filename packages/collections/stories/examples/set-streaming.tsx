@@ -8,13 +8,11 @@ export function StreamingSet() {
   const cities = createReactiveSet<string>(async function* () {
     const names =
       region() === "Europe" ? ["Paris", "Berlin", "Oslo"] : ["Tokyo", "Seoul", "Taipei"];
-    // Each yield publishes a new set; never mutate one after yielding it.
-    let current = new Set<string>();
-    yield current;
+    const received = new Set<string>();
+    yield received;
     for (const name of names) {
       await wait(500);
-      current = new Set(current).add(name);
-      yield current;
+      yield received.add(name);
     }
   });
   return (

@@ -77,6 +77,48 @@ describe("computed collections", () => {
     expect(a.runs).toBe(runs);
   });
 
+  it("follow an async iterable that mutates and re-yields one collection", async () => {
+    const gate = deferred<void>();
+    const set = root(() =>
+      createReactiveSet(async function* () {
+        const current = new Set<string>();
+        current.add("a");
+        yield current;
+        await gate.promise;
+        current.add("b");
+        yield current;
+      }),
+    );
+    const a = observe(() => set.has("a"));
+    const b = observe(() => set.has("b"));
+    const size = observe(() => set.size);
+    await settle();
+    const iterator = set.values();
+    const runs = a.runs;
+    gate.resolve();
+    await settle();
+    expect(size.values).toEqual([1, 2]);
+    expect(b.values).toEqual([false, true]);
+    expect(a.runs).toBe(runs);
+    // Iterators stay snapshots even though the yielded set was mutated in place.
+    expect([...iterator]).toEqual(["a"]);
+  });
+
+  it("accept prev mutated in place", () => {
+    const [n, setN] = createSignal(1);
+    const map = root(() =>
+      createReactiveMap<number, number>(prev =>
+        ((prev as Map<number, number>) ?? new Map()).set(n(), n()),
+      ),
+    );
+    const size = observe(() => map.size);
+    const two = observe(() => map.get(2));
+    setN(2);
+    flush();
+    expect(size.values).toEqual([1, 2]);
+    expect(two.values).toEqual([undefined, 2]);
+  });
+
   it("surface compute errors to readers", async () => {
     const map = root(() =>
       createReactiveMap(async (): Promise<Map<string, number>> => {

@@ -55,7 +55,7 @@ export const DerivedAsyncIterable = meta.story({
       source: { code: StreamingMapSource, language: "tsx", type: "code" },
       description: {
         story:
-          "An async generator yields a new map with one more score every 500 ms. Starting another round supersedes the previous stream.",
+          "An async generator adds one score every 500 ms and yields the same map again. Starting another round supersedes the previous stream.",
       },
     },
   },
