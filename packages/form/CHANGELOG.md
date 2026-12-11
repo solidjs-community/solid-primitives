@@ -1,5 +1,25 @@
 # @solid-primitives/form
 
+## 1.0.2
+
+### Patch Changes
+
+- 2f75087: Fix `form.ref` and `form.bind()` throwing `CLEANUP_IN_FORBIDDEN_SCOPE` (and `PRIMITIVE_IN_EFFECT_CALLBACK`) when used as JSX `ref` callbacks (#1143).
+
+  Solid 2 runs a `ref` callback in a restricted context where `onCleanup` and creating roots, memos or effects are forbidden. `ref` and `bind` registered their listeners with `makeEventListener` (which calls `onCleanup`) and `bind` created its DOM-sync effect inside the callback. In a hydrated app the throw aborted hydration, so the submit handler was never attached and a native GET submission put the fields, including passwords, into the URL.
+
+  Listeners are now plain `addEventListener` calls inside the ref callback, which still returns its cleanup. The field → DOM sync effect is created when `form.bind("name")` is evaluated (the component body), and the listeners are also torn down with the owner of `createForm` / `bind()`, because the runtime ignores a ref callback's return value. The unused `@solid-primitives/event-listener` dependency is removed.
+
+  A `bind()` callback created without an owner is also torn down, together with its sync root, when the owner that mounted the ref is disposed.
+
+## 1.0.1
+
+### Patch Changes
+
+- c037814: `createForm` no longer replaces itself with a stub on the server. The stub created none of the memos the client creates, and in Solid 2 each render-body memo takes a hydration id, so every element after the form missed its server-rendered node and the form never became interactive after hydration. The server now runs the same code, so `valid()`, `errors()` and `validate()` report the real initial state there too.
+- Updated dependencies [b8a7727]
+  - @solid-primitives/utils@7.0.1
+
 ## 1.0.0
 
 ### Major Changes

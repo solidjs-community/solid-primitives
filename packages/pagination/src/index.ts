@@ -1,7 +1,6 @@
 import {
   access,
   createServerSafeSignal,
-  tryOnCleanup,
   noop,
   wrapSetter,
   type MaybeAccessor,
@@ -373,7 +372,11 @@ export const createPagination = (
 
   const paginationProps = createMemo<PaginationProps>(() => {
     const firstEllipsis = showEllipsis() && start() > 0;
-    const lastEllipsis = showEllipsis() && start() + maxPages() < pages().length - 1;
+    const end = start() + maxPages();
+    // the last ellipsis takes two page items, so when only the last page is hidden and maxPages
+    // is too small to keep the current page in view as well, keep the pages as they are
+    const lastEllipsis =
+      showEllipsis() && end < pages().length && (end < pages().length - 1 || page() < end - 1);
     const props = [];
 
     if (showFirst() && !showEllipsis()) props.push(first);
@@ -443,7 +446,7 @@ export function createInfiniteScroll<T>(
   options?: { initialPageCount?: number },
 ): [
   pages: Accessor<InfiniteScrollPage<T>[]>,
-  loader: (el: Element) => void,
+  loader: (el: Element) => void | (() => void),
   options: {
     pageCount: Accessor<number>;
     setPageCount: Setter<number>;
@@ -555,7 +558,7 @@ export function createInfiniteScroll<T>(
     setPageCount(initialPageCount);
   }
 
-  let add: (el: Element) => void = noop;
+  let add: (el: Element) => void | (() => void) = noop;
   if (!isServer) {
     let sentinelEl: Element | null = null;
     const io = new IntersectionObserver(e => {
@@ -567,13 +570,21 @@ export function createInfiniteScroll<T>(
       setPageCount(p => p + 1);
     });
     onCleanup(() => io.disconnect());
+    let current: object | null = null;
     add = (el: Element) => {
+      // The ref callback can't call onCleanup; io.disconnect() above covers owner disposal.
+      if (sentinelEl && sentinelEl !== el) io.unobserve(sentinelEl);
+      const attachment = {};
+      current = attachment;
       sentinelEl = el;
       io.observe(el);
-      tryOnCleanup(() => {
+      return () => {
+        // One-shot, and a no-op once a newer attachment has taken over.
+        if (current !== attachment) return;
+        current = null;
         io.unobserve(el);
-        if (sentinelEl === el) sentinelEl = null;
-      });
+        sentinelEl = null;
+      };
     };
     reobserve = () => {
       const el = sentinelEl;

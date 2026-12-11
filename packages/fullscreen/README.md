@@ -4,14 +4,14 @@
 
 # @solid-primitives/fullscreen
 
-[![size](https://img.shields.io/badge/size-678_B-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/fullscreen)
+[![size](https://img.shields.io/badge/size-679_B-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/fullscreen)
 [![size](https://img.shields.io/npm/v/@solid-primitives/fullscreen?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/fullscreen)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-3.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
 
 Reactive wrapper around the [Fullscreen API](https://developer.mozilla.org/en-US/docs/Web/API/Fullscreen_API).
 
-- [**Docs (Storybook)**](https://primitives.solidjs.community/storybook/?path=/docs/browser-apis-fullscreen--docs)
+- [**Docs (Storybook)**](https://storybook.primitives.solidjs.community/?path=/docs/browser-apis-fullscreen--docs)
 - [`makeFullscreen`](#makefullscreen) — Non-reactive base, no Solid lifecycle.
 - [`createFullscreen`](#createfullscreen) — Reactive primitive with `isActive` state tracking.
 - [`fullscreen`](#fullscreen-ref-directive-factory) — Ref factory for click-to-toggle.

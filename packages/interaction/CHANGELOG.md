@@ -1,5 +1,27 @@
 # @solid-primitives/interaction
 
+## 1.2.0
+
+### Minor Changes
+
+- 442c32c: Add an `ignoreSelector` option to `makeInertOthers` and `createInertOthers`. Elements matching it stay exposed like `ignore`, under any strategy, and the selector is checked again whenever elements are added or removed while the layer is open. So a region portalled in later, even nested inside new content or inside a branch that is already hidden, stays exposed. Only child-list changes are observed: an existing element that starts matching through an attribute change is picked up at the next sweep. A layer's matches also stay exposed to the layers below it.
+
+## 1.1.0
+
+### Minor Changes
+
+- ae9fb08: Add `makeInertOthers` and `createInertOthers`: mark every subtree outside one or more modal layer elements as `aria-hidden` and/or `inert`, with restoration of previous attribute values, ref-counted stacking of layers, an `ignore` list, live-region protection and a `MutationObserver` that also covers nodes added later. Their shared state lives on `globalThis`, so duplicate copies of the package stay consistent. Protected elements inside a target no longer get their siblings hidden, a root equal to a target is handled, live regions added later inside hidden branches are re-evaluated, and `createInertOthers` keeps its stack position when its inputs change (stacking order is opening order: re-enabling a layer puts it on top). `aria-hidden` is deferred on nodes that contain the focused element until focus leaves them, because Chrome ignores it there, and when every target is removed the layer keeps what it holds until it is updated or closed. `ariaHideOutside` and `createHideOutside` are unchanged.
+
+  `makeInteractOutside` (and `createInteractOutside` / `interactOutside`) no longer leave a touch press armed after it turns into a scroll or drag: the pending touch is dropped on `pointercancel` / `touchcancel`, on movement beyond 10px, on a key press and after a short timeout, and the click must match the stored press.
+
+## 1.0.1
+
+### Patch Changes
+
+- 5f77b81: fix(interaction): keep a trigger excluded when it is in a different shadow root than the watched element
+- Updated dependencies [b8a7727]
+  - @solid-primitives/utils@7.0.1
+
 ## 1.0.0
 
 ### Major Changes

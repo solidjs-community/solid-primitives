@@ -1,5 +1,17 @@
 # @solid-primitives/presence
 
+## 1.1.1
+
+### Patch Changes
+
+- 24db629: Unmount timer-only zero-duration exits in the same reactive flush instead of deferring with `setTimeout(..., 0)`
+
+## 1.1.0
+
+### Minor Changes
+
+- a176399: Add opt-in animation-aware transitions: `animations: true` waits for `element.getAnimations({ subtree: true })` to settle (CSS transitions, CSS animations, Web Animations) instead of the fixed duration, falling back to the timer when no element is known or `getAnimations` is unavailable. The element comes from the new `element` option or the returned `ref`. Also returns `attrs()` with `data-starting-style` / `data-ending-style` for styling hooks. Fully backward compatible.
+
 ## 1.0.0
 
 ### Major Changes

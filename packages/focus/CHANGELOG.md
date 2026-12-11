@@ -1,5 +1,17 @@
 # @solid-primitives/focus
 
+## 1.1.1
+
+### Patch Changes
+
+- ac6e6c3: Fix `createFocusSignal` with a ref accessor (`createFocusSignal(() => el)`): the target is now resolved after mount, so a plain `let` ref works, the initial state checks the resolved element, and switching a signal-backed target re-reads its focus state. Fix the `makeFocusListener` README example, which threw `CLEANUP_IN_FORBIDDEN_SCOPE` because it was called inside a ref callback (#1162).
+
+## 1.1.0
+
+### Minor Changes
+
+- a176399: Add `makeRovingScope` / `createRovingScope` (roving tabindex for container items with orientation, loop, RTL, disabled skipping, MutationObserver tracking, remembered active item and independent nested scopes) and `makePressKeepsFocus` / `createPressKeepsFocus` (pressing non-text controls does not steal focus from the focused element). Existing APIs are unchanged.
+
 ## 1.0.0
 
 ### Major Changes

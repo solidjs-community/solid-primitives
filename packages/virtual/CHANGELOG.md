@@ -1,5 +1,17 @@
 # @solid-primitives/virtual
 
+## 1.1.0
+
+### Minor Changes
+
+- a176399: Support variable row heights: `rowHeight` can now be a `(index) => number` function, and an opt-in measured mode (`estimatedRowHeight` plus `measureElement`, using `ResizeObserver`) records real heights. `createVirtualList` returns a third `helpers` tuple element (`getRowOffset`, `getRowHeight`, `measureElement`, `unmeasureElement`, `resetMeasurements`, `scrollToIndex`) and the state gains `offsets`. The fixed-height path is unchanged.
+
+## 1.0.1
+
+### Patch Changes
+
+- 08c34a0: Fix the package failing to resolve under the `solid` export condition. The `exports` map pointed that condition at `./dist/index.jsx`, which is never built, so bundlers using it (vite-plugin-solid, Solid Start) failed with `ERR_MODULE_NOT_FOUND`. The condition is removed so resolution falls through to `./dist/index.js`.
+
 ## 1.0.0
 
 ### Major Changes

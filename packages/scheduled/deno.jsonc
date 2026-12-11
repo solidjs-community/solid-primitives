@@ -1,7 +1,7 @@
 {
   "name": "@solid-primitives/scheduled",
-  "version": "2.0.0",
-  "description": "Primitives for creating scheduled — throttled or debounced — callbacks.",
+  "version": "2.1.0",
+  "description": "Primitives for creating scheduled — throttled or debounced — callbacks and derived values.",
   "license": "MIT",
   "exports": "./src/index.ts",
   "publish": {

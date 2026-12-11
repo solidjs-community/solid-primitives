@@ -12,16 +12,16 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@fontsource-variable/geist": "^5.3.0",
-    "@fontsource-variable/geist-mono": "^5.3.0",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "@kobalte/solidbase": "^3.0.0",
     "@solidjs/meta": "2.0.0",
     "@solidjs/ogp": "^0.1.0",
-    "@solidjs/router": "2.0.0",
+    "@solidjs/router": "2.0.1",
     "@solidjs/web": "catalog:",
     "solid-js": "catalog:",
     "solid-repl": "^1.0.1",
-    "vite": "^8.3.8"
+    "vite": "^8.4.2"
   },
   "devDependencies": {
     "@iconify-json/ph": "^1.2.2",
@@ -30,7 +30,7 @@
     "esbuild": "^0.28.2"
   },
   "engines": {
-    "node": ">=22.18.0"
+    "node": ">=26.13.0"
   },
   "version": null
 }

@@ -1,7 +1,7 @@
 import { defineConfig } from "vitest/config";
+import { transformWithOxc } from "vite";
 import { fileURLToPath } from "node:url";
-import { transformAsync } from "@babel/core";
-import babelSolid from "@solidjs/babel-plugin";
+import { transformAsync } from "@solidjs/compiler";
 const serverTests = [
   "test/collections-server.test.ts",
   "test/collections-shallow-server.test.ts",
@@ -16,23 +16,14 @@ export default defineConfig(({ mode }) => ({
       enforce: "pre",
       async transform(code, id) {
         if (!id.endsWith(".tsx") || id.includes("node_modules")) return;
-        const result = await transformAsync(code, {
+        // The Solid compiler leaves TypeScript syntax in place, so strip types afterwards.
+        const compiled = await transformAsync(code, {
           filename: id,
-          configFile: false,
-          babelrc: false,
-          plugins: [
-            [
-              babelSolid,
-              {
-                generate: mode === "ssr" ? "ssr" : "dom",
-                moduleName: "@solidjs/web",
-                hydratable: true,
-              },
-            ],
-          ],
-          parserOpts: { plugins: ["jsx", "typescript"] },
+          moduleName: "@solidjs/web",
+          generate: mode === "ssr" ? "ssr" : "dom",
+          hydratable: true,
         });
-        return { code: result!.code!, map: result!.map };
+        return transformWithOxc(compiled.code!, id, { lang: "tsx", target: "esnext" });
       },
     },
   ],
