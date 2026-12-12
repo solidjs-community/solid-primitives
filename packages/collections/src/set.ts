@@ -104,7 +104,8 @@ class ReactiveSet<T> extends Set<T> {
  * Pass values for local state, or a compute function for derived state: it
  * may return a `Set`, a promise of one, or an async iterable of successive
  * sets, and it reruns when its dependencies change or on `refresh(set)`.
- * The next draft includes writes made to a computed set.
+ * The next draft includes writes made to a computed set, except writes made
+ * while an async compute is in flight, which its result replaces.
  */
 export function createReactiveSet<T>(
   values?: Iterable<T>,

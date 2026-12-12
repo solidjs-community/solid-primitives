@@ -107,7 +107,8 @@ class ReactiveMap<K, V> extends Map<K, V> {
  * Pass entries for local state, or a compute function for derived state: it
  * may return a `Map`, a promise of one, or an async iterable of successive
  * maps, and it reruns when its dependencies change or on `refresh(map)`.
- * The next draft includes writes made to a computed map.
+ * The next draft includes writes made to a computed map, except writes made
+ * while an async compute is in flight, which its result replaces.
  */
 export function createReactiveMap<K, V>(
   entries?: Iterable<readonly [K, V]>,

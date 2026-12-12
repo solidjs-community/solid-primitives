@@ -32,9 +32,10 @@ export interface ComputedCollectionOptions<C> extends ReactiveCollectionOptions 
 
 /**
  * Computes a collection from a draft: a fresh mutable copy of the current
- * contents (empty on the first run). Mutate the draft and return nothing, or
- * return a replacement. Async computes may resolve to nothing or a replacement;
- * async iterables yield the draft or replacements.
+ * contents (on the first run, a copy of `loadingValue`, or empty without one).
+ * Mutate the draft and return nothing, or return a replacement. Async computes
+ * may resolve to nothing or a replacement; async iterables yield the draft or
+ * replacements.
  */
 export type CollectionCompute<Draft, Result> = (
   draft: Draft,

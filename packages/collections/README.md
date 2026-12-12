@@ -39,7 +39,7 @@ const users = createReactiveMap(async () => {
 });
 ```
 
-Pass entries for local state, or a compute function for derived state. The compute receives a **draft**: a mutable copy of the current contents, empty on the first run. Mutate the draft and return nothing, or return a replacement `Map`. Async computes work the same way: resolve to nothing to commit the draft, or to a replacement.
+Pass entries for local state, or a compute function for derived state. The compute receives a **draft**: a mutable copy of the current contents. On the first run, the draft is a copy of `loadingValue` if you pass one, and empty otherwise. This matches Solid stores, where the seed is both the first draft and, with `seedLoadingValue`, the placeholder. Mutate the draft and return nothing, or return a replacement `Map`. Async computes work the same way: resolve to nothing to commit the draft, or to a replacement.
 
 ```ts
 const byId = createReactiveMap<string, Item>(draft => {
@@ -99,9 +99,11 @@ The same rules as `createReactiveMap` apply. `has(v)` and `size` are tracked ind
 ## Behavior
 
 - **Tracking.** `get(k)` and `has(k)` are tracked per key and separately, so a value change doesn't rerun `has` readers, and a key added with `undefined` doesn't rerun `get` readers. `size` and `keys()` don't rerun on value-only changes. `values()`, `entries()`, `forEach()` and iteration track the whole collection.
-- **Batching.** Writes follow Solid's batching: a read before the next flush returns the previous contents. Each write copies the collection, so it costs O(n); prefer one replacement from a compute over many individual writes for bulk changes.
+- **Batching.** Writes follow Solid's batching: a read before the next flush returns the previous contents, while each write builds on the pending ones. So `map.set(k, map.get(k) + 1)` three times in one tick stores 1, not 3. Each write copies the collection, so it costs O(n); prefer one replacement from a compute over many individual writes for bulk changes.
 - **Iteration.** Iterators are snapshots of the collection at the time they were created, even if a compute later mutates it in place.
 - **Writes to computed collections** are part of the current contents, so the next draft starts with them; a compute that clears its draft or returns a replacement discards them. Before the first value has loaded, a write treats the collection as empty.
+- **Writes while an async compute is in flight** behave as they do for an async Solid signal: they don't show while the compute runs, and its result replaces them when it settles. Optimistic collections differ; see below.
+- **Native internals.** The collection is `instanceof Map` (or `Set`), but its contents are not stored in the native slots. `structuredClone`, `postMessage` and `Map.prototype.get.call(map, k)` see an empty collection, and `new map.constructor()` throws.
 - **Async.** Reading a collection whose first value is still loading suspends like any async Solid source: wrap readers in `<Loading>`, or pass `loadingValue`. Use `isPending(() => map.size)` for later reloads and `refresh(map)` to rerun the compute.
 - **Values are stored as-is**, including promises: `map.get(k)` returns a stored promise rather than awaiting it.
 
@@ -120,7 +122,7 @@ const rename = action(function* (id: string, title: string) {
 ```
 
 - A rejected action rolls the guess back.
-- Writes outside an action are dropped while the collection is idle. While a compute is in flight, they show until it settles.
+- Writes outside an action are dropped while the collection is idle, though `delete()` still returns `true` for a key that was present. While a compute is in flight, they show until it settles.
 - Concurrent actions that write the same collection are merged and settle together.
 - An optimistic collection without a server value is still useful for transient state. For example, the IDs being saved: `createReactiveSet(() => new Set(), { optimistic: true })` empties itself when each action settles.
 
