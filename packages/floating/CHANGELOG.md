@@ -1,5 +1,13 @@
 # @solid-primitives/floating
 
+## 0.1.1
+
+### Patch Changes
+
+- 1cf5176: `createFloating` no longer positions inside `hydrate()` when both elements are in the server markup, which forced a style and layout flush partway through hydration. It keeps the unpositioned server styles and positions in the animation frame after hydration.
+- Updated dependencies [1cf5176]
+  - @solid-primitives/utils@7.1.0
+
 ## 0.1.0
 
 ### Minor Changes

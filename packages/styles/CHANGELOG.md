@@ -1,5 +1,13 @@
 # @solid-primitives/styles
 
+## 1.0.1
+
+### Patch Changes
+
+- 1cf5176: Fix hydration of `createRemSize`, `createActiveElement`, `createConnectivitySignal` and `createPageVisibility`. They return early on the server, but on the client `createHydratableSignal`'s `onSettled` consumed a hydration id, so elements after them were not hydrated. They now read their value in the animation frame after hydration, through `@solid-primitives/utils`' `afterHydration`.
+- Updated dependencies [1cf5176]
+  - @solid-primitives/utils@7.1.0
+
 ## 1.0.0
 
 ### Major Changes

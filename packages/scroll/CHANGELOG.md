@@ -1,5 +1,15 @@
 # @solid-primitives/scroll
 
+## 3.1.1
+
+### Patch Changes
+
+- 1cf5176: Fix hydration of `createScrollPosition` (and `useWindowScrollPosition`). Its client-only `onSettled` consumed a hydration id the server didn't, so elements after it were not hydrated, and it read the scroll position inside `hydrate()`. It now reads in the animation frame after hydration.
+- Updated dependencies [1cf5176]
+- Updated dependencies [1cf5176]
+  - @solid-primitives/static-store@1.0.1
+  - @solid-primitives/utils@7.1.0
+
 ## 3.1.0
 
 ### Minor Changes

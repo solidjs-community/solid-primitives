@@ -1,5 +1,20 @@
 # @solid-primitives/interaction
 
+## 1.2.1
+
+### Patch Changes
+
+- 9062994: fix(interaction): keep the root visible in `ariaHideOutside` when a target is in a shadow root
+
+  `ariaHideOutside` and `createHideOutside` decided which ancestors to leave visible with `node.contains(target)`, which cannot see into a shadow root. With a target rendered inside one, no ancestor matched, so `root` (by default `document.body`) and the shadow host were themselves given `aria-hidden="true"`, hiding the target along with everything else. Containment is now composed, so the host and its ancestors stay visible while the rest of the light DOM is hidden as before.
+
+- 1fcf4e1: fix(interaction): keep light DOM content slotted into an `ariaHideOutside` target visible
+
+  When a target inside a shadow root contains a `<slot>`, the host's light DOM children assigned to it are rendered inside the target, but the walk treated them as outside and gave them `aria-hidden="true"`, leaving the dialog empty in the accessibility tree. Elements assigned to slots in a target (following forwarded slots) are now kept visible, including ones added later.
+
+- Updated dependencies [1cf5176]
+  - @solid-primitives/utils@7.1.0
+
 ## 1.2.0
 
 ### Minor Changes
