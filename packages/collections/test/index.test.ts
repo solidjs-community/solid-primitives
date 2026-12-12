@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { flush } from "solid-js";
+import { createSignal, flush } from "solid-js";
 import { createReactiveMap, createReactiveSet } from "../src/index.js";
-import { observe } from "./helpers.js";
+import { observe, root } from "./helpers.js";
 
 describe("createReactiveMap", () => {
   it("behaves like a native Map", () => {
@@ -131,18 +131,42 @@ describe("createReactiveMap", () => {
   });
 
   it("shares one tracked node per key and releases it", () => {
-    const map = createReactiveMap([["a", 1]]);
+    // Count lookups on the underlying map: one per change means one shared node.
+    let lookups = 0;
+    class CountingMap extends Map<string, number> {
+      override get(key: string): number | undefined {
+        lookups++;
+        return super.get(key);
+      }
+    }
+    const [value, setValue] = createSignal(1);
+    const map = root(() => createReactiveMap(() => new CountingMap([["a", value()]])));
     const first = observe(() => map.get("a"));
     const second = observe(() => map.get("a"));
+    lookups = 0;
+    setValue(2);
+    flush();
+    expect(lookups).toBe(1);
+    expect([first.values, second.values]).toEqual([
+      [1, 2],
+      [1, 2],
+    ]);
     first.dispose();
-    map.set("a", 2);
+    lookups = 0;
+    setValue(3);
     flush();
-    expect(second.values).toEqual([1, 2]);
+    expect(lookups).toBe(1);
+    expect(second.values).toEqual([1, 2, 3]);
+    // Once the last reader is gone, the node is released and stops looking up.
     second.dispose();
-    const third = observe(() => map.get("a"));
-    map.set("a", 3);
+    lookups = 0;
+    setValue(4);
     flush();
-    expect(third.values).toEqual([2, 3]);
+    expect(lookups).toBe(0);
+    const third = observe(() => map.get("a"));
+    setValue(5);
+    flush();
+    expect(third.values).toEqual([4, 5]);
   });
 });
 
@@ -184,5 +208,36 @@ describe("createReactiveSet", () => {
     set.add("b");
     flush();
     expect([a.runs, b.runs, size.runs, all.runs]).toEqual([1, 2, 2, 2]);
+  });
+
+  it("iterates a snapshot and tracks the whole set when iterating", () => {
+    const set = createReactiveSet(["a", "b"]);
+    const values = set.values();
+    const entries = set.entries();
+    const forEach = observe(() => {
+      const seen: string[] = [];
+      set.forEach(value => seen.push(value));
+      return seen;
+    });
+    const keys = observe(() => [...set.keys()]);
+    const union = observe(() => [...set.union(new Set(["z"]))]);
+    const subset = observe(() => set.isSubsetOf(new Set(["a", "b", "c"])));
+    const a = observe(() => set.has("a"));
+    set.add("c");
+    set.delete("b");
+    flush();
+    expect([...values]).toEqual(["a", "b"]);
+    expect([...entries]).toEqual([
+      ["a", "a"],
+      ["b", "b"],
+    ]);
+    expect(forEach.values).toEqual([
+      ["a", "b"],
+      ["a", "c"],
+    ]);
+    expect(keys.values.at(-1)).toEqual(["a", "c"]);
+    expect(union.values.at(-1)).toEqual(["a", "c", "z"]);
+    expect(subset.runs).toBe(2);
+    expect(a.runs).toBe(1);
   });
 });

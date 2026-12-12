@@ -33,6 +33,7 @@ afterEach(() => {
   result?.cleanup();
   result = undefined;
   delete (globalThis as any).__map;
+  delete (globalThis as any).__set;
   delete (globalThis as any).__trace;
 });
 
@@ -63,6 +64,41 @@ export default function App() {
     );
     expectHydrated();
     expect([text("value"), text("size"), text("after")]).toEqual(["1", "2", "after"]);
+  });
+
+  it("adopts the server's async set and tracks it after hydration", async () => {
+    result = await renderHydrationRoundTrip(
+      `
+import { Loading } from "solid-js";
+import { isServer } from "@solidjs/web";
+import { createReactiveSet } from "@solid-primitives/collections";
+export default function App() {
+  const set = createReactiveSet(async () => {
+    await Promise.resolve();
+    return new Set(isServer ? ["server"] : ["client"]);
+  });
+  if (!isServer) globalThis.__set = set;
+  return (
+    <main>
+      <Loading fallback={<i>loading</i>}>
+        <b id="value">{String(set.has("server"))}</b>
+        <b id="size">{set.size}</b>
+      </Loading>
+      <span id="after">after</span>
+    </main>
+  );
+}
+`,
+      cwd,
+      { stream: true },
+    );
+    await settle();
+    expectHydrated();
+    expect([text("value"), text("size")]).toEqual(["true", "1"]);
+
+    (globalThis as any).__set.add("extra");
+    flush();
+    expect(text("size")).toBe("2");
   });
 
   it("adopts the server's async value without recomputing", async () => {

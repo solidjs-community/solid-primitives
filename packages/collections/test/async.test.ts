@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { action, createSignal, flush, isPending, refresh } from "solid-js";
+import { action, createRoot, createSignal, flush, isPending, refresh } from "solid-js";
 import { createReactiveMap, createReactiveSet } from "../src/index.js";
 import { deferred, observe, root, settle } from "./helpers.js";
 
@@ -268,6 +268,91 @@ describe("computed collections", () => {
     expect([...map]).toEqual([["b", 2]]);
   });
 
+  it("start the first draft from loadingValue, like a store seed", async () => {
+    const seeded = root(() =>
+      createReactiveMap<string, number>(
+        async draft => {
+          await Promise.resolve();
+          draft.set("b", 2);
+        },
+        { loadingValue: new Map([["a", -1]]) },
+      ),
+    );
+    const unseeded = root(() =>
+      createReactiveSet<string>(async draft => {
+        await Promise.resolve();
+        draft.add("b");
+      }),
+    );
+    await settle();
+    expect([...seeded]).toEqual([
+      ["a", -1],
+      ["b", 2],
+    ]);
+    expect([...unseeded]).toEqual(["b"]);
+  });
+
+  it("replace writes made while an async compute is in flight", async () => {
+    const gates = [deferred<void>(), deferred<void>()];
+    const [run, setRun] = createSignal(0);
+    const map = root(() =>
+      createReactiveMap<string, number>(async draft => {
+        const i = run();
+        await gates[i]!.promise;
+        draft.set("run", i);
+      }),
+    );
+    const all = observe(() => [...map]);
+    gates[0]!.resolve();
+    await settle();
+    setRun(1);
+    flush();
+    map.set("local", 1);
+    flush();
+    expect(map.has("local")).toBe(false);
+    gates[1]!.resolve();
+    await settle();
+    expect(all.values.at(-1)).toEqual([["run", 1]]);
+  });
+
+  it("close a generator when its compute reruns or is disposed", async () => {
+    const gates = [deferred<void>(), deferred<void>()];
+    const [run, setRun] = createSignal(0);
+    const closed: number[] = [];
+    let dispose!: () => void;
+    const map = createRoot(disposeRoot => {
+      dispose = disposeRoot;
+      return createReactiveMap<string, number>(async function* (draft) {
+        const i = run();
+        try {
+          yield draft.set("run", i);
+          await gates[i]!.promise;
+          yield draft.set("late", i);
+        } finally {
+          closed.push(i);
+        }
+      });
+    });
+    const value = observe(() => map.get("run"));
+    await settle();
+    expect(value.values).toEqual([0]);
+    setRun(1);
+    flush();
+    await settle();
+    expect(value.values).toEqual([0, 1]);
+    // The superseded generator is waiting on its gate: it closes once released,
+    // and its late yield is not committed.
+    gates[0]!.resolve();
+    await settle();
+    expect(closed).toEqual([0]);
+    expect(map.has("late")).toBe(false);
+    value.dispose();
+    dispose();
+    gates[1]!.resolve();
+    await settle();
+    expect(closed).toEqual([0, 1]);
+  });
+
   it("keep a collection empty after a no-op write before its first value", async () => {
     const gate = deferred<Map<string, number>>();
     const map = root(() => createReactiveMap(() => gate.promise));
@@ -293,7 +378,7 @@ describe("optimistic collections", () => {
     return { map, gates };
   }
 
-  it("show guesses during an action and keep what the refreshed source confirms", async () => {
+  it("show guesses during an action and settle to the refreshed source", async () => {
     const { map, gates } = optimisticMap();
     const value = observe(() => map.get("a"));
     gates[0]!.resolve(1);
@@ -309,10 +394,11 @@ describe("optimistic collections", () => {
     expect(map.get("a")).toBe(8);
     save.resolve();
     await settle();
-    gates[1]!.resolve(8);
+    // The source answers differently from the guess, so the source must win.
+    gates[1]!.resolve(9);
     await done;
     await settle();
-    expect(value.values).toEqual([1, 8]);
+    expect(value.values).toEqual([1, 8, 9]);
   });
 
   it("roll guesses back when the action fails", async () => {
@@ -355,5 +441,46 @@ describe("optimistic collections", () => {
     gates[1]!.resolve(3);
     await settle();
     expect(map.get("a")).toBe(3);
+  });
+
+  it("merge concurrent actions on one set and settle them together", async () => {
+    const saving = root(() => createReactiveSet(() => new Set<string>(), { optimistic: true }));
+    const all = observe(() => [...saving]);
+    const gates = [deferred<void>(), deferred<void>()];
+    const save = action(function* (id: string, i: number) {
+      saving.add(id);
+      yield gates[i]!.promise;
+    });
+    save("a", 0);
+    save("b", 1);
+    flush();
+    expect([...saving]).toEqual(["a", "b"]);
+    gates[0]!.resolve();
+    await settle();
+    expect([...saving]).toEqual(["a", "b"]);
+    gates[1]!.resolve();
+    await settle();
+    expect([...saving]).toEqual([]);
+    expect(all.values).toEqual([[], ["a", "b"], []]);
+  });
+
+  it("roll a set guess back when the action fails", async () => {
+    const gate = deferred<Set<string>>();
+    const set = root(() => createReactiveSet<string>(() => gate.promise, { optimistic: true }));
+    const has = observe(() => set.has("b"));
+    gate.resolve(new Set(["a"]));
+    await settle();
+    const save = deferred<void>();
+    const done = action(function* () {
+      set.add("b");
+      yield save.promise;
+    })().catch(() => {});
+    flush();
+    expect([...set]).toEqual(["a", "b"]);
+    save.reject(new Error("rejected"));
+    await done;
+    await settle();
+    expect([...set]).toEqual(["a"]);
+    expect(has.values).toEqual([false, true, false]);
   });
 });
