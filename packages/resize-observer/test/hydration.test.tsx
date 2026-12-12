@@ -1,3 +1,4 @@
+import { flush } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   renderHydrationRoundTrip,
@@ -8,6 +9,7 @@ describe("resize-observer hydration", () => {
   let result: HydrationRoundTripResult | undefined;
   const targets = new Set<Element>();
   const disconnect = vi.fn(() => targets.clear());
+  let roCallback: ((entries: { target: Element }[]) => void) | undefined;
 
   beforeEach(() => {
     targets.clear();
@@ -15,6 +17,9 @@ describe("resize-observer hydration", () => {
     vi.stubGlobal(
       "ResizeObserver",
       class {
+        constructor(cb: (entries: { target: Element }[]) => void) {
+          roCallback = cb;
+        }
         observe(target: Element) {
           targets.add(target);
         }
@@ -53,6 +58,8 @@ export default function App() {
   it.each(["accessor", "element"])(
     "hydrates the %s target without replacing server nodes",
     async path => {
+      // #1175: measuring during hydrate()'s synchronous flush forces a style/layout flush.
+      const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
       result = await renderHydrationRoundTrip(
         `
 import { createSignal } from "solid-js";
@@ -61,6 +68,7 @@ import { createElementSize } from "@solid-primitives/resize-observer";
 
 export default function App() {
   const [target, setTarget] = createSignal<HTMLDivElement>();
+  if (!isServer) (globalThis as any).__setTarget = setTarget;
   const size = createElementSize(${path === "accessor" ? "target" : 'isServer ? undefined as any : document.getElementById("measured")!'});
   return <><div id="measured" ref={setTarget}>Width: </div><span>{size.width ?? "waiting"}</span><p>after size</p></>;
 }
@@ -78,12 +86,67 @@ export default function App() {
       expect(targets.size).toBe(1);
       expect(targets.values().next().value).toBe(result.container.querySelector("#measured"));
       expect(result.container.querySelector("p")?.textContent).toBe("after size");
-      if (path === "accessor")
-        expect(result.container.querySelector("span")?.textContent).toBe("0");
+      expect(rect).not.toHaveBeenCalled();
+      expect(result.container.querySelector("span")?.textContent).toBe("waiting");
+
+      // The initial size arrives with the ResizeObserver's first delivery instead.
+      roCallback!([{ target: result.container.querySelector("#measured")! }]);
+      await Promise.resolve();
+      expect(rect).toHaveBeenCalled();
+      expect(result.container.querySelector("span")?.textContent).toBe("0");
+
+      if (path === "accessor") {
+        // Only the hydration-time apply skips the measurement; later target changes
+        // still measure synchronously, like a client-only render.
+        rect.mockClear();
+        const next = document.createElement("div");
+        result.container.appendChild(next);
+        (globalThis as any).__setTarget(next);
+        flush();
+        expect(rect).toHaveBeenCalledOnce();
+        expect(rect.mock.contexts[0]).toBe(next);
+        expect(targets.has(next)).toBe(true);
+      }
+      delete (globalThis as any).__setTarget;
+      rect.mockRestore();
       result.cleanup();
       result = undefined;
       expect(targets.size).toBe(0);
       expect(disconnect).toHaveBeenCalledOnce();
     },
   );
+
+  it("measures a target first assigned after hydration synchronously", async () => {
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    result = await renderHydrationRoundTrip(
+      `
+import { createSignal } from "solid-js";
+import { isServer } from "@solidjs/web";
+import { createElementSize } from "@solid-primitives/resize-observer";
+
+export default function App() {
+  const [target, setTarget] = createSignal<HTMLDivElement | false>(false);
+  if (!isServer) (globalThis as any).__setTarget = setTarget;
+  const size = createElementSize(target);
+  return <span>{size.width ?? "waiting"}</span>;
+}
+`,
+      import.meta.dirname,
+    );
+    expect(result.consoleMessages).toEqual([]);
+    expect(rect).not.toHaveBeenCalled();
+    expect(targets.size).toBe(0);
+
+    // The hydration-time apply saw a disabled target; enabling one afterwards must not
+    // inherit the hydration skip.
+    const el = document.createElement("div");
+    result.container.appendChild(el);
+    (globalThis as any).__setTarget(el);
+    flush();
+    expect(rect).toHaveBeenCalledOnce();
+    expect(rect.mock.contexts[0]).toBe(el);
+    expect(targets.has(el)).toBe(true);
+    delete (globalThis as any).__setTarget;
+    rect.mockRestore();
+  });
 });
