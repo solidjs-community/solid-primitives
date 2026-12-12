@@ -168,8 +168,11 @@ export function ariaHideOutside(
       ) {
         return NodeFilter.FILTER_REJECT;
       }
+      // Containment is composed: a target rendered inside a shadow root is not a DOM descendant
+      // of its host's ancestors, so `node.contains` would miss it and `root` itself (and the
+      // host) would be hidden, taking the target with them.
       for (const target of visibleNodes) {
-        if (node.contains(target)) return NodeFilter.FILTER_SKIP;
+        if (containsComposed(node, target)) return NodeFilter.FILTER_SKIP;
       }
       return NodeFilter.FILTER_ACCEPT;
     };
@@ -211,7 +214,7 @@ export function ariaHideOutside(
   const observer = new MutationObserver(changes => {
     for (const change of changes) {
       if (change.type !== "childList" || change.addedNodes.length === 0) continue;
-      if (![...visibleNodes, ...hiddenNodes].some(node => node.contains(change.target))) {
+      if (![...visibleNodes, ...hiddenNodes].some(node => containsComposed(node, change.target))) {
         Array.from(change.removedNodes).forEach(node => {
           if (node instanceof Element) {
             visibleNodes.delete(node);
