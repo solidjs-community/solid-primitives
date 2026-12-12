@@ -10,7 +10,7 @@ import {
   noop,
   filterNonNullable,
 } from "@solid-primitives/utils";
-import { type Accessor, createEffect, onSettled, onCleanup } from "solid-js";
+import { type Accessor, createEffect, onSettled, onCleanup, onHydrationEnd } from "solid-js";
 import { sharedConfig } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
 
@@ -348,18 +348,18 @@ export function createElementSize(
   onCleanup(() => ro.disconnect());
 
   if (isFn) {
-    // Effects created during hydration first apply in the flush that ends hydration
-    // (still inside hydrate(), but after `sharedConfig.hydrating` is already false), so
-    // the flag has to be captured here. Measuring in that apply would force a style +
-    // layout flush mid-hydration (#1175); the ResizeObserver's first delivery, which runs
-    // after layout, provides the initial size instead.
+    // During hydration this effect applies inside hydrate(): once in the root render's
+    // flush, and again in the flush that ends hydration, after `sharedConfig.hydrating`
+    // is already false. Measuring there forces a style + layout flush mid-hydration
+    // (#1175), so skip measuring until the hydration phase ends; the ResizeObserver's
+    // first delivery, which runs after layout, provides the initial size instead.
     let skipMeasure = hydrating;
+    if (hydrating) onHydrationEnd(() => (skipMeasure = false));
     createEffect(
       () => target(),
       (el: Element | false | null | undefined) => {
         if (el) {
-          if (skipMeasure) skipMeasure = false;
-          else setSize(getElementSize(el));
+          if (!skipMeasure) setSize(getElementSize(el));
           ro.observe(el);
           return () => ro.unobserve(el);
         } else {

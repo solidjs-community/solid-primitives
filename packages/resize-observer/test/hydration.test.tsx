@@ -115,4 +115,38 @@ export default function App() {
       expect(disconnect).toHaveBeenCalledOnce();
     },
   );
+
+  it("measures a target first assigned after hydration synchronously", async () => {
+    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    result = await renderHydrationRoundTrip(
+      `
+import { createSignal } from "solid-js";
+import { isServer } from "@solidjs/web";
+import { createElementSize } from "@solid-primitives/resize-observer";
+
+export default function App() {
+  const [target, setTarget] = createSignal<HTMLDivElement | false>(false);
+  if (!isServer) (globalThis as any).__setTarget = setTarget;
+  const size = createElementSize(target);
+  return <span>{size.width ?? "waiting"}</span>;
+}
+`,
+      import.meta.dirname,
+    );
+    expect(result.consoleMessages).toEqual([]);
+    expect(rect).not.toHaveBeenCalled();
+    expect(targets.size).toBe(0);
+
+    // The hydration-time apply saw a disabled target; enabling one afterwards must not
+    // inherit the hydration skip.
+    const el = document.createElement("div");
+    result.container.appendChild(el);
+    (globalThis as any).__setTarget(el);
+    flush();
+    expect(rect).toHaveBeenCalledOnce();
+    expect(rect.mock.contexts[0]).toBe(el);
+    expect(targets.has(el)).toBe(true);
+    delete (globalThis as any).__setTarget;
+    rect.mockRestore();
+  });
 });
