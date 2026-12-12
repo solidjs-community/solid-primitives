@@ -1,11 +1,18 @@
-import { createHydratableSignal, createServerSafeSignal } from "../src/index.js";
-import { describe, expect, test } from "vitest";
+import { afterHydration, createHydratableSignal, createServerSafeSignal } from "../src/index.js";
+import { describe, expect, test, vi } from "vitest";
 
 describe("API doesn't break in SSR", () => {
   test("createHydratableSignal() - SSR", () => {
     const [state, setState] = createHydratableSignal("server", () => "client");
     expect(state()).toEqual("server");
     expect(setState).toBeInstanceOf(Function);
+  });
+
+  test("afterHydration() never runs on the server", async () => {
+    const fn = vi.fn();
+    afterHydration(fn);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(fn).not.toHaveBeenCalled();
   });
 });
 

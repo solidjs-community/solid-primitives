@@ -20,7 +20,7 @@
       "createSelection"
     ],
     "category": "Inputs",
-    "gzip": 926
+    "gzip": 918
   },
   "sideEffects": false,
   "type": "module",

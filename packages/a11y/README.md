@@ -4,7 +4,7 @@
 
 # @solid-primitives/a11y
 
-[![size](https://img.shields.io/badge/size-1.35_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/a11y)
+[![size](https://img.shields.io/badge/size-1.54_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/a11y)
 [![size](https://img.shields.io/npm/v/@solid-primitives/a11y?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/a11y)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-3.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -152,7 +152,7 @@ type AnnouncePoliteness = "polite" | "assertive";
 ## `createReducedMotion`
 
 Returns a reactive accessor that reflects the user's `prefers-reduced-motion` system preference.
-Updates automatically when the OS setting changes. Returns `false` on the server (SSR-safe).
+Updates automatically when the OS setting changes. Returns `false` on the server (SSR-safe). During hydration it also starts as `false`, matching the server-rendered markup, and reads the preference in the animation frame after hydration.
 
 ```tsx repl
 import { render } from "@solidjs/web";

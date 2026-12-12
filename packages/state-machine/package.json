@@ -20,7 +20,7 @@
       "createMachine"
     ],
     "category": "Reactivity",
-    "gzip": 466
+    "gzip": 456
   },
   "keywords": [
     "solid",

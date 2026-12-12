@@ -1,11 +1,10 @@
-import { accessWith, isObject, type SetterParam } from "@solid-primitives/utils";
+import { accessWith, afterHydration, isObject, type SetterParam } from "@solid-primitives/utils";
 import {
   createMemo,
   createSignal,
   type ComputeFunction,
   getObserver,
   type NoInfer,
-  onSettled,
   type Signal,
   type SignalOptions,
   untrack,
@@ -89,10 +88,10 @@ export function createStaticStore<T extends Record<string, Exclude<unknown, Func
 }
 
 /**
- * A hydratable version of the {@link createStaticStore}. It will use the {@link serverValue} on the server and the {@link update} function on the client. If initialized during hydration it will use {@link serverValue} as the initial value and update it once hydration is complete.
+ * A hydratable version of the {@link createStaticStore}. It will use the {@link serverValue} on the server and the {@link update} function on the client. If initialized during hydration it will use {@link serverValue} as the initial value and update it in the animation frame after hydration (see `afterHydration` from `@solid-primitives/utils`), except for keys written through the returned setter before then.
  *
  * @param serverValue initial value of the state on the server
- * @param update called once on the client or on hydration to initialize the value
+ * @param update called once on the client or after hydration to initialize the value
  * @returns tuple with the store object and a setter function
  * ```ts
  * [access: T, write: StaticStoreSetter<T>]
@@ -105,10 +104,30 @@ export function createHydratableStaticStore<T extends Record<string, Exclude<unk
 ): ReturnType<typeof createStaticStore<T>> {
   if (isServer || sharedConfig.hydrating) {
     const [state, setState] = createStaticStore(serverValue);
-    onSettled(() => {
-      setState(update());
+    // Keys written through the returned setter before the frame are newer than update(); keep
+    // them, but still initialize every other key (e.g. one breakpoint changing before the frame
+    // must not leave the others at their server values).
+    const written = new Set<PropertyKey>();
+    afterHydration(() => {
+      const next = { ...update() };
+      for (const key of written) delete next[key as keyof T];
+      setState(next);
     });
-    return [state, setState];
+    const set = ((a: any, b?: any) => {
+      if (typeof a === "function")
+        return setState(prev => {
+          const partial = a(prev);
+          for (const key in partial) written.add(key);
+          return partial;
+        });
+      if (typeof a === "object" && a !== null) {
+        for (const key in a) written.add(key);
+        return setState(a);
+      }
+      written.add(a);
+      return setState(a, b);
+    }) as StaticStoreSetter<T>;
+    return [state, set];
   }
 
   return createStaticStore(update());

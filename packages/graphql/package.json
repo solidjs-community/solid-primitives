@@ -21,7 +21,7 @@
       "createGraphQLMutation"
     ],
     "category": "Network",
-    "gzip": 1226
+    "gzip": 1217
   },
   "files": [
     "dist"

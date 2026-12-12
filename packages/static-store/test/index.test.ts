@@ -1,6 +1,7 @@
 import { renderHydrationRoundTrip } from "../../../scripts/test-utils/hydration-harness.ts";
+import { stubAnimationFrames } from "../../../scripts/test-utils/animation-frames.ts";
 import { createRoot, createSignal, createTrackedEffect, flush } from "solid-js";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   createDerivedStaticStore,
   createHydratableStaticStore,
@@ -130,4 +131,43 @@ test("hydrates primitive output and its following sibling", async () => {
   } finally {
     result.cleanup();
   }
+});
+
+describe("createHydratableStaticStore after hydration", () => {
+  afterEach(() => {
+    delete (globalThis as any).__set;
+    vi.unstubAllGlobals();
+  });
+
+  test.each([
+    ["key", (set: any) => set("md", true)],
+    ["object", (set: any) => set({ md: true })],
+    ["function", (set: any) => set(() => ({ md: true }))],
+  ])("keeps keys written before the frame (%s form) and initializes the rest", async (_, write) => {
+    const frames = stubAnimationFrames();
+    const result = await renderHydrationRoundTrip(
+      `
+    import { createHydratableStaticStore } from "@solid-primitives/static-store";
+    export default function App() {
+      const [state, setState] = createHydratableStaticStore(
+        { sm: false, md: false },
+        () => ({ sm: true, md: false }),
+      );
+      (globalThis as any).__set = setState;
+      return <span>{String(state.sm)},{String(state.md)}</span>;
+    }
+  `,
+      import.meta.dirname,
+    );
+    try {
+      expect(result.consoleMessages).toEqual([]);
+      expect(result.container.querySelector("span")!.textContent).toBe("false,false");
+      // e.g. one breakpoint's change event fires before the first frame
+      write((globalThis as any).__set);
+      await frames.flush();
+      expect(result.container.querySelector("span")!.textContent).toBe("true,true");
+    } finally {
+      result.cleanup();
+    }
+  });
 });

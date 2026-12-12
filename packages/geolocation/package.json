@@ -21,7 +21,7 @@
       "createWithinRadius"
     ],
     "category": "Browser APIs",
-    "gzip": 1233
+    "gzip": 1223
   },
   "keywords": [
     "geolocation",

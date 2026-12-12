@@ -3,6 +3,7 @@ import { sharedConfig } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
 import { createHydratableSingletonRoot } from "@solid-primitives/rootless";
 import { createDerivedStaticStore } from "@solid-primitives/static-store";
+import { afterHydration } from "@solid-primitives/utils";
 
 export function getScrollParent(node: Element | undefined): Element {
   if (isServer) {
@@ -141,8 +142,11 @@ export function createScrollPosition(
 
   const listen = (el: Element | Window) => makeScrollPositionListener(el, trigger, options);
 
-  // Refs aren't populated until mount; also refreshes position post-hydration.
-  if (!isServer && (isHydrating || isFn)) onSettled(trigger);
+  // During hydration, read in the frame after hydration (onSettled would read inside hydrate(),
+  // forcing a layout flush, and its owner would shift later siblings' hydration ids).
+  // In a client-only render, refs aren't populated until mount, so retrigger on settle.
+  if (!isServer && isHydrating) afterHydration(trigger);
+  else if (!isServer && isFn) onSettled(trigger);
 
   // Use createEffect/createRenderEffect directly instead of createEventListener so
   // an effect node is always created (consuming a child ID) on both server and client.
