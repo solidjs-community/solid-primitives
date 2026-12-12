@@ -10,7 +10,7 @@ import {
   noop,
   filterNonNullable,
 } from "@solid-primitives/utils";
-import { type Accessor, createEffect, onSettled, onCleanup } from "solid-js";
+import { type Accessor, createEffect, onSettled, onCleanup, onHydrationEnd } from "solid-js";
 import { sharedConfig } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
 
@@ -338,20 +338,28 @@ export function createElementSize(
   }
 
   const isFn = typeof target === "function";
+  const hydrating = sharedConfig.hydrating;
 
   const [size, setSize] = createStaticStore(
-    sharedConfig.hydrating || isFn ? ELEMENT_SIZE_FALLBACK : getElementSize(target),
+    hydrating || isFn ? ELEMENT_SIZE_FALLBACK : getElementSize(target),
   );
 
   const ro = new ResizeObserver(([e]) => setSize(getElementSize(e!.target)));
   onCleanup(() => ro.disconnect());
 
   if (isFn) {
+    // During hydration this effect applies inside hydrate(): once in the root render's
+    // flush, and again in the flush that ends hydration, after `sharedConfig.hydrating`
+    // is already false. Measuring there forces a style + layout flush mid-hydration
+    // (#1175), so skip measuring until the hydration phase ends; the ResizeObserver's
+    // first delivery, which runs after layout, provides the initial size instead.
+    let skipMeasure = hydrating;
+    if (hydrating) onHydrationEnd(() => (skipMeasure = false));
     createEffect(
       () => target(),
       (el: Element | false | null | undefined) => {
         if (el) {
-          setSize(getElementSize(el));
+          if (!skipMeasure) setSize(getElementSize(el));
           ro.observe(el);
           return () => ro.unobserve(el);
         } else {

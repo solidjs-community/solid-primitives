@@ -280,6 +280,8 @@ createEffect(() => {
 <div ref={setTarget} />;
 ```
 
+On the server and during hydration the values are `null`. After hydration, the first size comes from the ResizeObserver's first delivery, which runs after layout, so measuring doesn't force a layout flush partway through hydration. In a client-only render, and whenever the target changes later, the element is measured immediately.
+
 ## Changelog
 
 See [CHANGELOG.md](./CHANGELOG.md)
