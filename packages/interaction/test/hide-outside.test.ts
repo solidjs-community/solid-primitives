@@ -243,6 +243,79 @@ describe("ariaHideOutside", () => {
       cleanup();
       late.remove();
     });
+
+    describe("slotted content", () => {
+      // `<host>#shadow-root<div role="dialog"><slot/></div></host>` with light DOM children:
+      // the children are rendered inside the dialog, so they must stay visible.
+      let dialog: HTMLDivElement;
+
+      beforeEach(() => {
+        dialog = document.createElement("div");
+        host.shadowRoot!.appendChild(dialog);
+      });
+
+      it("keeps light DOM content slotted into the target visible", () => {
+        dialog.appendChild(document.createElement("slot"));
+        const content = document.createElement("p");
+        host.appendChild(content);
+
+        const cleanup = ariaHideOutside([dialog]);
+
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+        expect(host.getAttribute("aria-hidden")).toBeNull();
+        expect(outside.getAttribute("aria-hidden")).toBe("true");
+        cleanup();
+      });
+
+      it("keeps slotted content added later visible", async () => {
+        dialog.appendChild(document.createElement("slot"));
+        const cleanup = ariaHideOutside([dialog]);
+
+        const late = document.createElement("p");
+        host.appendChild(late);
+        await Promise.resolve();
+
+        expect(late.getAttribute("aria-hidden")).toBeNull();
+        cleanup();
+      });
+
+      it("hides light DOM children that no slot in the target renders", () => {
+        const slot = document.createElement("slot");
+        slot.name = "body";
+        dialog.appendChild(slot);
+        const assigned = document.createElement("p");
+        assigned.slot = "body";
+        const unassigned = document.createElement("p");
+        unassigned.slot = "other";
+        host.append(assigned, unassigned);
+
+        const cleanup = ariaHideOutside([dialog]);
+
+        expect(assigned.getAttribute("aria-hidden")).toBeNull();
+        expect(unassigned.getAttribute("aria-hidden")).toBe("true");
+        cleanup();
+        expect(unassigned.getAttribute("aria-hidden")).toBeNull();
+      });
+
+      it("follows slots forwarded through a nested closed shadow root", () => {
+        // host#shadow: <inner><slot/></inner>; inner#shadow (closed): <target><slot/></target>
+        const inner = document.createElement("div");
+        inner.appendChild(document.createElement("slot"));
+        dialog.appendChild(inner);
+        const target = document.createElement("div");
+        target.appendChild(document.createElement("slot"));
+        inner.attachShadow({ mode: "closed" }).appendChild(target);
+        const content = document.createElement("p");
+        host.appendChild(content);
+
+        const cleanup = ariaHideOutside([target]);
+
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+        expect(host.getAttribute("aria-hidden")).toBeNull();
+        expect(document.body.getAttribute("aria-hidden")).toBeNull();
+        cleanup();
+      });
+    });
   });
 });
 

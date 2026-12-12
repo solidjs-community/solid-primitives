@@ -158,6 +158,14 @@ export function ariaHideOutside(
     if (alwaysVisibleSelector) {
       Array.from(root.querySelectorAll(alwaysVisibleSelector)).forEach(el => visibleNodes.add(el));
     }
+    // Light DOM content slotted into a target is rendered inside it, so it stays visible too.
+    // `containsComposed` does not follow slot assignment, so without this the walk would hide it.
+    // `flatten` resolves slots forwarded through nested shadow roots.
+    for (const target of targets) {
+      Array.from(target.querySelectorAll("slot")).forEach(slot =>
+        slot.assignedElements({ flatten: true }).forEach(el => visibleNodes.add(el)),
+      );
+    }
 
     const acceptNode = (node: Element) => {
       if (
