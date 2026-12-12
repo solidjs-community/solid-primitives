@@ -51,6 +51,24 @@ describe("createReactiveMap", () => {
     expect(size.values).toEqual([1, 3]);
   });
 
+  it("matches native getOrInsertComputed for -0 keys and callback writes", () => {
+    const map = createReactiveMap<number | string, number>();
+    expect(map.getOrInsertComputed(-0, key => 1 / (key as number))).toBe(Infinity);
+    expect(
+      map.getOrInsertComputed("a", () => {
+        map.set("b", 2);
+        return 1;
+      }),
+    ).toBe(1);
+    flush();
+    expect([...map]).toEqual([
+      [0, Infinity],
+      ["b", 2],
+      ["a", 1],
+    ]);
+    expect(Object.is([...map.keys()][0], 0)).toBe(true);
+  });
+
   it("batches writes like any Solid signal", () => {
     const map = createReactiveMap([["a", 1]]);
     map.set("a", 2);

@@ -69,15 +69,22 @@ class ReactiveMap<K, V> extends Map<K, V> {
     return this.getOrInsertComputed(key, () => value);
   }
   override getOrInsertComputed(key: K, callback: (key: K) => V): V {
+    // A no-op update reads the pending contents, which a tracked read would not.
+    let found = false;
     let result!: V;
     this.#source.update(map => {
       if (map.has(key)) {
+        found = true;
         result = map.get(key)!;
-        return;
       }
-      result = callback(key);
-      return new Map(map).set(key, result);
+      return undefined;
     });
+    if (found) return result;
+    // As natively: the callback sees +0 for -0, runs outside the update so its
+    // own writes are kept, and its result is then set over the latest contents.
+    if (Object.is(key, -0)) key = 0 as K;
+    result = callback(key);
+    this.set(key, result);
     return result;
   }
   override clear(): void {
