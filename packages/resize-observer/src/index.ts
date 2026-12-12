@@ -338,20 +338,28 @@ export function createElementSize(
   }
 
   const isFn = typeof target === "function";
+  const hydrating = sharedConfig.hydrating;
 
   const [size, setSize] = createStaticStore(
-    sharedConfig.hydrating || isFn ? ELEMENT_SIZE_FALLBACK : getElementSize(target),
+    hydrating || isFn ? ELEMENT_SIZE_FALLBACK : getElementSize(target),
   );
 
   const ro = new ResizeObserver(([e]) => setSize(getElementSize(e!.target)));
   onCleanup(() => ro.disconnect());
 
   if (isFn) {
+    // Effects created during hydration first apply in the flush that ends hydration
+    // (still inside hydrate(), but after `sharedConfig.hydrating` is already false), so
+    // the flag has to be captured here. Measuring in that apply would force a style +
+    // layout flush mid-hydration (#1175); the ResizeObserver's first delivery, which runs
+    // after layout, provides the initial size instead.
+    let skipMeasure = hydrating;
     createEffect(
       () => target(),
       (el: Element | false | null | undefined) => {
         if (el) {
-          setSize(getElementSize(el));
+          if (skipMeasure) skipMeasure = false;
+          else setSize(getElementSize(el));
           ro.observe(el);
           return () => ro.unobserve(el);
         } else {
