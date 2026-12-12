@@ -15,6 +15,13 @@ declare global {
 }
 
 const real_getBoundingClientRect = HTMLElement.prototype.getBoundingClientRect;
+// Normally inherited from Element.prototype; remember that so afterAll removes the override
+// instead of leaving an own copy on HTMLElement.prototype (which would hide later spies on
+// Element.prototype from every other test file in the worker).
+const ownGetBoundingClientRect = Object.prototype.hasOwnProperty.call(
+  HTMLElement.prototype,
+  "getBoundingClientRect",
+);
 HTMLElement.prototype.getBoundingClientRect = function (this) {
   return { ...real_getBoundingClientRect.call(this), ...this.__mock_size };
 };
@@ -35,7 +42,9 @@ Object.defineProperty(Element.prototype, "clientHeight", {
 });
 
 afterAll(() => {
-  HTMLElement.prototype.getBoundingClientRect = real_getBoundingClientRect;
+  if (ownGetBoundingClientRect)
+    HTMLElement.prototype.getBoundingClientRect = real_getBoundingClientRect;
+  else delete (HTMLElement.prototype as any).getBoundingClientRect;
   Object.defineProperty(Element.prototype, "clientWidth", real_clientWidth);
   Object.defineProperty(Element.prototype, "clientHeight", real_clientHeight);
 });
