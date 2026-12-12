@@ -277,9 +277,6 @@ importers:
 
   packages/collections:
     devDependencies:
-      '@solidjs/signals':
-        specifier: 'catalog:'
-        version: 2.0.5
       '@solidjs/web':
         specifier: 'catalog:'
         version: 2.0.5(solid-js@2.0.5)

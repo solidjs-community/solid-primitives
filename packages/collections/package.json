@@ -56,12 +56,10 @@
     "test:ssr": "pnpm run vitest --mode ssr"
   },
   "peerDependencies": {
-    "@solidjs/signals": "catalog:peer",
     "@solidjs/web": "catalog:peer",
     "solid-js": "catalog:peer"
   },
   "devDependencies": {
-    "@solidjs/signals": "catalog:",
     "@solidjs/web": "catalog:",
     "solid-js": "catalog:"
   }

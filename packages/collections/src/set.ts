@@ -1,4 +1,4 @@
-import type { Refreshable } from "@solidjs/signals";
+import type { Refreshable } from "solid-js";
 import {
   createSource,
   forwardRefresh,

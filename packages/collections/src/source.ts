@@ -9,7 +9,6 @@ import {
   type Accessor,
 } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { $REFRESH } from "@solidjs/signals";
 
 export interface ReactiveCollectionOptions {
   /** Debug name passed to Solid. */
@@ -160,9 +159,17 @@ export function createSource<C>(
   };
 }
 
-/** Forward `refresh(collection)` to the source node. */
+/**
+ * Forward `refresh(collection)` to the source node. Solid's refresh key is a
+ * local `Symbol("refresh")` that `solid-js` does not export, so it is read off
+ * the accessor rather than imported from `@solidjs/signals`: an import could
+ * resolve to a second copy of that package with a different symbol.
+ */
 export function forwardRefresh(target: object, source: Source<unknown>): void {
-  Object.defineProperty(target, $REFRESH, { get: () => (source.read as any)[$REFRESH] });
+  const key = Object.getOwnPropertySymbols(source.read).find(
+    symbol => symbol.description === "refresh",
+  );
+  if (key) Object.defineProperty(target, key, { get: () => (source.read as any)[key] });
 }
 
 /**
