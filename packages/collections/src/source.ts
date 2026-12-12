@@ -44,20 +44,51 @@ export type CollectionCompute<Draft, Result> = (
 /**
  * Adapt a draft compute to Solid's compute contract. The committed collection
  * is never handed out, so mutations stay invisible until the result commits,
- * including while a transition holds the previous value. Async iterables pass
- * through untouched so Solid keeps tracing and streaming them.
+ * including while a transition holds the previous value. An async iterable
+ * keeps mutating its draft after a yield, so each yield of the draft commits
+ * a snapshot instead.
  */
 export function withDraft<C, D extends C>(
   compute: CollectionCompute<D, C>,
   copy: (from: C | undefined) => D,
 ): (prev: C | undefined) => C | PromiseLike<C> | AsyncIterable<C> {
   return prev => {
-    const draft = copy(prev);
-    const result = compute(draft);
-    if (result === undefined) return draft;
+    // A compute that declares no parameter can't use a draft, so skip the
+    // copy. Returning nothing then keeps `prev`, which is never mutated.
+    const draft = compute.length ? copy(prev) : undefined;
+    const fallback = draft ?? prev ?? copy(undefined);
+    const result = compute(draft as D);
+    if (result === undefined) return fallback;
     if (typeof (result as PromiseLike<unknown>).then === "function")
-      return (result as PromiseLike<void | C>).then(value => (value === undefined ? draft : value));
-    return result as C | AsyncIterable<C>;
+      return (result as PromiseLike<void | C>).then(value =>
+        value === undefined ? fallback : value,
+      );
+    if (draft && typeof (result as AsyncIterable<C>)[Symbol.asyncIterator] === "function")
+      return snapshotYields(result as AsyncIterable<C>, draft, copy);
+    return result as C;
+  };
+}
+
+/**
+ * Replace each yield of `draft` with a copy. Each step forwards to the
+ * source iterator synchronously, so Solid still tracks reads inside the
+ * generator and can close it through `return()`.
+ */
+function snapshotYields<C, D extends C>(
+  source: AsyncIterable<C>,
+  draft: D,
+  copy: (from: C | undefined) => D,
+): AsyncIterable<C> {
+  return {
+    [Symbol.asyncIterator]() {
+      const iterator = source[Symbol.asyncIterator]();
+      const snapshot = (step: IteratorResult<C>): IteratorResult<C> =>
+        !step.done && step.value === draft ? { done: false, value: copy(draft) } : step;
+      return {
+        next: () => Promise.resolve(iterator.next()).then(snapshot),
+        return: value => Promise.resolve(iterator.return?.(value) ?? { done: true, value }),
+      };
+    },
   };
 }
 

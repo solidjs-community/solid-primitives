@@ -39,7 +39,7 @@ const users = createReactiveMap(async () => {
 });
 ```
 
-Pass entries for local state, or a compute function for derived state. The compute receives a **draft**: a mutable copy of the current contents, empty on the first run. Mutate the draft and return nothing, or return a replacement `Map`. Async computes work the same way: resolve to nothing to commit the draft, or to a replacement.
+Pass entries for local state, or a compute function for derived state. The compute receives a **draft**: a mutable copy of the current contents, empty on the first run. Mutate the draft and return nothing, or return a replacement `Map`. Async computes work the same way: resolve to nothing to commit the draft, or to a replacement. A compute that declares no parameter skips the copy (detected with `fn.length`, so a compute with only a rest parameter gets no draft).
 
 ```ts
 const byId = createReactiveMap<string, Item>(draft => {
@@ -58,7 +58,7 @@ const live = createReactiveMap<string, User>(async function* (draft) {
 });
 ```
 
-After a yield, the draft is the live collection: readers update at the next yield, so mutate it right before yielding.
+Each yield of the draft commits a copy of it, so the draft stays private: changes made after a yield show up at the next yield. Each such yield copies the collection in O(n), so for large streams, yield once per batch rather than once per entry.
 
 ```ts
 function createReactiveMap<K, V>(

@@ -188,6 +188,29 @@ describe("computed collections", () => {
     expect(size.values).toEqual([1, 2]);
   });
 
+  it("hide draft mutations made after a yield until the next yield", async () => {
+    const gate = deferred<void>();
+    const set = root(() =>
+      createReactiveSet<string>(async function* (draft) {
+        yield draft.add("a");
+        draft.add("b");
+        await gate.promise;
+        yield draft;
+      }),
+    );
+    const b = observe(() => set.has("b"));
+    await settle();
+    // Untracked reads, and a tracked reader of a key nobody observed yet,
+    // must agree with existing readers.
+    expect(set.has("b")).toBe(false);
+    expect([...set]).toEqual(["a"]);
+    expect(observe(() => set.size).values).toEqual([1]);
+    gate.resolve();
+    await settle();
+    expect(b.values).toEqual([false, true]);
+    expect([...set]).toEqual(["a", "b"]);
+  });
+
   it("surface compute errors to readers", async () => {
     const map = root(() =>
       createReactiveMap(async (): Promise<Map<string, number>> => {
