@@ -1,6 +1,12 @@
 import { type Accessor, createEffect, createMemo, createSignal, untrack } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, INTERNAL_OPTIONS, type MaybeAccessor } from "@solid-primitives/utils";
+import {
+  access,
+  afterHydration,
+  INTERNAL_OPTIONS,
+  type MaybeAccessor,
+} from "@solid-primitives/utils";
+import { sharedConfig } from "solid-js/internal";
 import { computePosition } from "./compute.ts";
 import { type AutoUpdateOptions, makeAutoUpdate } from "./autoUpdate.ts";
 import type {
@@ -142,8 +148,18 @@ export function createFloating(options: CreateFloatingOptions): FloatingReturn {
   // The latest config the first effect has seen; lets `update` run from untracked contexts.
   let current: Config | undefined;
 
+  // During hydration the effects below apply inside hydrate() with both elements already
+  // claimed from the server markup; measuring there forces a style + layout flush
+  // mid-hydration. Keep the unpositioned server styles and position in the frame after.
+  let waitingForHydration = !isServer && sharedConfig.hydrating;
+  if (waitingForHydration)
+    afterHydration(() => {
+      waitingForHydration = false;
+      update();
+    });
+
   const run = (cfg: Config) => {
-    if (isServer || !cfg.reference || !cfg.floating) return;
+    if (isServer || waitingForHydration || !cfg.reference || !cfg.floating) return;
     setResult(computePosition(cfg.reference, cfg.floating, cfg.options));
   };
   const update = () => run(current ?? untrack(config));

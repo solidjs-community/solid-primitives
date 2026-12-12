@@ -4,6 +4,7 @@ import {
   renderHydrationRoundTrip,
   type HydrationRoundTripResult,
 } from "../../../scripts/test-utils/hydration-harness.ts";
+import { stubAnimationFrames } from "../../../scripts/test-utils/animation-frames.ts";
 
 describe("resize-observer hydration", () => {
   let result: HydrationRoundTripResult | undefined;
@@ -38,6 +39,7 @@ describe("resize-observer hydration", () => {
   });
 
   it("hydrates resize primitives and their following sibling", async () => {
+    const frames = stubAnimationFrames();
     result = await renderHydrationRoundTrip(
       `
 import { createResizeObserver, createWindowSize } from "@solid-primitives/resize-observer";
@@ -52,7 +54,30 @@ export default function App() {
     expect(result.consoleMessages).toEqual([]);
     expect(result.container.querySelector("p")).toBe(result.serverNodes[1]);
     expect(result.container.querySelector("p")?.dataset.bound).toBe("yes");
+    // The window is read in the frame after hydration, not inside hydrate().
+    expect(result.container.querySelector("div")?.textContent).toBe("0");
+    await frames.flush();
     expect(result.container.querySelector("div")?.textContent).toBe(String(window.innerWidth));
+  });
+
+  it("hydrates createVisualViewport and reads it after hydration", async () => {
+    const frames = stubAnimationFrames();
+    result = await renderHydrationRoundTrip(
+      `
+import { createVisualViewport } from "@solid-primitives/resize-observer";
+export default function App() {
+  const vv = createVisualViewport();
+  return <><div>{vv.scale}</div><p ref={el => { el.dataset.bound = "yes"; }}>after viewport</p></>;
+}
+`,
+      import.meta.dirname,
+    );
+    expect(result.consoleMessages).toEqual([]);
+    expect(result.container.querySelector("p")).toBe(result.serverNodes[1]);
+    expect(result.container.querySelector("p")?.dataset.bound).toBe("yes");
+    expect(frames.pending).toBe(1);
+    await frames.flush();
+    expect(frames.pending).toBe(0);
   });
 
   it.each(["accessor", "element"])(

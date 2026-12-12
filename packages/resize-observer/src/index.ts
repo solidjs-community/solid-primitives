@@ -9,8 +9,9 @@ import {
   type MaybeAccessor,
   noop,
   filterNonNullable,
+  afterHydration,
 } from "@solid-primitives/utils";
-import { type Accessor, createEffect, onSettled, onCleanup, onHydrationEnd } from "solid-js";
+import { type Accessor, createEffect, onCleanup, onHydrationEnd } from "solid-js";
 import { sharedConfig } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
 
@@ -131,10 +132,8 @@ export function createWindowSize(): Readonly<Size> {
   const [size, setSize] = createStaticStore(
     isServer || sharedConfig.hydrating ? WINDOW_SIZE_FALLBACK : getWindowSize(),
   );
-  if (isServer || sharedConfig.hydrating)
-    onSettled(() => {
-      setSize(getWindowSize());
-    });
+  // Read in the frame after hydration, not inside hydrate() (see afterHydration).
+  if (!isServer && sharedConfig.hydrating) afterHydration(() => setSize(getWindowSize()));
   if (!isServer) makeEventListener(window, "resize", () => setSize(getWindowSize()));
   return size;
 }
@@ -272,10 +271,7 @@ export function createVisualViewport(
     isServer || sharedConfig.hydrating ? VISUAL_VIEWPORT_FALLBACK : getVisualViewport(),
   );
   if (isServer) return state;
-  if (sharedConfig.hydrating)
-    onSettled(() => {
-      setState(getVisualViewport());
-    });
+  if (sharedConfig.hydrating) afterHydration(() => setState(getVisualViewport()));
   makeVisualViewportListener(next => {
     setState(next);
   }, options);

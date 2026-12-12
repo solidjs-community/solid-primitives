@@ -168,6 +168,26 @@ const [cursor, setCursor] = createServerSafeSignal<string | undefined>(undefined
 setCursor("b"); // a signal write in the browser, a plain assignment on the server
 ```
 
+## afterHydration
+
+Runs a function once hydration has finished, in the next animation frame. Use it to replace a server-rendered fallback with a value read from the DOM.
+
+`onSettled` and `onHydrationEnd` both run synchronously inside `hydrate()`, so a DOM read there (sizes, scroll positions, `getComputedStyle`, `matchMedia`) forces a style and layout flush partway through hydration. The next animation frame comes after the hydration task and before the next paint. When the document is hidden it uses a macrotask instead, because hidden tabs don't run animation frames. `afterHydration` doesn't create an owner, so it doesn't consume a hydration id. It is cancelled if the current owner is disposed first, and does nothing on the server.
+
+`createHydratableSignal` uses it: during hydration the signal holds the server value, and `update` runs in the frame after hydration.
+
+```ts
+// Type
+function afterHydration(fn: () => void): void;
+
+// Example
+import { afterHydration } from "@solid-primitives/utils";
+import { sharedConfig } from "solid-js/internal";
+
+const [width, setWidth] = createSignal(sharedConfig.hydrating ? 0 : el.offsetWidth);
+if (sharedConfig.hydrating) afterHydration(() => setWidth(el.offsetWidth));
+```
+
 ## Color utilities
 
 Multi-format color parsing, conversion, and accessibility naming — available as a separate subpath so you only pay for what you use.

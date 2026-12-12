@@ -131,7 +131,7 @@ el.addEventListener("resize", () => {
 
 ## `createHydratableStaticStore`
 
-A "hydratable" version of the [`createStaticStore`](#createstaticstore) - it will use the `serverValue` on the server and the `update` function on the client. If initialized during hydration it will use `serverValue` as the initial value and update it once hydration is complete.
+A "hydratable" version of the [`createStaticStore`](#createstaticstore) - it will use the `serverValue` on the server and the `update` function on the client. If initialized during hydration it will use `serverValue` as the initial value and update it after hydration has finished, in the next animation frame. `update` runs outside the `hydrate()` call, so DOM reads in it (sizes, `matchMedia`, `getComputedStyle`) don't force a style and layout flush partway through hydration.
 
 > **Warning** This primitive version is experimental, and mostly used internally by other primitives. It is not recommended to use it directly.
 

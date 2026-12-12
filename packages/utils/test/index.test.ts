@@ -1,4 +1,5 @@
 import { renderHydrationRoundTrip } from "../../../scripts/test-utils/hydration-harness.ts";
+import { stubAnimationFrames } from "../../../scripts/test-utils/animation-frames.ts";
 import { describe, test, expect, assert, vi } from "vitest";
 import { createEffect, createRoot, createSignal, createStore, flush } from "solid-js";
 import {
@@ -6,6 +7,7 @@ import {
   arrayEquals,
   asArray,
   createHydratableSignal,
+  afterHydration,
   createServerSafeSignal,
   wrapSetter,
   globalRegistry,
@@ -223,6 +225,93 @@ test("hydrates primitive output and its following sibling", async () => {
   } finally {
     result.cleanup();
   }
+});
+
+describe("afterHydration", () => {
+  test("reads after hydrate() returns, in the next animation frame", async () => {
+    const frames = stubAnimationFrames();
+    const calls: string[] = [];
+    (globalThis as any).__calls = calls;
+    const result = await renderHydrationRoundTrip(
+      `
+      import { createHydratableSignal } from "@solid-primitives/utils";
+      export default function App() {
+        const [value] = createHydratableSignal("server", () => {
+          (globalThis as any).__calls.push("update");
+          return "client";
+        });
+        return <><span>{value()}</span><p ref={el => el.dataset.bound = "sibling"}>sibling</p></>;
+      }
+    `,
+      import.meta.dirname,
+    );
+    try {
+      expect(result.consoleMessages).toEqual([]);
+      // hydrate() (and its own flushes) have finished: nothing was read yet.
+      expect(calls).toEqual([]);
+      expect(frames.pending).toBe(1);
+      expect(result.container.querySelector("span")!.textContent).toBe("server");
+      expect(result.container.querySelector("p")!.dataset.bound).toBe("sibling");
+
+      await frames.flush();
+      expect(calls).toEqual(["update"]);
+      expect(result.container.querySelector("span")!.textContent).toBe("client");
+    } finally {
+      result.cleanup();
+      delete (globalThis as any).__calls;
+      vi.unstubAllGlobals();
+    }
+  });
+
+  test("is cancelled when its owner is disposed before the frame", async () => {
+    const frames = stubAnimationFrames();
+    const calls: string[] = [];
+    (globalThis as any).__calls = calls;
+    const result = await renderHydrationRoundTrip(
+      `
+      import { afterHydration } from "@solid-primitives/utils";
+      export default function App() {
+        afterHydration(() => (globalThis as any).__calls.push("ran"));
+        return <span>app</span>;
+      }
+    `,
+      import.meta.dirname,
+    );
+    expect(result.consoleMessages).toEqual([]);
+    expect(frames.pending).toBe(1);
+    result.cleanup();
+    expect(frames.pending).toBe(0);
+    await frames.flush();
+    expect(calls).toEqual([]);
+    delete (globalThis as any).__calls;
+    vi.unstubAllGlobals();
+  });
+
+  test("uses a macrotask, not a frame, while the document is hidden", async () => {
+    const frames = stubAnimationFrames();
+    const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+    const fn = vi.fn();
+    afterHydration(fn);
+    await Promise.resolve();
+    expect(frames.pending).toBe(0);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(fn).toHaveBeenCalledOnce();
+    visibility.mockRestore();
+    vi.unstubAllGlobals();
+  });
+
+  test("without an owner, still runs once after a frame", async () => {
+    const frames = stubAnimationFrames();
+    const fn = vi.fn();
+    afterHydration(fn);
+    // no hydration in progress: onHydrationEnd runs in a microtask, then the frame is queued
+    await Promise.resolve();
+    expect(fn).not.toHaveBeenCalled();
+    expect(frames.pending).toBe(1);
+    await frames.flush();
+    expect(fn).toHaveBeenCalledOnce();
+    vi.unstubAllGlobals();
+  });
 });
 
 describe("withAccess", () => {

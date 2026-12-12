@@ -152,7 +152,7 @@ type AnnouncePoliteness = "polite" | "assertive";
 ## `createReducedMotion`
 
 Returns a reactive accessor that reflects the user's `prefers-reduced-motion` system preference.
-Updates automatically when the OS setting changes. Returns `false` on the server (SSR-safe).
+Updates automatically when the OS setting changes. Returns `false` on the server (SSR-safe). During hydration it also starts as `false`, matching the server-rendered markup, and reads the preference in the animation frame after hydration.
 
 ```tsx repl
 import { render } from "@solidjs/web";

@@ -1,11 +1,10 @@
-import { accessWith, isObject, type SetterParam } from "@solid-primitives/utils";
+import { accessWith, afterHydration, isObject, type SetterParam } from "@solid-primitives/utils";
 import {
   createMemo,
   createSignal,
   type ComputeFunction,
   getObserver,
   type NoInfer,
-  onSettled,
   type Signal,
   type SignalOptions,
   untrack,
@@ -89,10 +88,10 @@ export function createStaticStore<T extends Record<string, Exclude<unknown, Func
 }
 
 /**
- * A hydratable version of the {@link createStaticStore}. It will use the {@link serverValue} on the server and the {@link update} function on the client. If initialized during hydration it will use {@link serverValue} as the initial value and update it once hydration is complete.
+ * A hydratable version of the {@link createStaticStore}. It will use the {@link serverValue} on the server and the {@link update} function on the client. If initialized during hydration it will use {@link serverValue} as the initial value and update it after hydration has finished, in the next animation frame (see `afterHydration` from `@solid-primitives/utils`).
  *
  * @param serverValue initial value of the state on the server
- * @param update called once on the client or on hydration to initialize the value
+ * @param update called once on the client or after hydration to initialize the value
  * @returns tuple with the store object and a setter function
  * ```ts
  * [access: T, write: StaticStoreSetter<T>]
@@ -105,7 +104,7 @@ export function createHydratableStaticStore<T extends Record<string, Exclude<unk
 ): ReturnType<typeof createStaticStore<T>> {
   if (isServer || sharedConfig.hydrating) {
     const [state, setState] = createStaticStore(serverValue);
-    onSettled(() => {
+    afterHydration(() => {
       setState(update());
     });
     return [state, setState];
