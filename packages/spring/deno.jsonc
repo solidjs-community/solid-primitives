@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/spring",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Primitive that creates spring physics functions.",
   "license": "MIT",
   "exports": "./src/index.ts",
