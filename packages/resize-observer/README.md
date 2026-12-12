@@ -164,7 +164,7 @@ vv.pageLeft;
 vv.scale;
 ```
 
-On the server (and during hydration) the values are `0` with `scale: 1`. They are read in the animation frame after hydration has finished, not inside `hydrate()`.
+On the server (and during hydration) the values are `0` with `scale: 1`. They are read in the next animation frame, not inside `hydrate()`.
 
 ## `createWindowSize`
 
@@ -199,7 +199,7 @@ createEffect(() => {
 });
 ```
 
-On the server and during hydration the values are `0`. They are read in the animation frame after hydration has finished, not inside `hydrate()`, so the read doesn't force a layout flush partway through hydration.
+On the server and during hydration the values are `0`. They are read in the next animation frame, not inside `hydrate()`, so the read doesn't force a layout flush partway through hydration.
 
 ### `useWindowSize`
 

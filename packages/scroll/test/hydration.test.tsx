@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   renderHydrationRoundTrip,
   type HydrationRoundTripResult,
@@ -8,9 +8,20 @@ import { stubAnimationFrames } from "../../../scripts/test-utils/animation-frame
 describe("createScrollPosition hydration", () => {
   let result: HydrationRoundTripResult | undefined;
 
+  // jsdom defines scrollY as an own property of window; the fixture overrides it, so restore the
+  // original descriptor (deleting it would leave window.scrollY undefined for later test files).
+  let scrollY: PropertyDescriptor | undefined;
+  beforeEach(() => {
+    scrollY = Object.getOwnPropertyDescriptor(window, "scrollY");
+  });
+
   afterEach(() => {
     result?.cleanup();
     result = undefined;
+    if (scrollY) Object.defineProperty(window, "scrollY", scrollY);
+    else delete (window as any).scrollY;
+    delete (HTMLDivElement.prototype as any).scrollTop;
+    delete (globalThis as any).__reads;
     vi.unstubAllGlobals();
   });
 
@@ -43,22 +54,20 @@ export default function App() {
 `,
       import.meta.dirname,
     );
-    try {
-      expect(result.consoleMessages).toEqual([]);
-      result.serverNodes.forEach((node, index) => {
-        expect(result!.container.childNodes[index]).toBe(node);
-      });
-      expect(result.container.querySelector("p")?.dataset.bound).toBe("yes");
-      expect(reads).toEqual([]);
-      expect(result.container.querySelector("span")?.textContent).toBe("0");
+    expect(result.consoleMessages).toEqual([]);
+    result.serverNodes.forEach((node, index) => {
+      expect(result!.container.childNodes[index]).toBe(node);
+    });
+    expect(result.container.querySelector("p")?.dataset.bound).toBe("yes");
+    expect(reads).toEqual([]);
+    expect(result.container.querySelector("span")?.textContent).toBe("0");
 
-      await frames.flush();
-      expect(reads.length).toBeGreaterThan(0);
-      expect(result.container.querySelector("span")?.textContent).toBe("7");
-    } finally {
-      delete (window as any).scrollY;
-      delete (HTMLDivElement.prototype as any).scrollTop;
-      delete (globalThis as any).__reads;
-    }
+    await frames.flush();
+    expect(reads.length).toBeGreaterThan(0);
+    expect(result.container.querySelector("span")?.textContent).toBe("7");
+  });
+
+  it("leaves jsdom's window.scrollY intact for later tests", () => {
+    expect(typeof window.scrollY).toBe("number");
   });
 });

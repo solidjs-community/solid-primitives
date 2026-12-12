@@ -170,22 +170,28 @@ setCursor("b"); // a signal write in the browser, a plain assignment on the serv
 
 ## afterHydration
 
-Runs a function once hydration has finished, in the next animation frame. Use it to replace a server-rendered fallback with a value read from the DOM.
+Runs a function once in the next animation frame. Call it while hydrating to replace a server-rendered fallback with a value read from the DOM.
 
-`onSettled` and `onHydrationEnd` both run synchronously inside `hydrate()`, so a DOM read there (sizes, scroll positions, `getComputedStyle`, `matchMedia`) forces a style and layout flush partway through hydration. The next animation frame comes after the hydration task and before the next paint. When the document is hidden it uses a macrotask instead, because hidden tabs don't run animation frames. `afterHydration` doesn't create an owner, so it doesn't consume a hydration id. It is cancelled if the current owner is disposed first, and does nothing on the server.
+During hydration, `onSettled` and effects apply synchronously inside `hydrate()`, or inside a streamed `<Loading>` boundary's resume pass. A DOM read there (sizes, scroll positions, `getComputedStyle`, `matchMedia`) forces a style and layout flush partway through hydration. Those passes are synchronous, so a frame requested during one always runs after it, before the next paint. It doesn't wait for other boundaries that are still streaming. When the document is hidden it uses a macrotask instead, because hidden tabs don't run animation frames.
 
-`createHydratableSignal` uses it: during hydration the signal holds the server value, and `update` runs in the frame after hydration.
+`afterHydration` doesn't create an owner, so it doesn't consume a hydration id. It is cancelled if the current owner is disposed first, and does nothing on the server.
+
+`createHydratableSignal` uses it: during hydration the signal holds the server value, and `update` runs in the next frame, unless the returned setter was called first.
 
 ```ts
 // Type
 function afterHydration(fn: () => void): void;
 
 // Example
-import { afterHydration } from "@solid-primitives/utils";
+import { createSignal } from "solid-js";
 import { sharedConfig } from "solid-js/internal";
+import { isServer } from "@solidjs/web";
+import { afterHydration } from "@solid-primitives/utils";
 
-const [width, setWidth] = createSignal(sharedConfig.hydrating ? 0 : el.offsetWidth);
-if (sharedConfig.hydrating) afterHydration(() => setWidth(el.offsetWidth));
+const defer = isServer || sharedConfig.hydrating;
+const [width, setWidth] = createSignal(defer ? 0 : window.innerWidth);
+if (defer) afterHydration(() => setWidth(window.innerWidth));
+// or: createHydratableSignal(0, () => window.innerWidth)
 ```
 
 ## Color utilities

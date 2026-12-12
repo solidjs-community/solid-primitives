@@ -62,6 +62,20 @@ export default function App() {
 
   it("hydrates createVisualViewport and reads it after hydration", async () => {
     const frames = stubAnimationFrames();
+    const reads: string[] = [];
+    const viewport = new EventTarget() as any;
+    const values = {
+      width: 300,
+      height: 200,
+      offsetTop: 0,
+      offsetLeft: 0,
+      pageTop: 0,
+      pageLeft: 0,
+      scale: 2,
+    };
+    for (const [key, value] of Object.entries(values))
+      Object.defineProperty(viewport, key, { get: () => (reads.push(key), value) });
+    vi.stubGlobal("visualViewport", viewport);
     result = await renderHydrationRoundTrip(
       `
 import { createVisualViewport } from "@solid-primitives/resize-observer";
@@ -75,15 +89,20 @@ export default function App() {
     expect(result.consoleMessages).toEqual([]);
     expect(result.container.querySelector("p")).toBe(result.serverNodes[1]);
     expect(result.container.querySelector("p")?.dataset.bound).toBe("yes");
-    expect(frames.pending).toBe(1);
+    // Nothing read inside hydrate(); the server fallback (scale 1) is still shown.
+    expect(reads).toEqual([]);
+    expect(result.container.querySelector("div")?.textContent).toBe("1");
+
     await frames.flush();
-    expect(frames.pending).toBe(0);
+    expect(reads.length).toBeGreaterThan(0);
+    expect(result.container.querySelector("div")?.textContent).toBe("2");
   });
 
   it.each(["accessor", "element"])(
     "hydrates the %s target without replacing server nodes",
     async path => {
       // #1175: measuring during hydrate()'s synchronous flush forces a style/layout flush.
+      const frames = stubAnimationFrames();
       const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
       result = await renderHydrationRoundTrip(
         `
@@ -121,8 +140,9 @@ export default function App() {
       expect(result.container.querySelector("span")?.textContent).toBe("0");
 
       if (path === "accessor") {
-        // Only the hydration-time apply skips the measurement; later target changes
+        // Only applies before the next frame skip the measurement; later target changes
         // still measure synchronously, like a client-only render.
+        await frames.flush();
         rect.mockClear();
         const next = document.createElement("div");
         result.container.appendChild(next);
@@ -142,6 +162,7 @@ export default function App() {
   );
 
   it("measures a target first assigned after hydration synchronously", async () => {
+    const frames = stubAnimationFrames();
     const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
     result = await renderHydrationRoundTrip(
       `
@@ -162,8 +183,9 @@ export default function App() {
     expect(rect).not.toHaveBeenCalled();
     expect(targets.size).toBe(0);
 
-    // The hydration-time apply saw a disabled target; enabling one afterwards must not
-    // inherit the hydration skip.
+    // The hydration-time apply saw a disabled target; enabling one after the hydration
+    // frame must not inherit the hydration skip.
+    await frames.flush();
     const el = document.createElement("div");
     result.container.appendChild(el);
     (globalThis as any).__setTarget(el);

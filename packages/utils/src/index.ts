@@ -1,7 +1,6 @@
 import {
   getOwner,
   onCleanup,
-  onHydrationEnd,
   createSignal,
   type Accessor,
   untrack,
@@ -346,16 +345,18 @@ export function createServerSafeSignal<T>(
 }
 
 /**
- * Runs `fn` once, after hydration has finished, in the next animation frame (a macrotask when the
- * document is hidden, since hidden tabs don't run frames, or where `requestAnimationFrame` is
- * unavailable). Use it to replace a server-rendered fallback with a value read from the DOM.
+ * Runs `fn` once in the next animation frame (a macrotask when the document is hidden, since
+ * hidden tabs don't run frames, or where `requestAnimationFrame` is unavailable). Call it while
+ * hydrating to replace a server-rendered fallback with a value read from the DOM.
  *
- * `onSettled` and `onHydrationEnd` both run synchronously inside `hydrate()`. A DOM read there
- * (sizes, scroll positions, `getComputedStyle`, `matchMedia`) forces a style and layout flush
- * partway through hydration. The next animation frame runs after the hydration task and before
- * the next paint, so the value still lands before the user sees a frame with the fallback.
+ * During hydration, `onSettled` and effects apply synchronously inside `hydrate()` (or inside a
+ * streamed `<Loading>` boundary's resume pass). A DOM read there (sizes, scroll positions,
+ * `getComputedStyle`, `matchMedia`) forces a style and layout flush partway through hydration.
+ * Those passes are synchronous, so a frame requested during one always runs after it, and the
+ * read adds no painted frame compared with doing it inside the pass. It doesn't wait for other,
+ * still-streaming boundaries elsewhere on the page.
  *
- * Unlike `onSettled`, it doesn't create an owner, so it doesn't consume a hydration id; it is
+ * Unlike `onSettled`, it doesn't create an owner, so it doesn't consume a hydration id. It is
  * cancelled if the current owner is disposed first. It does nothing on the server.
  *
  * @param fn called once, outside any reactive owner
@@ -369,14 +370,9 @@ export function afterHydration(fn: () => void): void {
     frame = timeout = undefined;
     if (!disposed) fn();
   };
-  onHydrationEnd(() => {
-    if (disposed) return;
-    // Hidden documents don't run animation frames (or paint), so a frame could be delayed until
-    // the tab is shown; use a macrotask there.
-    if (typeof requestAnimationFrame === "function" && document.visibilityState !== "hidden")
-      frame = requestAnimationFrame(run);
-    else timeout = setTimeout(run);
-  });
+  if (typeof requestAnimationFrame === "function" && document.visibilityState !== "hidden")
+    frame = requestAnimationFrame(run);
+  else timeout = setTimeout(run);
   if (getOwner())
     onCleanup(() => {
       disposed = true;
@@ -386,7 +382,7 @@ export function afterHydration(fn: () => void): void {
 }
 
 /**
- * A hydratable version of the {@link createSignal}. It will use the serverValue on the server and the update function on the client. If initialized during hydration it will use serverValue as the initial value and update it after hydration has finished (see {@link afterHydration}).
+ * A hydratable version of the {@link createSignal}. It will use the serverValue on the server and the update function on the client. If initialized during hydration it will use serverValue as the initial value and update it in the frame after hydration (see {@link afterHydration}), unless the returned setter was called first.
  *
  * @param serverValue initial value of the state on the server
  * @param update called once on the client or after hydration to initialize the value
@@ -404,10 +400,16 @@ export function createHydratableSignal<T>(
 ): ReturnType<typeof createSignal<T>> {
   if (isServer || sharedConfig.hydrating) {
     const [state, setState] = createSignal(serverValue as Exclude<T, Function>, options);
+    // A write through the returned setter is newer than update(); don't overwrite it.
+    let written = false;
     afterHydration(() => {
-      setState(() => update());
+      if (!written) setState(() => update());
     });
-    return [state, setState];
+    const set = ((...args: Parameters<typeof setState>) => {
+      written = true;
+      return setState(...args);
+    }) as typeof setState;
+    return [state, set];
   }
   return createSignal(update() as Exclude<T, Function>, options);
 }

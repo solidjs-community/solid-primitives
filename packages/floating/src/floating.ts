@@ -149,17 +149,23 @@ export function createFloating(options: CreateFloatingOptions): FloatingReturn {
   let current: Config | undefined;
 
   // During hydration the effects below apply inside hydrate() with both elements already
-  // claimed from the server markup; measuring there forces a style + layout flush
-  // mid-hydration. Keep the unpositioned server styles and position in the frame after.
-  let waitingForHydration = !isServer && sharedConfig.hydrating;
-  if (waitingForHydration)
+  // claimed from the server markup. Positioning, and setting up autoUpdate or
+  // whileElementsMounted (which read ancestor styles and element rects), would force a
+  // style + layout flush mid-hydration. Keep the unpositioned server styles and do both in
+  // the next frame. A signal (not an owner) gates them, so hydration ids are unaffected.
+  // `ready` is read synchronously by run(); the signal re-runs the setup effect (a signal write
+  // isn't visible until the next flush, so run() can't rely on it).
+  let ready = isServer || !sharedConfig.hydrating;
+  const [hydrated, setHydrated] = createSignal(ready);
+  if (!ready)
     afterHydration(() => {
-      waitingForHydration = false;
+      ready = true;
+      setHydrated(true);
       update();
     });
 
   const run = (cfg: Config) => {
-    if (isServer || waitingForHydration || !cfg.reference || !cfg.floating) return;
+    if (isServer || !ready || !cfg.reference || !cfg.floating) return;
     setResult(computePosition(cfg.reference, cfg.floating, cfg.options));
   };
   const update = () => run(current ?? untrack(config));
@@ -171,9 +177,14 @@ export function createFloating(options: CreateFloatingOptions): FloatingReturn {
 
   createEffect(
     () =>
-      [access(options.reference), access(options.floating), access(options.autoUpdate)] as const,
-    ([reference, floating, auto]) => {
-      if (!reference || !floating) return;
+      [
+        access(options.reference),
+        access(options.floating),
+        access(options.autoUpdate),
+        hydrated(),
+      ] as const,
+    ([reference, floating, auto, isHydrated]) => {
+      if (!isHydrated || !reference || !floating) return;
       if (options.whileElementsMounted) {
         return options.whileElementsMounted(reference, floating, update) || undefined;
       }
