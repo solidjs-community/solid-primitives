@@ -153,23 +153,56 @@ export function ariaHideOutside(
   const visibleNodes = new Set<Element>(targets);
   const hiddenNodes = new Set<Element>();
   const inertedNodes = new Set<Element>();
+  // Light DOM content slotted into a target is rendered inside it, so it stays visible too;
+  // `containsComposed` does not follow slot assignment. Unlike `visibleNodes` this set is
+  // recomputed, not accumulated, so content that leaves its slot is hidden again.
+  let slottedNodes = new Set<Element>();
+  let active = true;
+
+  // Recomputes `slottedNodes` and reconciles what changed. Runs before the first walk, at the
+  // start of every mutation batch, on `slotchange`, and when a stacked layer resumes; each
+  // caller may be the first to see a given change (mutation callbacks run before `slotchange`),
+  // so every one of them has to reconcile, not just recompute.
+  const syncSlotted = () => {
+    const previous = slottedNodes;
+    slottedNodes = new Set();
+    for (const target of targets) {
+      const slots: HTMLSlotElement[] = Array.from(target.querySelectorAll("slot"));
+      // `localName`, not `instanceof`: the target may come from another realm (an iframe).
+      if (target.localName === "slot") slots.push(target as HTMLSlotElement);
+      // `flatten` resolves slots forwarded through nested shadow roots.
+      for (const slot of slots) {
+        slot.assignedElements({ flatten: true }).forEach(el => slottedNodes.add(el));
+      }
+    }
+    // Content this call hid, then slotted into a target (moved in, a `slot` attribute changed,
+    // a slot rendered later), is now rendered inside the target: release this call's holds on
+    // it and on everything inside it (cells of a `role="row"`, siblings of an always-visible
+    // element, which the walk hid one by one). Only newly slotted elements can carry such holds,
+    // which keeps this proportional to what changed rather than to everything hidden.
+    slottedNodes.forEach(el => previous.has(el) || reveal(el));
+    // Content that left a slot of a target is now rendered elsewhere: hide it again, unless it
+    // moved somewhere that is visible anyway (into a target) or already hidden.
+    previous.forEach(el => {
+      if (
+        !slottedNodes.has(el) &&
+        containsComposed(root, el) &&
+        ![...visibleNodes, ...slottedNodes, ...hiddenNodes].some(node => containsComposed(node, el))
+      ) {
+        walk(el);
+      }
+    });
+  };
 
   const walk = (root: Element) => {
     if (alwaysVisibleSelector) {
       Array.from(root.querySelectorAll(alwaysVisibleSelector)).forEach(el => visibleNodes.add(el));
     }
-    // Light DOM content slotted into a target is rendered inside it, so it stays visible too.
-    // `containsComposed` does not follow slot assignment, so without this the walk would hide it.
-    // `flatten` resolves slots forwarded through nested shadow roots.
-    for (const target of targets) {
-      Array.from(target.querySelectorAll("slot")).forEach(slot =>
-        slot.assignedElements({ flatten: true }).forEach(el => visibleNodes.add(el)),
-      );
-    }
 
     const acceptNode = (node: Element) => {
       if (
         visibleNodes.has(node) ||
+        slottedNodes.has(node) ||
         (node.parentElement &&
           hiddenNodes.has(node.parentElement) &&
           node.parentElement.getAttribute("role") !== "row")
@@ -201,6 +234,8 @@ export function ariaHideOutside(
   // left alone because it already carries an author-set aria-hidden must be left alone for
   // `inert` too, for the same "not ours to manage" reason.
   const hide = (node: Element) => {
+    // Already held by this call: taking a second ref would outlive cleanup's single release.
+    if (hiddenNodes.has(node)) return;
     const managed = refCountedApply(
       refCountMap,
       hiddenNodes,
@@ -215,14 +250,61 @@ export function ariaHideOutside(
     }
   };
 
+  // Releases this call's holds on `el` and on anything inside it. Every node this call hides
+  // gets `aria-hidden` (an `inert` hold is only ever taken alongside one), so that selector
+  // finds them all.
+  const reveal = (el: Element) => {
+    if (hiddenNodes.has(el)) unhide(el);
+    el.querySelectorAll("[aria-hidden]").forEach(node => hiddenNodes.has(node) && unhide(node));
+  };
+
+  const unhide = (node: Element) => {
+    hiddenNodes.delete(node);
+    refCountedRelease(refCountMap, node, () => node.removeAttribute("aria-hidden"));
+    if (inertedNodes.delete(node)) {
+      refCountedRelease(inertRefCountMap, node, () => {
+        (node as HTMLElement).inert = false;
+      });
+    }
+  };
+
+  // Slot assignment changes without a childList mutation under `root`: a `<slot>` rendered into
+  // or removed from a target, a `slot` attribute changed, a slot renamed. `slotchange` bubbles
+  // but is not composed, and a removed slot or a fallback slot outside the target never
+  // dispatches through the target, so listen on every shadow root enclosing a target.
+  const onSlotChange = () => {
+    if (active) syncSlotted();
+  };
+  const slotRoots = new Set<Node>();
+  for (const target of targets) {
+    let node: Node = target;
+    for (let host = getShadowHost(node); host; host = getShadowHost(node)) {
+      slotRoots.add(node.getRootNode());
+      node = host;
+    }
+  }
+
   observerStack[observerStack.length - 1]?.disconnect();
 
+  syncSlotted();
   walk(root);
+  slotRoots.forEach(slotRoot => slotRoot.addEventListener("slotchange", onSlotChange));
 
   const observer = new MutationObserver(changes => {
+    syncSlotted();
     for (const change of changes) {
       if (change.type !== "childList" || change.addedNodes.length === 0) continue;
-      if (![...visibleNodes, ...hiddenNodes].some(node => containsComposed(node, change.target))) {
+      // Added inside slotted content, so rendered inside a target: if this call hid it (or
+      // something in it) elsewhere before the move, release that.
+      if ([...slottedNodes].some(el => el.contains(change.target))) {
+        change.addedNodes.forEach(node => node instanceof Element && reveal(node));
+        continue;
+      }
+      if (
+        ![...visibleNodes, ...slottedNodes, ...hiddenNodes].some(node =>
+          containsComposed(node, change.target),
+        )
+      ) {
         Array.from(change.removedNodes).forEach(node => {
           if (node instanceof Element) {
             visibleNodes.delete(node);
@@ -240,9 +322,13 @@ export function ariaHideOutside(
 
   const wrapper = {
     observe() {
+      active = true;
+      // Catch up on slot changes made while a stacked layer above this one was active.
+      syncSlotted();
       observer.observe(root, { childList: true, subtree: true });
     },
     disconnect() {
+      active = false;
       observer.disconnect();
     },
   };
@@ -250,6 +336,7 @@ export function ariaHideOutside(
 
   return () => {
     observer.disconnect();
+    slotRoots.forEach(slotRoot => slotRoot.removeEventListener("slotchange", onSlotChange));
     hiddenNodes.forEach(node =>
       refCountedRelease(refCountMap, node, () => node.removeAttribute("aria-hidden")),
     );

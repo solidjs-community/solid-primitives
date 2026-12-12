@@ -398,6 +398,8 @@ A non-reactive, imperative primitive. Walks the DOM from `root` (defaults to `do
 
 Ref-counted — nested calls cooperate correctly so that tearing down an inner layer does not accidentally reveal content that an outer layer is still hiding.
 
+Targets may live inside shadow roots: the shadow hosts and their ancestors stay visible. Light DOM content slotted into a target (through a `<slot>` inside it, the target itself being a `<slot>`, or slots forwarded from outer components) is rendered inside the target, so it stays visible too. Slot assignment is followed as it changes, so content moved out of a slot is hidden and content slotted in later is revealed. Other content inside the same shadow root as a target is not hidden.
+
 ```ts
 import { ariaHideOutside } from "@solid-primitives/interaction";
 
