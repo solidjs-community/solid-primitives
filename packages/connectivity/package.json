@@ -21,7 +21,7 @@
       "createConnectivitySignal"
     ],
     "category": "Network",
-    "gzip": 986
+    "gzip": 1133
   },
   "files": [
     "dist"
