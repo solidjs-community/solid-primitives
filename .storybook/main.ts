@@ -48,8 +48,6 @@ const config: StorybookConfig = {
         "import.meta.env.STORYBOOK_SOURCE_REF": JSON.stringify(sourceRef()),
       },
       plugins: [solidPlugin({ refresh: false, solid: { moduleName: "@solidjs/web", omitNestedClosingTags: false } })],
-      // Keep direct signals imports in the same prebundle as Solid's runtime.
-      optimizeDeps: { include: ["@solidjs/signals"] },
       resolve: {
         conditions: ["@solid-primitives/source"],
         alias: [{ find: "solid-js/web", replacement: "@solidjs/web" }],
