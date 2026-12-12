@@ -59,7 +59,7 @@ async function compile(source: string, generate: "ssr" | "dom"): Promise<string>
   return stripped.code;
 }
 
-type PreparedFixture = { html: string; scripts: string[]; App: (props: object) => unknown };
+type PreparedFixture = { output: string; App: (props: object) => unknown };
 
 export type HydrationRoundTripOptions = {
   /**
@@ -69,8 +69,6 @@ export type HydrationRoundTripOptions = {
    */
   stream?: boolean;
 };
-
-const SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script>/g;
 
 // Compiling + spawning the SSR subprocess is deterministic given (appSource, cwd), so it's
 // cached and reused across every `it()` block in a test file that shares the same fixture
@@ -116,9 +114,7 @@ async function prepareFixture(
         rmSync(tmpDir, { recursive: true, force: true });
       }
 
-      // jsdom does not run scripts assigned through innerHTML: split them out to run in order.
-      const scripts = Array.from(output.matchAll(SCRIPT), match => match[1]!);
-      return { html: output.replace(SCRIPT, ""), scripts, App };
+      return { output, App };
     })();
     fixtureCache.set(key, entry);
   }
@@ -126,7 +122,7 @@ async function prepareFixture(
 }
 
 export type HydrationRoundTripResult = {
-  /** The HTML produced by the real `renderToString`, run in a real `node` subprocess. */
+  /** Server markup before hydration, with hydration scripts removed. */
   html: string;
   /** `container` element the server HTML was hydrated into — still attached to `document.body`. */
   container: HTMLElement;
@@ -149,10 +145,16 @@ async function runHydrationRoundTrip(
   cwd: string,
   options: HydrationRoundTripOptions,
 ): Promise<HydrationRoundTripResult> {
-  const { html, scripts, App } = await prepareFixture(appSource, cwd, !!options.stream);
+  const { output, App } = await prepareFixture(appSource, cwd, !!options.stream);
 
   const container = document.createElement("div");
-  container.innerHTML = html;
+  container.innerHTML = output;
+  // Parse once. jsdom leaves scripts inert, so collect them in document order before hydration.
+  const scripts = Array.from(container.querySelectorAll("script"), script => {
+    script.remove();
+    return script.textContent;
+  });
+  const html = scripts.length ? container.innerHTML : output;
   const serverNodes = Array.from(container.childNodes);
   document.body.appendChild(container);
 
