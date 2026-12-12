@@ -67,6 +67,7 @@ catalogs:
   peer:
     solid-js: ^2.0.0
     '@solidjs/web': ^2.0.0
+    '@solidjs/signals': ^2.0.0
 
 patchedDependencies:
   solid-repl@1.0.1: patches/solid-repl@1.0.1.patch

@@ -1,6 +1,20 @@
 import type { StorybookConfig } from "storybook-solidjs-vite";
 import { mergeConfig } from "vite";
 import solidPlugin from "@solidjs/vite-plugin";
+import { execFileSync } from "node:child_process";
+
+function sourceRef(): string {
+  if (process.env.STORYBOOK_SOURCE_REF) return process.env.STORYBOOK_SOURCE_REF;
+  if (process.env.GITHUB_SHA) return process.env.GITHUB_SHA;
+  try {
+    return execFileSync("git", ["rev-parse", "--verify", "@{upstream}"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  } catch {
+    return "main";
+  }
+}
 
 const config: StorybookConfig = {
   stories: ["../packages/*/stories/*.stories.{ts,tsx}"],
@@ -30,7 +44,12 @@ const config: StorybookConfig = {
       ),
   async viteFinal(config) {
     return mergeConfig(config, {
+      define: {
+        "import.meta.env.STORYBOOK_SOURCE_REF": JSON.stringify(sourceRef()),
+      },
       plugins: [solidPlugin({ refresh: false, solid: { moduleName: "@solidjs/web", omitNestedClosingTags: false } })],
+      // Keep direct signals imports in the same prebundle as Solid's runtime.
+      optimizeDeps: { include: ["@solidjs/signals"] },
       resolve: {
         conditions: ["@solid-primitives/source"],
         alias: [{ find: "solid-js/web", replacement: "@solidjs/web" }],
