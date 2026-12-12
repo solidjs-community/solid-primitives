@@ -131,7 +131,3 @@ With `ssrSource: "server"` (the default), the client adopts the serialized resul
 **Async generators.** When Solid traces a generator during hydration, it requests the first value and discards the result. If the generator awaits a mocked promise before its first `yield`, that promise may never settle. The generator cannot process `return()` while the wait is pending, so its `finally` block may never run. When possible, start timers and subscriptions after the first `yield`.
 
 Keys and values that cross the wire must be serializable by Solid's serializer: strings, numbers (including `NaN` and `-0`), booleans, bigints, `null`, `undefined`, and serializable objects. Symbol keys are not supported across SSR, and object keys keep their identity only within one runtime.
-
-## Not included
-
-Weak collections (see `ReactiveWeakMap` and `ReactiveWeakSet` in [`@solid-primitives/map`](../map/README.md) and [`@solid-primitives/set`](../set/README.md)), deep reactivity, live iterators, and native intrinsics on the facade (`Map.prototype.get.call(map, k)`, `structuredClone(map)`; copy with `new Map(map)` first).
