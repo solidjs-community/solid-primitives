@@ -19,7 +19,7 @@ describe("createPositionToElement hydration", () => {
     "hydrates the %s target and measures it after hydration, not inside hydrate()",
     async path => {
       const frames = stubAnimationFrames();
-      const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
+      const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
       result = await renderHydrationRoundTrip(
         `
 import { createSignal } from "solid-js";

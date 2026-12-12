@@ -103,7 +103,7 @@ export default function App() {
     async path => {
       // #1175: measuring during hydrate()'s synchronous flush forces a style/layout flush.
       const frames = stubAnimationFrames();
-      const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
+      const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
       result = await renderHydrationRoundTrip(
         `
 import { createSignal } from "solid-js";
@@ -163,7 +163,7 @@ export default function App() {
 
   it("measures a target first assigned after hydration synchronously", async () => {
     const frames = stubAnimationFrames();
-    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
     result = await renderHydrationRoundTrip(
       `
 import { createSignal } from "solid-js";

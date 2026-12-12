@@ -38,7 +38,7 @@ describe("createFloating hydration", () => {
       const mounted: string[] = [];
       (globalThis as any).__mounted = mounted;
       const frames = stubAnimationFrames();
-      const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
+      const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
       const style = vi.spyOn(window, "getComputedStyle");
       result = await renderHydrationRoundTrip(
         `
@@ -96,7 +96,7 @@ export default function App() {
     );
     expect(result.consoleMessages).toEqual([]);
     await frames.flush();
-    const rect = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
     (globalThis as any).__mounted.update();
     expect(rect).toHaveBeenCalled();
   });

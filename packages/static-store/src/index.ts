@@ -88,7 +88,7 @@ export function createStaticStore<T extends Record<string, Exclude<unknown, Func
 }
 
 /**
- * A hydratable version of the {@link createStaticStore}. It will use the {@link serverValue} on the server and the {@link update} function on the client. If initialized during hydration it will use {@link serverValue} as the initial value and update it in the animation frame after hydration (see `afterHydration` from `@solid-primitives/utils`), unless the returned setter was called first.
+ * A hydratable version of the {@link createStaticStore}. It will use the {@link serverValue} on the server and the {@link update} function on the client. If initialized during hydration it will use {@link serverValue} as the initial value and update it in the animation frame after hydration (see `afterHydration` from `@solid-primitives/utils`), except for keys written through the returned setter before then.
  *
  * @param serverValue initial value of the state on the server
  * @param update called once on the client or after hydration to initialize the value
@@ -104,14 +104,28 @@ export function createHydratableStaticStore<T extends Record<string, Exclude<unk
 ): ReturnType<typeof createStaticStore<T>> {
   if (isServer || sharedConfig.hydrating) {
     const [state, setState] = createStaticStore(serverValue);
-    // A write through the returned setter is newer than update(); don't overwrite it.
-    let written = false;
+    // Keys written through the returned setter before the frame are newer than update(); keep
+    // them, but still initialize every other key (e.g. one breakpoint changing before the frame
+    // must not leave the others at their server values).
+    const written = new Set<PropertyKey>();
     afterHydration(() => {
-      if (!written) setState(update());
+      const next = { ...update() };
+      for (const key of written) delete next[key as keyof T];
+      setState(next);
     });
-    const set = ((...args: [any, any?]) => {
-      written = true;
-      return (setState as (...a: [any, any?]) => T)(...args);
+    const set = ((a: any, b?: any) => {
+      if (typeof a === "function")
+        return setState(prev => {
+          const partial = a(prev);
+          for (const key in partial) written.add(key);
+          return partial;
+        });
+      if (typeof a === "object" && a !== null) {
+        for (const key in a) written.add(key);
+        return setState(a);
+      }
+      written.add(a);
+      return setState(a, b);
     }) as StaticStoreSetter<T>;
     return [state, set];
   }
