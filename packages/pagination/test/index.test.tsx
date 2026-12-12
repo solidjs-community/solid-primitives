@@ -72,6 +72,77 @@ describe("createPagination", () => {
     dispose();
   });
 
+  test("createPagination with ellipsis always shows the first and the last page", () => {
+    const { paginationProps, setPage, dispose } = createRoot(dispose => {
+      const [paginationProps, , setPage] = createPagination({
+        pages: 20,
+        maxPages: 7,
+        showEllipsis: true,
+      });
+      return { paginationProps, setPage, dispose };
+    });
+    const children = () => paginationProps().map(({ children }) => children);
+    setPage(5);
+    flush();
+    expect(children()).toEqual(["<", "1", "...", "4", "5", "6", "...", "20", ">"]);
+    setPage(16);
+    flush();
+    expect(children()).toEqual(["<", "1", "...", "15", "16", "17", "...", "20", ">"]);
+    dispose();
+
+    for (const [pages, maxPages] of [
+      [20, 7],
+      [11, 10],
+      [100, 10],
+    ] as const) {
+      const { paginationProps, setPage, dispose } = createRoot(dispose => {
+        const [paginationProps, , setPage] = createPagination({
+          pages,
+          maxPages,
+          showEllipsis: true,
+        });
+        return { paginationProps, setPage, dispose };
+      });
+      for (let page = 1; page <= pages; page++) {
+        setPage(page);
+        flush();
+        // the page items, without the "<" and ">" elements
+        const items = paginationProps()
+          .slice(1, -1)
+          .map(({ children }) => children);
+        const label = `page ${page} of ${pages}`;
+        expect(items[0], label).toBe("1");
+        expect(items.at(-1), label).toBe(`${pages}`);
+        expect(items, label).toContain(`${page}`);
+        expect(items, label).toHaveLength(maxPages);
+      }
+      dispose();
+    }
+  });
+
+  test("createPagination with ellipsis keeps the current page when maxPages is small", () => {
+    for (const [pages, maxPages, page, expected] of [
+      [5, 4, 3, ["1", "2", "3", "4"]],
+      [6, 4, 4, ["1", "...", "4", "5"]],
+      [4, 3, 2, ["1", "2", "3"]],
+    ] as const) {
+      const { paginationProps, dispose } = createRoot(dispose => {
+        const [paginationProps] = createPagination({
+          pages,
+          maxPages,
+          initialPage: page,
+          showEllipsis: true,
+        });
+        return { paginationProps, dispose };
+      });
+      const items = paginationProps()
+        .slice(1, -1)
+        .map(({ children }) => children);
+      expect(items, `page ${page} of ${pages}, maxPages ${maxPages}`).toEqual(expected);
+      dispose();
+    }
+  });
+
   test("createPagination applies default aria-labels", () => {
     const { paginationProps, dispose } = createRoot(dispose => {
       const [paginationProps] = createPagination({ pages: 100 });
