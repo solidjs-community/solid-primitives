@@ -53,17 +53,12 @@ export function withDraft<C, D extends C>(
   copy: (from: C | undefined) => D,
 ): (prev: C | undefined) => C | PromiseLike<C> | AsyncIterable<C> {
   return prev => {
-    // A compute that declares no parameter can't use a draft, so skip the
-    // copy. Returning nothing then keeps `prev`, which is never mutated.
-    const draft = compute.length ? copy(prev) : undefined;
-    const fallback = draft ?? prev ?? copy(undefined);
-    const result = compute(draft as D);
-    if (result === undefined) return fallback;
+    const draft = copy(prev);
+    const result = compute(draft);
+    if (result === undefined) return draft;
     if (typeof (result as PromiseLike<unknown>).then === "function")
-      return (result as PromiseLike<void | C>).then(value =>
-        value === undefined ? fallback : value,
-      );
-    if (draft && typeof (result as AsyncIterable<C>)[Symbol.asyncIterator] === "function")
+      return (result as PromiseLike<void | C>).then(value => (value === undefined ? draft : value));
+    if (typeof (result as AsyncIterable<C>)[Symbol.asyncIterator] === "function")
       return snapshotYields(result as AsyncIterable<C>, draft, copy);
     return result as C;
   };
@@ -79,17 +74,49 @@ function snapshotYields<C, D extends C>(
   draft: D,
   copy: (from: C | undefined) => D,
 ): AsyncIterable<C> {
-  return {
-    [Symbol.asyncIterator]() {
-      const iterator = source[Symbol.asyncIterator]();
-      const snapshot = (step: IteratorResult<C>): IteratorResult<C> =>
-        !step.done && step.value === draft ? { done: false, value: copy(draft) } : step;
-      return {
-        next: () => Promise.resolve(iterator.next()).then(snapshot),
-        return: value => Promise.resolve(iterator.return?.(value) ?? { done: true, value }),
-      };
-    },
+  const open = (tracing = false): AsyncIterableIterator<C> => {
+    const iterator = source[Symbol.asyncIterator]();
+    const pull = async (): Promise<IteratorResult<C>> => {
+      const step = await iterator.next();
+      return !step.done && step.value === draft ? { done: false, value: copy(draft) } : step;
+    };
+    const close = async (value?: unknown): Promise<IteratorResult<C>> =>
+      iterator.return?.(value) ?? { done: true, value };
+    return {
+      [Symbol.asyncIterator]() {
+        return this;
+      },
+      next() {
+        const pending = pull();
+        if (tracing) {
+          // Solid discards this pull. Observe its rejection and close after
+          // synchronous reads are tracked and the real Promise is restored.
+          void pending.catch(() => {});
+          queueMicrotask(() => void close().catch(() => {}));
+        }
+        return pending;
+      },
+      return: close,
+    };
   };
+
+  // Solid traces native generators by pulling a self-iterator once. Opening
+  // an arbitrary iterable here could subscribe to a stream during hydration.
+  return Object.prototype.toString.call(source) === "[object AsyncGenerator]"
+    ? open(isHydrationTrace())
+    : { [Symbol.asyncIterator]: open };
+}
+
+function isHydrationTrace(): boolean {
+  // Solid's subFetch temporarily replaces Promise with a mock that skips
+  // executors. Live client streams can also start while isHydrating() is true.
+  if (isServer) return false;
+  let tracing = true;
+  void new Promise<void>(resolve => {
+    tracing = false;
+    resolve();
+  });
+  return tracing;
 }
 
 /** The single Solid node that owns a collection's current contents. */

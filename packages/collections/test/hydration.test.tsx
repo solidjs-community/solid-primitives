@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { flush, refresh } from "solid-js";
+import { createSignal, flush, refresh } from "solid-js";
 import {
   renderHydrationRoundTrip,
   type HydrationRoundTripResult,
@@ -33,6 +33,7 @@ afterEach(() => {
   result?.cleanup();
   result = undefined;
   delete (globalThis as any).__map;
+  delete (globalThis as any).__trace;
 });
 
 const text = (id: string) => result!.container.querySelector(`#${id}`)?.textContent;
@@ -43,7 +44,9 @@ const settle = async () => {
 
 function expectHydrated(): void {
   expect(result!.consoleMessages).toEqual([]);
-  expect(result!.container.firstChild).toBe(result!.serverNodes[0]);
+  const main = result!.serverNodes.find(node => node.nodeName === "MAIN");
+  expect(main).toBeDefined();
+  expect(result!.container.querySelector("main")).toBe(main);
 }
 
 describe("collections hydration", () => {
@@ -79,6 +82,78 @@ export default function App() {
     refresh((globalThis as any).__map);
     await settle();
     expect(text("value")).toBe("99");
+  });
+
+  it("tracks draft generator dependencies while adopting the server value", async () => {
+    const [value, setValue] = createSignal(10);
+    (globalThis as any).__trace = { value };
+    result = await renderHydrationRoundTrip(
+      app(`async function* (draft) {
+        yield draft.set("v", isServer ? 7 : globalThis.__trace.value());
+      }`),
+      cwd,
+      { stream: true },
+    );
+    await settle();
+    expectHydrated();
+    expect(text("value")).toBe("7");
+    setValue(13);
+    flush();
+    await settle();
+    expect(text("value")).toBe("13");
+  });
+
+  it("closes a generator opened only to trace dependencies", async () => {
+    const trace = { opened: 0, closed: 0 };
+    (globalThis as any).__trace = trace;
+    result = await renderHydrationRoundTrip(
+      app(`async function* () {
+        if (!isServer) globalThis.__trace.opened++;
+        try {
+          yield new Map([["v", 7]]);
+        } finally {
+          if (!isServer) globalThis.__trace.closed++;
+        }
+      }`),
+      cwd,
+      { stream: true },
+    );
+    await settle();
+    expectHydrated();
+    expect(trace).toEqual({ opened: 1, closed: 1 });
+  });
+
+  it("keeps a discarded generator rejection out of the adopted stream", async () => {
+    result = await renderHydrationRoundTrip(
+      app(`async function* (draft) {
+        if (!isServer) throw new Error("discarded trace");
+        yield draft.set("v", 7);
+      }`),
+      cwd,
+      { stream: true },
+    );
+    await settle();
+    expectHydrated();
+    expect(text("value")).toBe("7");
+  });
+
+  it("does not open a lazy async iterable just to trace dependencies", async () => {
+    const trace = { opened: 0 };
+    (globalThis as any).__trace = trace;
+    result = await renderHydrationRoundTrip(
+      app(`draft => ({
+        [Symbol.asyncIterator]() {
+          if (!isServer) globalThis.__trace.opened++;
+          return (async function* () { yield draft.set("v", 7); })();
+        }
+      })`),
+      cwd,
+      { stream: true },
+    );
+    await settle();
+    expectHydrated();
+    expect(text("value")).toBe("7");
+    expect(trace.opened).toBe(0);
   });
 
   it("computes on the client with ssrSource: client", async () => {

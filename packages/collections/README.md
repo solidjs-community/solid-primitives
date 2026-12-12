@@ -39,7 +39,7 @@ const users = createReactiveMap(async () => {
 });
 ```
 
-Pass entries for local state, or a compute function for derived state. The compute receives a **draft**: a mutable copy of the current contents, empty on the first run. Mutate the draft and return nothing, or return a replacement `Map`. Async computes work the same way: resolve to nothing to commit the draft, or to a replacement. A compute that declares no parameter skips the copy (detected with `fn.length`, so a compute with only a rest parameter gets no draft).
+Pass entries for local state, or a compute function for derived state. The compute receives a **draft**: a mutable copy of the current contents, empty on the first run. Mutate the draft and return nothing, or return a replacement `Map`. Async computes work the same way: resolve to nothing to commit the draft, or to a replacement.
 
 ```ts
 const byId = createReactiveMap<string, Item>(draft => {

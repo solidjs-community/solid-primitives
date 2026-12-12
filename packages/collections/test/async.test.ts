@@ -125,6 +125,29 @@ describe("computed collections", () => {
     expect(c.values).toEqual([false, true]);
   });
 
+  it("pass the current draft even when the first parameter has a default", () => {
+    const [n, setN] = createSignal(1);
+    const map = root(() =>
+      createReactiveMap<number, number>((draft = new Map<number, number>()) => {
+        draft.set(n(), n());
+      }),
+    );
+    const set = root(() =>
+      createReactiveSet<number>((draft = new Set<number>()) => {
+        draft.add(n());
+      }),
+    );
+    expect([...map]).toEqual([[1, 1]]);
+    expect([...set]).toEqual([1]);
+    setN(2);
+    flush();
+    expect([...map]).toEqual([
+      [1, 1],
+      [2, 2],
+    ]);
+    expect([...set]).toEqual([1, 2]);
+  });
+
   it("start the draft from the current contents", () => {
     const [n, setN] = createSignal(1);
     const map = root(() =>
