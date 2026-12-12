@@ -11,7 +11,7 @@ Each collection keeps its contents as an immutable native `Map` or `Set` inside 
 - [`createReactiveMap`](#createreactivemap)
 - [`createReactiveSet`](#createreactiveset)
 
-> For synchronous mutable classes that don't need an owner, see [`@solid-primitives/map`](../map/README.md) and [`@solid-primitives/set`](../set/README.md).
+> For synchronous mutable classes that don't need a computed source, see [`@solid-primitives/map`](../map/README.md) and [`@solid-primitives/set`](../set/README.md).
 
 ## Installation
 
@@ -39,7 +39,7 @@ const users = createReactiveMap(async () => {
 });
 ```
 
-Pass entries for local state, or a compute function for derived state. The compute receives a **draft**: a mutable copy of the current contents. On the first run, the draft is a copy of `loadingValue` if you pass one, and empty otherwise. This matches Solid stores, where the seed is both the first draft and, with `seedLoadingValue`, the placeholder. Mutate the draft and return nothing, or return a replacement `Map`. Async computes work the same way: resolve to nothing to commit the draft, or to a replacement.
+Pass entries for local state, or a compute function for derived state. The compute receives a **draft**: a mutable copy of the current contents. On the first run, the draft is empty (or a copy of `loadingValue` if provided). Mutate the draft and return nothing, or return a replacement `Map`.
 
 ```ts
 const byId = createReactiveMap<string, Item>(draft => {
@@ -48,39 +48,12 @@ const byId = createReactiveMap<string, Item>(draft => {
 });
 ```
 
-The current collection is never mutated, so a recompute held by a transition stays invisible until it commits.
-
 An async iterable yields the draft (or replacements) for each version. Yielding the same draft again after mutating it counts as a new version:
 
 ```ts
 const live = createReactiveMap<string, User>(async function* (draft) {
   for await (const user of updates()) yield draft.set(user.id, user);
 });
-```
-
-Each yield of the draft commits a copy of it, so the draft stays private: changes made after a yield show up at the next yield. Each such yield copies the collection in O(n), so for large streams, yield once per batch rather than once per entry.
-
-```ts
-function createReactiveMap<K, V>(
-  entries?: Iterable<readonly [K, V]>,
-  options?: { name?: string },
-): Map<K, V>;
-function createReactiveMap<K, V>(
-  compute: (
-    draft: Map<K, V>,
-  ) =>
-    | void
-    | ReadonlyMap<K, V>
-    | PromiseLike<void | ReadonlyMap<K, V>>
-    | AsyncIterable<ReadonlyMap<K, V>>,
-  options?: {
-    name?: string;
-    optimistic?: boolean;
-    loadingValue?: ReadonlyMap<K, V>;
-    deferStream?: boolean;
-    ssrSource?: "server" | "hybrid" | "client";
-  },
-): Refreshable<Map<K, V>>;
 ```
 
 ## `createReactiveSet`
@@ -98,18 +71,18 @@ The same rules as `createReactiveMap` apply. `has(v)` and `size` are tracked ind
 
 ## Behavior
 
-- **Tracking.** `get(k)` and `has(k)` are tracked per key and separately, so a value change doesn't rerun `has` readers, and a key added with `undefined` doesn't rerun `get` readers. `size` and `keys()` don't rerun on value-only changes. `values()`, `entries()`, `forEach()` and iteration track the whole collection.
+- **Tracking.** `get(k)` and `has(k)` are tracked separately per key. `size` and `keys()` don't rerun on value-only changes. `values()`, `entries()`, `forEach()` and iteration track the whole collection.
 - **Batching.** Writes follow Solid's batching: a read before the next flush returns the previous contents, while each write builds on the pending ones. So `map.set(k, map.get(k) + 1)` three times in one tick stores 1, not 3. Each write copies the collection, so it costs O(n); prefer one replacement from a compute over many individual writes for bulk changes.
 - **Iteration.** Iterators are snapshots of the collection at the time they were created, even if a compute later mutates it in place.
-- **Writes to computed collections** are part of the current contents, so the next draft starts with them; a compute that clears its draft or returns a replacement discards them. Before the first value has loaded, a write treats the collection as empty.
-- **Writes while an async compute is in flight** behave as they do for an async Solid signal: they don't show while the compute runs, and its result replaces them when it settles. Optimistic collections differ; see below.
+- **Writes to computed collections** are included in the draft for the next computation. A compute that clears its draft or returns a replacement discards them. If the first value is sill loading, writes treat the collection as empty.
+- **Writes while an async compute is in flight** behave as they do for an async Solid signal: they are not shown while the compute runs, and are replaced when the compute settles. Optimistic collections differ, see below.
 - **Native internals.** The collection is `instanceof Map` (or `Set`), but its contents are not stored in the native slots. `structuredClone`, `postMessage` and `Map.prototype.get.call(map, k)` see an empty collection, and `new map.constructor()` throws.
 - **Async.** Reading a collection whose first value is still loading suspends like any async Solid source: wrap readers in `<Loading>`, or pass `loadingValue`. Use `isPending(() => map.size)` for later reloads and `refresh(map)` to rerun the compute.
 - **Values are stored as-is**, including promises: `map.get(k)` returns a stored promise rather than awaiting it.
 
 ## Optimistic updates
 
-With `optimistic: true`, a computed collection is backed by Solid's `createOptimistic`. Writes inside an `action` show immediately and revert when the action settles, unless the compute returns them by then — usually after `refresh`:
+With `optimistic: true`, a computed collection is backed by Solid's `createOptimistic`. Writes inside an `action` show immediately and revert when the action settles:
 
 ```ts
 const todos = createReactiveMap(async () => toMap(await fetchTodos()), { optimistic: true });
