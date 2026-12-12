@@ -65,6 +65,21 @@ class ReactiveMap<K, V> extends Map<K, V> {
     });
     return deleted;
   }
+  override getOrInsert(key: K, value: V): V {
+    return this.getOrInsertComputed(key, () => value);
+  }
+  override getOrInsertComputed(key: K, callback: (key: K) => V): V {
+    let result!: V;
+    this.#source.update(map => {
+      if (map.has(key)) {
+        result = map.get(key)!;
+        return;
+      }
+      result = callback(key);
+      return new Map(map).set(key, result);
+    });
+    return result;
+  }
   override clear(): void {
     this.#source.update(map => (map.size ? new Map() : undefined));
   }

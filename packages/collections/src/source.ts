@@ -150,8 +150,9 @@ export function createSource<C>(
     update: change => {
       writing = true;
       try {
-        // Before the first value of a computed collection, writes see it as empty.
-        write(prev => change(prev ?? empty) ?? prev);
+        // Before the first value of a computed collection, writes see it as
+        // empty, and a no-op write must not store `undefined` as the value.
+        write(prev => change(prev ?? empty) ?? prev ?? empty);
       } finally {
         writing = false;
       }

@@ -31,6 +31,26 @@ describe("createReactiveMap", () => {
     expect(map.size).toBe(0);
   });
 
+  it("routes getOrInsert and getOrInsertComputed through the reactive state", () => {
+    const map = createReactiveMap([["a", 1]]);
+    const size = observe(() => map.size);
+    expect(map.getOrInsert("a", 9)).toBe(1);
+    expect(map.getOrInsert("b", 2)).toBe(2);
+    expect(map.getOrInsert("b", 9)).toBe(2);
+    let calls = 0;
+    const compute = (key: string) => (calls++, key.length * 10);
+    expect(map.getOrInsertComputed("cc", compute)).toBe(20);
+    expect(map.getOrInsertComputed("a", compute)).toBe(1);
+    expect(calls).toBe(1);
+    flush();
+    expect([...map]).toEqual([
+      ["a", 1],
+      ["b", 2],
+      ["cc", 20],
+    ]);
+    expect(size.values).toEqual([1, 3]);
+  });
+
   it("batches writes like any Solid signal", () => {
     const map = createReactiveMap([["a", 1]]);
     map.set("a", 2);

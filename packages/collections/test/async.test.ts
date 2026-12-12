@@ -267,6 +267,18 @@ describe("computed collections", () => {
     await settle();
     expect([...map]).toEqual([["b", 2]]);
   });
+
+  it("keep a collection empty after a no-op write before its first value", async () => {
+    const gate = deferred<Map<string, number>>();
+    const map = root(() => createReactiveMap(() => gate.promise));
+    expect(map.delete("x")).toBe(false);
+    flush();
+    expect(map.has("x")).toBe(false);
+    expect(map.size).toBe(0);
+    gate.resolve(new Map([["b", 2]]));
+    await settle();
+    expect([...map]).toEqual([["b", 2]]);
+  });
 });
 
 describe("optimistic collections", () => {
