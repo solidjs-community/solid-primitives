@@ -1,5 +1,15 @@
 # @solid-primitives/resize-observer
 
+## 4.1.2
+
+### Patch Changes
+
+- 1cf5176: `createWindowSize` and `createVisualViewport` read the window in the animation frame after hydration instead of in `onSettled`, which runs inside `hydrate()`. This also fixes a hydration mismatch in `createVisualViewport`: its client-only `onSettled` consumed a hydration id the server didn't, so elements after it were not hydrated.
+- Updated dependencies [1cf5176]
+- Updated dependencies [1cf5176]
+  - @solid-primitives/static-store@1.0.1
+  - @solid-primitives/utils@7.1.0
+
 ## 4.1.1
 
 ### Patch Changes

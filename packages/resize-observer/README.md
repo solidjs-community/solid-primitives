@@ -4,7 +4,7 @@
 
 # @solid-primitives/resize-observer
 
-[![size](https://img.shields.io/badge/size-1.84_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/resize-observer)
+[![size](https://img.shields.io/badge/size-1.94_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/resize-observer)
 [![size](https://img.shields.io/npm/v/@solid-primitives/resize-observer?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/resize-observer)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-3.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -164,7 +164,7 @@ vv.pageLeft;
 vv.scale;
 ```
 
-On the server (and during hydration) the values are `0` with `scale: 1`, and are updated after hydration settles.
+On the server (and during hydration) the values are `0` with `scale: 1`. They are read in the next animation frame, not inside `hydrate()`.
 
 ## `createWindowSize`
 
@@ -198,6 +198,8 @@ createEffect(() => {
   size.height; // => number
 });
 ```
+
+On the server and during hydration the values are `0`. They are read in the next animation frame, not inside `hydrate()`, so the read doesn't force a layout flush partway through hydration.
 
 ### `useWindowSize`
 

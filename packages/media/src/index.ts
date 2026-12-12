@@ -154,7 +154,8 @@ export function createBreakpoints<T extends Breakpoints>(
 
   if (!mqls) return fallback;
 
-  // registered here rather than in the hydration onSettled, where cleanup is forbidden
+  // Registered here, not in the update callback: during hydration createHydratableStaticStore runs
+  // that callback via afterHydration, with no owner, so cleanups registered there would never run.
   if (watchChange)
     for (const [token, mql] of mqls)
       makeEventListener(mql, "change", (e: MediaQueryListEvent) =>

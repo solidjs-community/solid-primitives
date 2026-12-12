@@ -1,8 +1,9 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import {
   renderHydrationRoundTrip,
   type HydrationRoundTripResult,
 } from "../../../scripts/test-utils/hydration-harness.ts";
+import { stubAnimationFrames } from "../../../scripts/test-utils/animation-frames.ts";
 
 // createFormControl backs its labelId/fieldId/descriptionId/errorMessageId with
 // createSignal(undefined, { ownedWrite: true }) internal signals created in the render body —
@@ -55,5 +56,49 @@ describe("createFormControl hydration round trip", () => {
     const input = result.container.querySelector("#email-input");
     expect(input?.getAttribute("aria-labelledby")).toBe("email-label");
     expect(input?.getAttribute("data-required")).toBe("");
+  });
+});
+
+describe("createReducedMotion hydration", () => {
+  let result: HydrationRoundTripResult | undefined;
+
+  afterEach(() => {
+    result?.cleanup();
+    result = undefined;
+    vi.unstubAllGlobals();
+  });
+
+  it("starts from the server value and applies the user's preference after hydration", async () => {
+    const frames = stubAnimationFrames();
+    const reads: string[] = [];
+    vi.stubGlobal("matchMedia", (query: string) => {
+      reads.push(query);
+      return {
+        matches: true,
+        media: query,
+        addEventListener() {},
+        removeEventListener() {},
+      };
+    });
+    result = await renderHydrationRoundTrip(
+      `
+import { createReducedMotion } from "@solid-primitives/a11y";
+export default function App() {
+  const reduced = createReducedMotion();
+  return <><div class={reduced() ? "static" : "animated"}>content</div><p ref={el => { el.dataset.bound = "yes"; }}>after</p></>;
+}
+`,
+      import.meta.dirname,
+    );
+    expect(result.html).toContain("animated");
+    expect(result.consoleMessages).toEqual([]);
+    expect(result.container.querySelector("p")).toBe(result.serverNodes[1]);
+    expect(result.container.querySelector("p")?.dataset.bound).toBe("yes");
+    // Hydration keeps the server's markup; the preference is read in the next frame.
+    expect(reads.filter(q => q.includes("reduced-motion"))).toEqual([]);
+    expect(result.container.querySelector("div")?.className).toBe("animated");
+
+    await frames.flush();
+    expect(result.container.querySelector("div")?.className).toBe("static");
   });
 });

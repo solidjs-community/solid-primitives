@@ -1,5 +1,32 @@
 # @solid-primitives/interaction
 
+## 1.2.2
+
+### Patch Changes
+
+- 231d819: fix(interaction): track slot assignment in `ariaHideOutside` as it changes
+
+  1.2.1 kept light DOM content slotted into a target visible by adding it to the call's permanent allowlist, so content moved out of the slot was never hidden again. Slot assignment is now recomputed on every mutation batch, on `slotchange` (from any shadow root enclosing a target) and when a stacked layer resumes:
+
+  - Content that leaves a target's slot (moved out, a `slot` attribute change, its slot removed or renamed) is hidden again.
+  - Content this call hid that is later slotted into a target (moved in, a `slot` attribute change, a slot rendered later) is revealed, along with descendants the walk hid one by one.
+  - A target that is itself a `<slot>` keeps its assigned content visible.
+
+## 1.2.1
+
+### Patch Changes
+
+- 9062994: fix(interaction): keep the root visible in `ariaHideOutside` when a target is in a shadow root
+
+  `ariaHideOutside` and `createHideOutside` decided which ancestors to leave visible with `node.contains(target)`, which cannot see into a shadow root. With a target rendered inside one, no ancestor matched, so `root` (by default `document.body`) and the shadow host were themselves given `aria-hidden="true"`, hiding the target along with everything else. Containment is now composed, so the host and its ancestors stay visible while the rest of the light DOM is hidden as before.
+
+- 1fcf4e1: fix(interaction): keep light DOM content slotted into an `ariaHideOutside` target visible
+
+  When a target inside a shadow root contains a `<slot>`, the host's light DOM children assigned to it are rendered inside the target, but the walk treated them as outside and gave them `aria-hidden="true"`, leaving the dialog empty in the accessibility tree. Elements assigned to slots in a target (following forwarded slots) are now kept visible, including ones added later.
+
+- Updated dependencies [1cf5176]
+  - @solid-primitives/utils@7.1.0
+
 ## 1.2.0
 
 ### Minor Changes

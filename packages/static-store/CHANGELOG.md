@@ -1,5 +1,13 @@
 # @solid-primitives/static-store
 
+## 1.0.1
+
+### Patch Changes
+
+- 1cf5176: `createHydratableStaticStore` runs `update` in the next animation frame instead of in `onSettled`, which runs inside `hydrate()` and forced a style and layout flush partway through hydration. Keys written through the returned setter before that frame keep their written values; the other keys still get `update`'s values.
+- Updated dependencies [1cf5176]
+  - @solid-primitives/utils@7.1.0
+
 ## 1.0.0
 
 ### Major Changes

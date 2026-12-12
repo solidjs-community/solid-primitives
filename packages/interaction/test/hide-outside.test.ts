@@ -159,6 +159,447 @@ describe("ariaHideOutside", () => {
 
     sibling.removeAttribute("aria-hidden");
   });
+
+  describe("Shadow DOM", () => {
+    // A target rendered inside a shadow root is not a DOM descendant of its host's ancestors:
+    // `body.contains(target)` is `false`. Without composed containment the walk finds no target
+    // under `root`, hides `root` itself, and the target goes with it.
+    let host: HTMLDivElement;
+    let shadowTarget: HTMLDivElement;
+    let outside: HTMLDivElement;
+
+    beforeEach(() => {
+      host = document.createElement("div");
+      shadowTarget = document.createElement("div");
+      outside = document.createElement("div");
+      host.attachShadow({ mode: "open" }).appendChild(shadowTarget);
+      document.body.append(host, outside);
+    });
+
+    afterEach(() => {
+      host.remove();
+      outside.remove();
+    });
+
+    it("keeps the root and the host visible when the target is in a shadow root", () => {
+      const cleanup = ariaHideOutside([shadowTarget]);
+
+      expect(document.body.getAttribute("aria-hidden")).toBeNull();
+      expect(host.getAttribute("aria-hidden")).toBeNull();
+      expect(shadowTarget.getAttribute("aria-hidden")).toBeNull();
+      cleanup();
+    });
+
+    it("still hides light DOM content outside the host", () => {
+      const cleanup = ariaHideOutside([shadowTarget]);
+
+      // `container` holds no target, so it is hidden as a whole.
+      expect(outside.getAttribute("aria-hidden")).toBe("true");
+      expect(container.getAttribute("aria-hidden")).toBe("true");
+      cleanup();
+      expect(outside.getAttribute("aria-hidden")).toBeNull();
+      expect(container.getAttribute("aria-hidden")).toBeNull();
+    });
+
+    it("keeps every host visible when the target is in a nested shadow root", () => {
+      const inner = document.createElement("div");
+      const nestedTarget = document.createElement("div");
+      inner.attachShadow({ mode: "open" }).appendChild(nestedTarget);
+      host.shadowRoot!.appendChild(inner);
+
+      const cleanup = ariaHideOutside([nestedTarget]);
+
+      expect(document.body.getAttribute("aria-hidden")).toBeNull();
+      expect(host.getAttribute("aria-hidden")).toBeNull();
+      expect(outside.getAttribute("aria-hidden")).toBe("true");
+      cleanup();
+    });
+
+    it("keeps the host's light DOM ancestors visible", () => {
+      const wrapper = document.createElement("div");
+      const wrapperSibling = document.createElement("div");
+      wrapper.append(host, wrapperSibling);
+      document.body.appendChild(wrapper);
+
+      const cleanup = ariaHideOutside([shadowTarget]);
+
+      expect(wrapper.getAttribute("aria-hidden")).toBeNull();
+      expect(host.getAttribute("aria-hidden")).toBeNull();
+      expect(wrapperSibling.getAttribute("aria-hidden")).toBe("true");
+      cleanup();
+      wrapper.remove();
+    });
+
+    it("hides light DOM content added later, while the host stays visible", async () => {
+      const cleanup = ariaHideOutside([shadowTarget]);
+
+      const late = document.createElement("div");
+      document.body.appendChild(late);
+      await Promise.resolve();
+
+      expect(late.getAttribute("aria-hidden")).toBe("true");
+      expect(host.getAttribute("aria-hidden")).toBeNull();
+      expect(document.body.getAttribute("aria-hidden")).toBeNull();
+      cleanup();
+      late.remove();
+    });
+
+    describe("slotted content", () => {
+      // `<host>#shadow-root<div role="dialog"><slot/></div></host>` with light DOM children:
+      // the children are rendered inside the dialog, so they must stay visible.
+      let dialog: HTMLDivElement;
+
+      // Every call is torn down after the test even if an assertion throws first, so a failure
+      // can't leave an observer or `slotchange` listener behind (vitest runs with isolate: false).
+      let open: (() => void)[] = [];
+      const hideOutside = (...args: Parameters<typeof ariaHideOutside>) => {
+        const cleanup = ariaHideOutside(...args);
+        let done = false;
+        const once = () => {
+          if (!done) ((done = true), cleanup());
+        };
+        open.push(once);
+        return once;
+      };
+
+      beforeEach(() => {
+        dialog = document.createElement("div");
+        host.shadowRoot!.appendChild(dialog);
+      });
+
+      afterEach(() => {
+        open.reverse().forEach(cleanup => cleanup());
+        open = [];
+      });
+
+      it("keeps light DOM content slotted into the target visible", () => {
+        dialog.appendChild(document.createElement("slot"));
+        const content = document.createElement("p");
+        host.appendChild(content);
+
+        const cleanup = hideOutside([dialog]);
+
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+        expect(host.getAttribute("aria-hidden")).toBeNull();
+        expect(outside.getAttribute("aria-hidden")).toBe("true");
+        cleanup();
+      });
+
+      it("keeps slotted content added later visible", async () => {
+        dialog.appendChild(document.createElement("slot"));
+        const cleanup = hideOutside([dialog]);
+
+        const late = document.createElement("p");
+        host.appendChild(late);
+        await Promise.resolve();
+
+        expect(late.getAttribute("aria-hidden")).toBeNull();
+        cleanup();
+      });
+
+      it("hides light DOM children that no slot in the target renders", () => {
+        const slot = document.createElement("slot");
+        slot.name = "body";
+        dialog.appendChild(slot);
+        const assigned = document.createElement("p");
+        assigned.slot = "body";
+        const unassigned = document.createElement("p");
+        unassigned.slot = "other";
+        host.append(assigned, unassigned);
+
+        const cleanup = hideOutside([dialog]);
+
+        expect(assigned.getAttribute("aria-hidden")).toBeNull();
+        expect(unassigned.getAttribute("aria-hidden")).toBe("true");
+        cleanup();
+        expect(unassigned.getAttribute("aria-hidden")).toBeNull();
+      });
+
+      // `slotchange` and MutationObserver callbacks both run as microtasks.
+      const settle = () => new Promise(resolve => setTimeout(resolve));
+
+      it("hides slotted content again once it is moved out of the host", async () => {
+        dialog.appendChild(document.createElement("slot"));
+        const content = document.createElement("p");
+        host.appendChild(content);
+        const cleanup = hideOutside([dialog]);
+
+        outside.after(content);
+        await settle();
+
+        expect(content.getAttribute("aria-hidden")).toBe("true");
+        cleanup();
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+        content.remove();
+      });
+
+      it("reveals content it hid once that content is slotted into the target", async () => {
+        dialog.appendChild(document.createElement("slot"));
+        const content = document.createElement("p");
+        document.body.appendChild(content);
+        const cleanup = hideOutside([dialog]);
+        expect(content.getAttribute("aria-hidden")).toBe("true");
+
+        host.appendChild(content);
+        await settle();
+
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+        cleanup();
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+      });
+
+      it("follows `slot` attribute changes in both directions", async () => {
+        const slot = document.createElement("slot");
+        slot.name = "body";
+        dialog.appendChild(slot);
+        const content = document.createElement("p");
+        content.slot = "body";
+        host.appendChild(content);
+        const cleanup = hideOutside([dialog]);
+
+        content.slot = "other";
+        await settle();
+        expect(content.getAttribute("aria-hidden")).toBe("true");
+
+        content.slot = "body";
+        await settle();
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+
+        cleanup();
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+      });
+
+      it("reveals content once a slot is rendered into the target later", async () => {
+        const content = document.createElement("p");
+        host.appendChild(content);
+        const cleanup = hideOutside([dialog]);
+        expect(content.getAttribute("aria-hidden")).toBe("true");
+
+        dialog.appendChild(document.createElement("slot"));
+        await settle();
+
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+        cleanup();
+      });
+
+      it("keeps content added inside slotted content visible", async () => {
+        dialog.appendChild(document.createElement("slot"));
+        const content = document.createElement("div");
+        host.appendChild(content);
+        const cleanup = hideOutside([dialog]);
+
+        const child = document.createElement("span");
+        content.appendChild(child);
+        await settle();
+
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+        expect(child.getAttribute("aria-hidden")).toBeNull();
+        cleanup();
+      });
+
+      it("keeps content assigned to a target that is itself a slot visible", () => {
+        const slot = document.createElement("slot");
+        dialog.appendChild(slot);
+        const content = document.createElement("p");
+        host.appendChild(content);
+
+        const cleanup = hideOutside([slot]);
+
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+        expect(outside.getAttribute("aria-hidden")).toBe("true");
+        cleanup();
+      });
+
+      it("releases inert along with aria-hidden when hidden content is slotted in", async () => {
+        dialog.appendChild(document.createElement("slot"));
+        const content = document.createElement("p");
+        document.body.appendChild(content);
+        const cleanup = hideOutside([dialog], document.body, undefined, true);
+        expect(content.inert).toBe(true);
+
+        host.appendChild(content);
+        await settle();
+
+        expect(content.inert).toBe(false);
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+        cleanup();
+      });
+
+      it("follows slots forwarded through a nested closed shadow root", () => {
+        // host#shadow: <inner><slot/></inner>; inner#shadow (closed): <target><slot/></target>
+        const inner = document.createElement("div");
+        inner.appendChild(document.createElement("slot"));
+        dialog.appendChild(inner);
+        const target = document.createElement("div");
+        target.appendChild(document.createElement("slot"));
+        inner.attachShadow({ mode: "closed" }).appendChild(target);
+        const content = document.createElement("p");
+        host.appendChild(content);
+
+        const cleanup = hideOutside([target]);
+
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+        expect(host.getAttribute("aria-hidden")).toBeNull();
+        expect(document.body.getAttribute("aria-hidden")).toBeNull();
+        cleanup();
+      });
+
+      it("hides content that leaves a slot in the same tick as an unrelated insertion", async () => {
+        // Mutation observer callbacks run before `slotchange`, so the observer sees the change first.
+        const slot = document.createElement("slot");
+        slot.name = "body";
+        dialog.appendChild(slot);
+        const content = document.createElement("p");
+        content.slot = "body";
+        host.appendChild(content);
+        hideOutside([dialog]);
+
+        content.slot = "other";
+        const unrelated = document.createElement("span");
+        document.body.appendChild(unrelated);
+        await settle();
+
+        expect(content.getAttribute("aria-hidden")).toBe("true");
+        unrelated.remove();
+      });
+
+      it("hides content that falls back to a slot outside the target when the slot is removed", async () => {
+        const wrap = document.createElement("div");
+        wrap.appendChild(document.createElement("slot"));
+        dialog.appendChild(wrap);
+        const fallback = document.createElement("div");
+        fallback.appendChild(document.createElement("slot"));
+        host.shadowRoot!.appendChild(fallback);
+        const content = document.createElement("p");
+        host.appendChild(content);
+        hideOutside([dialog]);
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+
+        wrap.remove();
+        await settle();
+
+        expect(content.getAttribute("aria-hidden")).toBe("true");
+      });
+
+      it("keeps content that leaves a slot for another target visible", async () => {
+        dialog.appendChild(document.createElement("slot"));
+        const content = document.createElement("p");
+        host.appendChild(content);
+        const lightTarget = document.createElement("div");
+        document.body.appendChild(lightTarget);
+        hideOutside([dialog, lightTarget]);
+
+        lightTarget.appendChild(content);
+        await settle();
+
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+        lightTarget.remove();
+      });
+
+      it("releases holds on descendants hidden one by one once their ancestor is slotted in", async () => {
+        dialog.appendChild(document.createElement("slot"));
+        const row = document.createElement("div");
+        row.setAttribute("role", "row");
+        const cell = document.createElement("div");
+        row.appendChild(cell);
+        const group = document.createElement("div");
+        const announcer = document.createElement("span");
+        announcer.setAttribute("aria-live", "polite");
+        const sibling = document.createElement("p");
+        group.append(announcer, sibling);
+        document.body.append(row, group);
+        hideOutside([dialog], document.body, "[aria-live]", true);
+        expect(cell.getAttribute("aria-hidden")).toBe("true");
+        expect(sibling.getAttribute("aria-hidden")).toBe("true");
+
+        host.append(row, group);
+        await settle();
+
+        for (const el of [row, cell, group, sibling]) {
+          expect(el.getAttribute("aria-hidden")).toBeNull();
+          expect(el.inert).not.toBe(true);
+        }
+      });
+
+      it("reveals content it hid once that content is moved into slotted content", async () => {
+        dialog.appendChild(document.createElement("slot"));
+        const slotted = document.createElement("div");
+        host.appendChild(slotted);
+        const content = document.createElement("p");
+        document.body.appendChild(content);
+        hideOutside([dialog]);
+        expect(content.getAttribute("aria-hidden")).toBe("true");
+
+        slotted.appendChild(content);
+        await settle();
+
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+      });
+
+      describe("under a stacked layer", () => {
+        let top: HTMLDivElement;
+
+        beforeEach(() => {
+          top = document.createElement("div");
+          document.body.appendChild(top);
+        });
+
+        afterEach(() => top.remove());
+
+        it("reveals content slotted in while the upper layer was open", async () => {
+          const slot = document.createElement("slot");
+          slot.name = "body";
+          dialog.appendChild(slot);
+          const content = document.createElement("p");
+          content.slot = "other";
+          host.appendChild(content);
+          hideOutside([dialog]);
+          const closeTop = hideOutside([top]);
+
+          content.slot = "body";
+          await settle();
+          closeTop();
+          await settle();
+
+          expect(content.getAttribute("aria-hidden")).toBeNull();
+        });
+
+        it("hides content that left a slot while the upper layer was open", async () => {
+          const slot = document.createElement("slot");
+          slot.name = "body";
+          dialog.appendChild(slot);
+          const content = document.createElement("p");
+          content.slot = "body";
+          host.appendChild(content);
+          hideOutside([dialog]);
+          const closeTop = hideOutside([top]);
+
+          content.slot = "other";
+          await settle();
+          closeTop();
+          await settle();
+
+          expect(content.getAttribute("aria-hidden")).toBe("true");
+        });
+      });
+
+      it("stops following slot changes after cleanup", async () => {
+        const slot = document.createElement("slot");
+        slot.name = "body";
+        dialog.appendChild(slot);
+        const content = document.createElement("p");
+        content.slot = "body";
+        host.appendChild(content);
+        const cleanup = hideOutside([dialog]);
+
+        cleanup();
+        content.slot = "other";
+        await settle();
+
+        expect(content.getAttribute("aria-hidden")).toBeNull();
+      });
+    });
+  });
 });
 
 describe("createHideOutside", () => {

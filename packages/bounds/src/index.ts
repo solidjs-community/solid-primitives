@@ -1,5 +1,5 @@
 import { makeEventListener } from "@solid-primitives/event-listener";
-import { access, type FalsyValue } from "@solid-primitives/utils";
+import { access, afterHydration, noop, type FalsyValue } from "@solid-primitives/utils";
 import {
   type Accessor,
   createEffect,
@@ -87,6 +87,11 @@ export function createElementBounds(
   { trackMutation = true, trackResize = true, trackScroll = true }: Options = {},
 ): Readonly<NullableBounds> {
   if (isServer) {
+    // Create the same hydration-id-consuming nodes as the client (the bounds memo and, for an
+    // accessor target, the ResizeObserver ref effect), so later siblings keep their hydration
+    // ids. Nothing here touches the DOM.
+    createMemo(() => NULLED_BOUNDS);
+    if (trackResize && typeof target === "function") createEffect(noop, noop);
     return NULLED_BOUNDS;
   }
 
@@ -94,10 +99,11 @@ export function createElementBounds(
     [track, trigger] = createSignal(void 0, { equals: false }) as [() => void, () => void];
 
   let calc: () => NullableBounds;
-  // during hydration we need to match the server-rendered state initially
+  // During hydration, match the server-rendered state and measure in the frame after hydration.
+  // onSettled would measure inside hydrate(), forcing a style + layout flush mid-hydration.
   if (sharedConfig.hydrating) {
     calc = () => NULLED_BOUNDS;
-    onSettled(() => {
+    afterHydration(() => {
       calc = () => getElementBounds(access(target));
       trigger();
     });

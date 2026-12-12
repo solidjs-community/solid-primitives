@@ -21,7 +21,7 @@
       "createTriggerCache"
     ],
     "category": "Reactivity",
-    "gzip": 507
+    "gzip": 498
   },
   "private": false,
   "sideEffects": false,

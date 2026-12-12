@@ -1,6 +1,11 @@
 import { createHydratableSingletonRoot } from "@solid-primitives/rootless";
 import { createDerivedStaticStore, createStaticStore } from "@solid-primitives/static-store";
-import { asAccessor, type MaybeAccessor, type Position } from "@solid-primitives/utils";
+import {
+  afterHydration,
+  asAccessor,
+  type MaybeAccessor,
+  type Position,
+} from "@solid-primitives/utils";
 import { type Accessor, createEffect, createSignal, onSettled } from "solid-js";
 import { sharedConfig } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
@@ -136,7 +141,8 @@ export function createPositionToElement(
   };
 
   if (isServer) {
-    return fallback;
+    // Same derived-store memo as the client, so later siblings keep their hydration ids.
+    return createDerivedStaticStore(() => fallback);
   }
 
   const isFn = typeof element === "function",
@@ -144,7 +150,11 @@ export function createPositionToElement(
     getEl = asAccessor(element),
     [shouldFallback, setShouldFallback] = createSignal(!!isHydrating, { equals: false });
 
-  if (isHydrating || isFn)
+  // During hydration, measure in the frame after hydration: onSettled would measure inside
+  // hydrate() (forcing a layout flush), and its owner would shift later siblings' hydration ids.
+  if (isHydrating) afterHydration(() => setShouldFallback(false));
+  // In a client-only render, a ref target isn't populated until mount.
+  else if (isFn)
     onSettled(() => {
       setShouldFallback(false);
     });

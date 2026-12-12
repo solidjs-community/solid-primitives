@@ -1,7 +1,7 @@
 # @solid-primitives/interaction
 
 [![turborepo](https://img.shields.io/badge/built%20with-turborepo-cc00ff.svg?style=for-the-badge&logo=turborepo)](https://turborepo.org/)
-[![size](https://img.shields.io/badge/size-3.89_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/interaction)
+[![size](https://img.shields.io/badge/size-4.17_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/interaction)
 [![version](https://img.shields.io/npm/v/@solid-primitives/interaction?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/interaction)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-0.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -397,6 +397,8 @@ function ariaHideOutside(
 A non-reactive, imperative primitive. Walks the DOM from `root` (defaults to `document.body`) and sets `aria-hidden="true"` on every element that is not an ancestor of, or contained within, one of `targets`. A `MutationObserver` watches for newly added nodes and hides them automatically. Returns a cleanup function that removes all `aria-hidden` attributes added by this call.
 
 Ref-counted — nested calls cooperate correctly so that tearing down an inner layer does not accidentally reveal content that an outer layer is still hiding.
+
+Targets may live inside shadow roots: the shadow hosts and their ancestors stay visible. Light DOM content slotted into a target (through a `<slot>` inside it, the target itself being a `<slot>`, or slots forwarded from outer components) is rendered inside the target, so it stays visible too. Slot assignment is followed as it changes, so content moved out of a slot is hidden and content slotted in later is revealed. Other content inside the same shadow root as a target is not hidden.
 
 ```ts
 import { ariaHideOutside } from "@solid-primitives/interaction";

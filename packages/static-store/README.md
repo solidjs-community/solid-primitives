@@ -4,7 +4,7 @@
 
 # @solid-primitives/static-store
 
-[![size](https://img.shields.io/badge/size-597_B-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/static-store)
+[![size](https://img.shields.io/badge/size-816_B-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/static-store)
 [![version](https://img.shields.io/npm/v/@solid-primitives/static-store?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/static-store)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-2.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -131,7 +131,7 @@ el.addEventListener("resize", () => {
 
 ## `createHydratableStaticStore`
 
-A "hydratable" version of the [`createStaticStore`](#createstaticstore) - it will use the `serverValue` on the server and the `update` function on the client. If initialized during hydration it will use `serverValue` as the initial value and update it once hydration is complete.
+A "hydratable" version of the [`createStaticStore`](#createstaticstore) - it will use the `serverValue` on the server and the `update` function on the client. If initialized during hydration it will use `serverValue` as the initial value and run `update` in the next animation frame, unless the returned setter was called first. `update` runs outside the `hydrate()` call, so DOM reads in it (sizes, `matchMedia`, `getComputedStyle`) don't force a style and layout flush partway through hydration.
 
 > **Warning** This primitive version is experimental, and mostly used internally by other primitives. It is not recommended to use it directly.
 
