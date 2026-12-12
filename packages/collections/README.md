@@ -126,7 +126,9 @@ const rename = action(function* (id: string, title: string) {
 
 ## SSR and hydration
 
-Async computes resolve on the server and their result is serialized to the client, which adopts it instead of recomputing (`ssrSource: "server"`, the default). `ssrSource: "client"` renders `loadingValue` on the server and computes on the client; `"hybrid"` adopts the server's first value and continues on the client. Synchronous computes rerun on the client.
+With `ssrSource: "server"` (the default), the client adopts the serialized result of an async compute. Solid still runs the compute on the client to track synchronous dependencies. With `ssrSource: "client"`, the server renders `loadingValue` and the client computes the result. With `"hybrid"`, the client adopts the server's first value and continues the stream. Synchronous computes rerun on the client.
+
+**Async generators.** When Solid traces a generator during hydration, it requests the first value and discards the result. If the generator awaits a mocked promise before its first `yield`, that promise may never settle. The generator cannot process `return()` while the wait is pending, so its `finally` block may never run. When possible, start timers and subscriptions after the first `yield`.
 
 Keys and values that cross the wire must be serializable by Solid's serializer: strings, numbers (including `NaN` and `-0`), booleans, bigints, `null`, `undefined`, and serializable objects. Symbol keys are not supported across SSR, and object keys keep their identity only within one runtime.
 
