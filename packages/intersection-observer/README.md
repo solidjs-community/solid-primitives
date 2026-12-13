@@ -101,7 +101,7 @@ render(() => <Demo />, document.getElementById("app")!);
 Returns a tuple of:
 
 - A **store array** of `IntersectionObserverEntry` objects — one slot per element, updated in place when that element's intersection state changes. Reading `entries[i].isIntersecting` only re-runs the computation that reads slot `i`.
-- **`isVisible(el)`** — a pending-aware helper that throws `NotReadyError` until the first observation fires for that element, then returns `entry.isIntersecting` reactively. Integrates with `<Loading>` for a natural loading fallback. On the server it returns `false`; created while hydrating, it returns `false` too until the first observation, so the client renders what the server did.
+- **`isVisible(el)`** — a pending-aware helper that throws `NotReadyError` until the first observation fires for that element, then returns `entry.isIntersecting` reactively. Integrates with `<Loading>` for a natural loading fallback. On the server it returns `false`. Read while hydrating, it returns `false` too, until that element is first observed, so the client renders what the server did. Elements first read after the hydration pass settles throw as usual.
 
 ```tsx
 import { createIntersectionObserver } from "@solid-primitives/intersection-observer";
@@ -237,7 +237,7 @@ render(() => <Demo />, document.getElementById("app")!);
 
 The element may be a reactive accessor (`() => el`) or a plain DOM element. Passing a falsy accessor value removes the element from the observer.
 
-When `initialValue` is omitted, `visible()` throws `NotReadyError` until the first `IntersectionObserver` callback fires — integrating naturally with `<Loading>` for a loading fallback. On the server, and while hydrating until the first observation, it reads `false` instead:
+When `initialValue` is omitted, `visible()` throws `NotReadyError` until the first `IntersectionObserver` callback fires — integrating naturally with `<Loading>` for a loading fallback. On the server it reads `false` instead, and so does a read made while hydrating, until the first observation:
 
 ```tsx
 import { createVisibilityObserver } from "@solid-primitives/intersection-observer";
@@ -264,7 +264,7 @@ const visible = createVisibilityObserver(() => el, { initialValue: false });
 
 Options accepted in addition to `IntersectionObserverInit`:
 
-- `initialValue` — Opt-in initial value (also the server's value); when omitted, `visible()` throws `NotReadyError` until the first observation (or reads `false`, if created while hydrating).
+- `initialValue` — Opt-in initial value (also the server's value); when omitted, `visible()` throws `NotReadyError` until the first observation (it reads `false` on the server, and when read while hydrating).
 
 ### Setter callback
 

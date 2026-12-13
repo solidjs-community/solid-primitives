@@ -194,6 +194,52 @@ if (defer) afterHydration(() => setWidth(window.innerWidth));
 // or: createHydratableSignal(0, () => window.innerWidth)
 ```
 
+## onClientSettled
+
+`onSettled` for code the server never runs, after an `if (isServer) return` guard.
+
+A plain `onSettled` there takes a hydration id on the client that the server never took, so every element rendered after it misses its server-rendered counterpart. `onClientSettled` creates the node `onSettled` creates under an owner, but `transparent`, so it takes no hydration id. It runs `fn` once, untracked, after the flush's other effects, and calls the cleanup `fn` returns when the owner is disposed. Without an owner it is `onSettled`, which doesn't accept a returned cleanup (it throws `SETTLED_CLEANUP_UNOWNED` in development and is dropped in production). It does nothing on the server.
+
+Call it where you could create an effect, such as a component or primitive body. Inside an `onSettled` or `createTrackedEffect` callback, where effects can't be created (Solid throws in development), use `onSettled`, and don't return a cleanup there either. While hydrating, `fn` runs inside `hydrate()`; use `afterHydration` instead when `fn` reads layout.
+
+```ts
+// Type
+function onClientSettled(fn: () => void | (() => void)): void;
+
+// Example
+import { isServer } from "@solidjs/web";
+import { onClientSettled } from "@solid-primitives/utils";
+
+function createThing() {
+  if (isServer) return;
+  onClientSettled(() => {
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  });
+}
+```
+
+## createHydrationSettled
+
+Whether a primitive can replace the server-rendered value with the client value yet.
+
+While hydrating, a primitive has to return what the server rendered, because Solid claims the server's DOM without patching values that differ. `createHydrationSettled()` returns an accessor that is `false` on the server and, for a primitive created while hydrating, until the hydration pass that created it settles. That is the end of `hydrate()` for the shell, or the end of a streamed `<Loading>` boundary's resume pass for content inside it. It doesn't wait for other boundaries that are still streaming. Everywhere else (client-only renders, after hydration, and new DOM created during hydration) it is always `true`.
+
+Read it in the computation that chooses between the two values, so readers switch as soon as it flips, before the browser paints. It takes no hydration id. For values read from layout (sizes, scroll positions), use `afterHydration`, which waits a frame.
+
+```ts
+// Type
+function createHydrationSettled(): Accessor<boolean>;
+
+// Example
+import { createHydrationSettled } from "@solid-primitives/utils";
+
+const settled = createHydrationSettled();
+// `false` on the server and while hydrating, the live value afterwards
+const prefersDark = () =>
+  settled() ? matchMedia("(prefers-color-scheme: dark)").matches : false;
+```
+
 ## Color utilities
 
 Multi-format color parsing, conversion, and accessibility naming — available as a separate subpath so you only pay for what you use.

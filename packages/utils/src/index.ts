@@ -4,6 +4,7 @@ import {
   createTrackedEffect,
   onSettled,
   createSignal,
+  isHydrating,
   type Accessor,
   untrack,
   type ComputeFunction,
@@ -392,7 +393,9 @@ export function afterHydration(fn: () => void): void {
  * shifting the ids of every later sibling. `onClientSettled` creates the same node `onSettled`
  * creates under an owner — a tracked effect that runs `fn` once, untracked, after the flush's
  * other effects, and disposes the cleanup `fn` returns with the owner — but `transparent`, so it
- * takes no hydration id. Without an owner it is `onSettled`. It does nothing on the server.
+ * takes no hydration id. Without an owner it is `onSettled`, which runs `fn` once and doesn't
+ * accept a returned cleanup (dev throws `SETTLED_CLEANUP_UNOWNED`, production drops it). It
+ * does nothing on the server.
  *
  * Call it where you would create an effect: in a component or primitive body. Inside an
  * `onSettled` or `createTrackedEffect` callback, where effects can't be created, use `onSettled`
@@ -407,9 +410,42 @@ export function onClientSettled(fn: () => void | (() => void)): void {
   if (isServer) return;
   // Unowned, there's no hydration id to take, and onSettled's one-shot path is the right tool.
   if (!getOwner()) return onSettled(fn);
-  // `transparent` is honoured at runtime (the options reach the underlying computation) but
-  // missing from createTrackedEffect's option type.
+  // `transparent` is honoured at runtime: `createTrackedEffect` spreads its options into the
+  // underlying computation (@solidjs/signals 2.0.5). Its declared option type
+  // (`BaseEffectOptions`: `name`, `loc`) omits it, hence the cast; drop it once it doesn't.
   createTrackedEffect(() => untrack(fn), { transparent: true } as TrackedEffectOptions);
+}
+
+/**
+ * Whether the server-rendered value can be replaced by the client value yet.
+ *
+ * While hydrating, a primitive has to return what the server rendered: Solid claims the
+ * server's DOM without patching values that differ. `createHydrationSettled` returns an
+ * accessor that is `false` on the server and, for a primitive created while hydrating
+ * (`isHydrating()`), until the hydration pass that created it settles. That is the end of
+ * `hydrate()`'s pass for the shell, or the end of a streamed `<Loading>` boundary's resume pass
+ * for content inside it; it doesn't wait for other boundaries still streaming. Anywhere else
+ * (client-only renders, after hydration, or new DOM created during hydration) it is always `true`.
+ *
+ * Read it in the computation that chooses between the two values, so readers switch to the client
+ * value as soon as it flips. It takes no hydration id. To read layout (sizes, scroll positions)
+ * after hydration, use {@link afterHydration} instead, which waits a frame.
+ *
+ * ```ts
+ * const settled = createHydrationSettled();
+ * const isMobile = () => (settled() ? matchMedia("(max-width: 600px)").matches : false);
+ * ```
+ */
+export function createHydrationSettled(): Accessor<boolean> {
+  if (isServer) return () => false;
+  if (!isHydrating()) return () => true;
+  // A plain signal (no hydration id), flipped by a transparent node (no hydration id) once this
+  // hydration pass settles.
+  const [settled, setSettled] = createSignal(false);
+  onClientSettled(() => {
+    setSettled(true);
+  });
+  return settled;
 }
 
 /**

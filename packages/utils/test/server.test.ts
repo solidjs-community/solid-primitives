@@ -3,6 +3,7 @@ import {
   createHydratableSignal,
   createServerSafeSignal,
   onClientSettled,
+  createHydrationSettled,
 } from "../src/index.js";
 import { describe, expect, test, vi } from "vitest";
 
@@ -18,6 +19,10 @@ describe("API doesn't break in SSR", () => {
     afterHydration(fn);
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(fn).not.toHaveBeenCalled();
+  });
+
+  test("createHydrationSettled() is false on the server", () => {
+    expect(createHydrationSettled()()).toBe(false);
   });
 
   test("onClientSettled() never runs on the server", async () => {

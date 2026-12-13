@@ -20,6 +20,7 @@ import {
   createHydratableSignal,
   afterHydration,
   onClientSettled,
+  createHydrationSettled,
   createServerSafeSignal,
   wrapSetter,
   globalRegistry,
@@ -469,4 +470,66 @@ import { onClientSettled } from "@solid-primitives/utils";`,
       },
       import.meta.dirname,
     ));
+});
+
+describe("createHydrationSettled", () => {
+  test("is always true outside hydration", () => {
+    createRoot(dispose => {
+      expect(createHydrationSettled()()).toBe(true);
+      dispose();
+    });
+    expect(createHydrationSettled()()).toBe(true);
+  });
+
+  const imports = `import { untrack } from "solid-js";
+import { createHydrationSettled } from "@solid-primitives/utils";`;
+  // Records the value read while the component is created, i.e. while claiming the server's DOM.
+  const setup = `const settled = createHydrationSettled();
+  ((globalThis as any).__settledReads ??= []).push(untrack(settled));`;
+  const body = `<b id="value">{settled() ? "client" : "server"}</b>`;
+
+  test("is false while hydrating, then flips once the hydration pass settles", async () => {
+    (globalThis as any).__settledReads = [];
+    await expectPrimitiveHydrates(
+      {
+        imports,
+        setup,
+        body,
+        inspect: container => {
+          // The read made while claiming the server's DOM matched the server.
+          expect((globalThis as any).__settledReads).toEqual([false]);
+          expect(container.querySelector("#value")!.textContent).toBe("client");
+        },
+      },
+      import.meta.dirname,
+    );
+    delete (globalThis as any).__settledReads;
+  });
+
+  test("inside a streamed <Loading> boundary", async () => {
+    (globalThis as any).__settledReads = [];
+    await expectPrimitiveHydrates(
+      {
+        imports: `import { Loading, createMemo } from "solid-js";\n${imports}`,
+        setup: `const data = createMemo(async () => {
+    await new Promise(r => setTimeout(r, 10));
+    return "loaded";
+  });
+  function Inner() {
+    ${setup}
+    return ${body};
+  }`,
+        body: `<Loading fallback={<i id="fallback">loading</i>}><span id="data">{data()}</span><Inner /></Loading>`,
+        options: { stream: true },
+        inspect: container => {
+          expect((globalThis as any).__settledReads).toEqual([false]);
+          expect(container.querySelector("#fallback")).toBeNull();
+          expect(container.querySelector("#data")!.textContent).toBe("loaded");
+          expect(container.querySelector("#value")!.textContent).toBe("client");
+        },
+      },
+      import.meta.dirname,
+    );
+    delete (globalThis as any).__settledReads;
+  });
 });
