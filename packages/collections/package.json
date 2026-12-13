@@ -18,7 +18,8 @@
       "createReactiveMap",
       "createReactiveSet"
     ],
-    "category": "Reactivity"
+    "category": "Reactivity",
+    "gzip": 1481
   },
   "keywords": [
     "solid",
