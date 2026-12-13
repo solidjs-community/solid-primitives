@@ -53,14 +53,52 @@ Solid Primitives is mostly about supplying 80-90% of the common-use cases for th
 
 ### Hydration Safety
 
-A primitive that creates a **compute-form** `createSignal(fn)` or `createMemo(fn)` in a component's render body participates in Solid's per-owner hydration id allocation, the same as a DOM element the JSX compiler stamps a hydration key onto. Most primitives that return a derived reactive value (`createPagination`, `createHideOutside`'s internals, anything backed by `createMemo`) fall into this category — it's the norm, not the exception, and on its own isn't a defect. Classify each package's primitives as one of:
+Hydration only matters in server-rendered apps, but a primitive can't know whether it runs in one, so every primitive follows the same rules. They cost nothing in client-only apps and add no work on the server.
 
-- **Effect-only** — no render-body `createSignal(fn)`/`createMemo`, only `createEffect`/`createSignal(value)`/plain functions. Always hydration-safe.
-- **Creates a render-body compute signal/memo** — returns state derived via `createSignal(fn)` or `createMemo`. Verify it with a real hydration round trip (see below) rather than assuming it's fine.
+**Why it matters.** While hydrating, Solid matches server-rendered elements to the client by hydration ids, handed out in creation order by each owner. Every reactive node takes one, on the server and on the client alike: `createMemo`, `createEffect`, `createRenderEffect`, `createTrackedEffect`, `onSettled`, `createRoot`, `createSignal(fn)`/`createOptimistic(fn)`, `createStore(fn)`/`createProjection`/`createOptimisticStore(fn)`, `mapArray`/`repeat`, `createErrorBoundary`, `createUniqueId`, and anything that calls one of them (including other primitives). `createReaction` takes one on the client each time its `track()` runs, and none on the server. Plain `createSignal(value)`, `onCleanup`, `untrack` and `getOwner` take none. If a primitive creates more id-taking nodes on the client than on the server — the classic case is `if (isServer) return stub` before a `createEffect` — every element rendered after it misses its server-rendered twin and stays dead after hydration (#1181).
 
-Prefer a plain (non-memoized) getter function over `createMemo` when the derived value is cheap to recompute (a handful of object fields, a short string) — it avoids consuming a hydration id for no measurable perf benefit. Reach for `createMemo` when the computation is genuinely non-trivial.
+Solid also doesn't patch the DOM when a value differs during hydration: whatever the client computes while hydrating has to match what the server rendered, or the page silently keeps showing the server's version (or, for structure, fails to hydrate).
 
-Use [`scripts/test-utils/hydration-harness.ts`](scripts/test-utils/hydration-harness.ts)'s `renderHydrationRoundTrip()` to verify a package end-to-end: it renders a small fixture component through a real `node` subprocess (so `@solid-primitives/*` and `@solidjs/web` resolve to their published `dist` builds, exactly as an installed consumer gets them — not this monorepo's `@solid-primitives/source` workspace alias that regular `test/server.test.ts` files resolve through), then hydrates the result in-process and asserts no console error/warning. See `packages/controlled-signal/test/hydration.test.tsx` and `packages/a11y/test/hydration.test.tsx` for examples. Add one of these for any primitive whose public API returns a `createMemo`/compute-form-`createSignal` value that a consumer is expected to read directly in a render body.
+**The two invariants.** For every exported primitive, every argument shape and every browser:
+
+1. **Ids** — the server and the hydrating client create the same number of id-taking nodes, in the same order.
+2. **Values** — anything the primitive returns that may be read while rendering reads the same value on the hydrating client as on the server, until hydration ends.
+
+**The standard: server stub, transparent client.** Sort each reactive node a primitive creates into one of two kinds:
+
+- **Shared** — the server needs it to render: a memo read in JSX, anything that renders JSX or decides structure, `createUniqueId`, or a call to another primitive that creates such nodes. Create it on both sides, normally, before the `isServer` guard.
+- **Client-only** — it exists only to talk to the DOM or a browser API: listeners, observers, timers, effects that apply state to elements, and memos only those effects read. Create it only on the client, after the `isServer` guard, with `{ transparent: true }`:
+
+```ts
+export function createThing(target: Accessor<Element | undefined>): Accessor<boolean> {
+  if (isServer) return () => false; // stub: no reactive nodes at all
+  // Returned value: a plain signal (takes no id) that starts at the server stub's value.
+  const [active, setActive] = createSignal(false);
+  createEffect(
+    target,
+    el => {
+      /* attach a listener to el, call setActive */
+    },
+    { transparent: true }, // client-only: takes no hydration id
+  );
+  return active;
+}
+```
+
+A `transparent` node takes no hydration id (it shares its parent's) and computes from live values during hydration. Outside hydration it is a no-op, so client-only apps pay nothing; and the server creates no nodes at all, so it does less work than creating placeholders. `createEffect`, `createRenderEffect`, `createMemo`, `createSignal(fn)`, `createOptimistic(fn)`, `createReaction` and `createRoot` accept it (since `solid-js` 2.0.0); `createTrackedEffect` honours it too, though its option type doesn't declare it. The server honours it only for `createMemo` and `createRoot`; effects, `createTrackedEffect`, `createSignal(fn)` and `createOptimistic(fn)` always take an id there. That's why transparent nodes belong behind the guard: there the server never creates them.
+
+The rules that follow from it:
+
+1. **Guard first, stub on the server.** Put `if (isServer) return stub` before the first client-only node, and keep the stub free of reactive nodes unless they are shared nodes the client creates too, in the same order. Don't create server placeholders (`createOwner()`, `createEffect(noop, noop)`) to balance client-only nodes; make the client nodes transparent instead.
+2. **Every node after the guard is `{ transparent: true }`.** That includes nodes created by other primitives you call there, so after the guard only call primitives whose client path creates nothing but transparent nodes (or none), like `createEventListener`. A primitive that creates shared nodes — `createUniqueId`, a memo read in render, `createDerivedStaticStore` and other memo-backed helpers, anything that renders JSX — keeps the invariant only if it runs on both sides: call it before the guard.
+3. **No `onSettled` after the guard.** It takes no options, so under an owner it always takes an id (it takes none only when unowned, or inside an `onSettled`/`createTrackedEffect` callback, where it falls back to a one-shot callback). Use `onClientSettled(fn)` from `@solid-primitives/utils` (the same node, transparent), or `afterHydration(fn)` when `fn` reads layout. Like any effect, `onClientSettled` can't be called inside an `onSettled` or `createTrackedEffect` callback (Solid throws in development); use `onSettled` there.
+4. **Return the server's value until hydration ends.** A returned accessor that may be read while rendering must read the stub's value while hydrating: back it with a plain signal that starts at that value and is updated from a transparent effect, or use `createHydratableSignal`/`afterHydration` for values read from the DOM. Don't return a transparent memo's live value directly, and don't suspend (throw `NotReadyError`) where the server returned a value: if the primitive is created while hydrating (`sharedConfig.hydrating`), start from the server's value instead.
+5. **Nodes inside transparent nodes must be transparent too.** A transparent node's children take ids from its parent, so a transparent memo or effect that creates anything id-taking inside itself (a non-transparent memo, effect or root, `createUniqueId`, JSX) still shifts ids.
+6. **When a node can't be transparent**, client-only: `createStore(fn)`, `createProjection`, `createOptimisticStore(fn)`, `mapArray`/`repeat` and `createErrorBoundary` take no such option. Either restructure (a transparent memo or effect writing into a plain `createStore(value)`), or create them in a detached root, which takes no id and neither does anything inside it: `const dispose = runWithOwner(null, () => createRoot(dispose => { /* ... */ return dispose; }))` followed by `onCleanup(dispose)`. A detached root doesn't see the caller's context, and has no hydration id to hand out, so nothing inside it may render JSX or call `createUniqueId` (Solid throws while hydrating). Primitives that build owner trees the server renders — components, per-item roots, context providers — must create the same tree on both sides instead.
+7. **Feature detection goes after the guard.** A client-only path may bail out when an API is missing (`if (!("vibrate" in navigator)) return`), because its nodes take no ids either way. Never let browser support decide whether a shared node is created.
+8. **Prefer a plain getter over `createMemo`** when a derived value is cheap to recompute (a handful of object fields, a short string). It avoids a node altogether.
+
+**Test it.** Any primitive with a client-only path, or that returns a value meant to be read in a render body, gets a hydration test using [`scripts/test-utils/hydration-harness.ts`](scripts/test-utils/hydration-harness.ts). `expectPrimitiveHydrates({ imports, setup, body?, inspect? }, import.meta.dirname)` renders `setup` in a component, followed by a sibling element, through a real server render and hydration, and asserts that hydration logged nothing and that the sibling hydrated. Cover every argument shape that changes the code path (accessor vs plain target, each overload), and read every returned accessor in `body` the way its docs show (inside `<Show>`/`<Loading>` where they suggest it), checking the rendered result in `inspect` — the console check catches shifted ids, not a value that silently stayed at the server's. See `packages/pointer/test/hydration.test.tsx` and `packages/intersection-observer/test/hydration.test.tsx`. For anything more custom, `renderHydrationRoundTrip()` gives you the raw round trip: the server half renders in a real `node` subprocess, so `@solid-primitives/*` and `@solidjs/web` resolve to their published `dist` builds exactly as an installed consumer gets them (not this monorepo's `@solid-primitives/source` workspace alias), and the client half hydrates in-process. Don't rely on comparing `createUniqueId()` output alone: when ids shift, that text often still matches while every later element misses its key.
 
 **Rebuild before trusting a result.** The harness's server half resolves the target package's published `dist`, but its client half resolves workspace `src` (through this monorepo's own alias). If you edit a package's `src` without rebuilding `dist`, the two halves are running genuinely different code, which can desync owner-id allocation for real and produce a false-positive "unclaimed server-rendered node" warning that has nothing to do with the hazard under test. Run `pnpm -w build` (or scope it to the packages you touched) before running a hydration test that depends on your changes.
 

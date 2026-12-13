@@ -1,13 +1,25 @@
-import { renderHydrationRoundTrip } from "../../../scripts/test-utils/hydration-harness.ts";
+import {
+  renderHydrationRoundTrip,
+  expectPrimitiveHydrates,
+} from "../../../scripts/test-utils/hydration-harness.ts";
 import { stubAnimationFrames } from "../../../scripts/test-utils/animation-frames.ts";
 import { afterEach, describe, test, expect, assert, vi } from "vitest";
-import { createEffect, createRoot, createSignal, createStore, flush } from "solid-js";
+import {
+  createEffect,
+  createRenderEffect,
+  createRoot,
+  createSignal,
+  createStore,
+  flush,
+  onSettled,
+} from "solid-js";
 import {
   handleDiffArray,
   arrayEquals,
   asArray,
   createHydratableSignal,
   afterHydration,
+  onClientSettled,
   createServerSafeSignal,
   wrapSetter,
   globalRegistry,
@@ -378,4 +390,83 @@ describe("asArray", () => {
     expect(asArray(undefined)).toEqual([]);
     expect(asArray(null)).toEqual([]);
   });
+});
+
+describe("onClientSettled", () => {
+  test("runs once after the flush settles, and its cleanup runs on dispose", () => {
+    const [count, setCount] = createSignal(0);
+    const calls: string[] = [];
+    const dispose = createRoot(dispose => {
+      onClientSettled(() => {
+        calls.push(`run ${count()}`);
+        return () => calls.push("cleanup");
+      });
+      return dispose;
+    });
+    expect(calls).toEqual([]);
+    flush();
+    expect(calls).toEqual(["run 0"]);
+    // reads inside fn are not tracked: it runs once, like onSettled
+    setCount(1);
+    flush();
+    expect(calls).toEqual(["run 0"]);
+    dispose();
+    expect(calls).toEqual(["run 0", "cleanup"]);
+  });
+
+  test("runs at the same point in the flush as onSettled", () => {
+    const order = (settle: (fn: () => void) => void) => {
+      const log: string[] = [];
+      const dispose = createRoot(dispose => {
+        createEffect(
+          () => undefined,
+          () => {
+            log.push("A");
+          },
+        );
+        settle(() => {
+          log.push("settled");
+        });
+        createEffect(
+          () => undefined,
+          () => {
+            log.push("B");
+          },
+        );
+        createRenderEffect(
+          () => undefined,
+          () => {
+            log.push("R");
+          },
+        );
+        return dispose;
+      });
+      flush();
+      dispose();
+      return log;
+    };
+    expect(order(onClientSettled)).toEqual(order(onSettled));
+  });
+
+  test("runs without an owner", () => {
+    const fn = vi.fn();
+    onClientSettled(fn);
+    flush();
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  test("takes no hydration id, so later siblings still hydrate", () =>
+    expectPrimitiveHydrates(
+      {
+        imports: `import { createSignal } from "solid-js";
+import { onClientSettled } from "@solid-primitives/utils";`,
+        setup: `const [settled, setSettled] = createSignal(false);
+  onClientSettled(() => {
+    setSettled(true);
+  });`,
+        body: `<b id="settled">{String(settled())}</b>`,
+        inspect: container => expect(container.querySelector("#settled")!.textContent).toBe("true"),
+      },
+      import.meta.dirname,
+    ));
 });

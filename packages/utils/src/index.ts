@@ -1,6 +1,8 @@
 import {
   getOwner,
   onCleanup,
+  createTrackedEffect,
+  onSettled,
   createSignal,
   type Accessor,
   untrack,
@@ -14,6 +16,8 @@ import {
   DEV,
 } from "solid-js";
 import { sharedConfig } from "solid-js/internal";
+
+type TrackedEffectOptions = Parameters<typeof createTrackedEffect>[1];
 
 // isServer moved from solid-js/web (1.x) to @solidjs/web (2.x).
 // typeof window is a universal fallback compatible with both versions.
@@ -379,6 +383,33 @@ export function afterHydration(fn: () => void): void {
       if (frame !== undefined) cancelAnimationFrame(frame);
       if (timeout !== undefined) clearTimeout(timeout);
     });
+}
+
+/**
+ * `onSettled` for code paths the server never runs (after an `if (isServer) return` guard).
+ *
+ * A plain `onSettled` there takes a hydration id on the client that the server never took,
+ * shifting the ids of every later sibling. `onClientSettled` creates the same node `onSettled`
+ * creates under an owner — a tracked effect that runs `fn` once, untracked, after the flush's
+ * other effects, and disposes the cleanup `fn` returns with the owner — but `transparent`, so it
+ * takes no hydration id. Without an owner it is `onSettled`. It does nothing on the server.
+ *
+ * Call it where you would create an effect: in a component or primitive body. Inside an
+ * `onSettled` or `createTrackedEffect` callback, where effects can't be created, use `onSettled`
+ * (it creates no node there).
+ *
+ * During hydration `fn` runs inside `hydrate()`; to read layout (sizes, scroll positions) use
+ * {@link afterHydration} instead, which waits a frame.
+ *
+ * @param fn called once; may return a cleanup function
+ */
+export function onClientSettled(fn: () => void | (() => void)): void {
+  if (isServer) return;
+  // Unowned, there's no hydration id to take, and onSettled's one-shot path is the right tool.
+  if (!getOwner()) return onSettled(fn);
+  // `transparent` is honoured at runtime (the options reach the underlying computation) but
+  // missing from createTrackedEffect's option type.
+  createTrackedEffect(() => untrack(fn), { transparent: true } as TrackedEffectOptions);
 }
 
 /**

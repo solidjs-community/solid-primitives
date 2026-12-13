@@ -9,6 +9,7 @@ import {
   NotReadyError,
 } from "solid-js";
 import type { Accessor } from "solid-js";
+import { sharedConfig } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
 import {
   access,
@@ -104,7 +105,8 @@ export function makeIntersectionObserver(
  *   element, updated in place whenever that element's intersection state changes.
  * - `isVisible(el)` — a pending-aware accessor that throws `NotReadyError` until
  *   the first observation fires for that element (integrates with `<Loading>`),
- *   then returns `entry.isIntersecting` reactively.
+ *   then returns `entry.isIntersecting` reactively. Created while hydrating, it
+ *   returns `false` (the server's value) instead of throwing.
  *
  * @example
  * ```tsx
@@ -122,7 +124,14 @@ export function createIntersectionObserver(
 ): readonly [entries: readonly IntersectionObserverEntry[], isVisible: (el: Element) => boolean] {
   if (isServer) return [[], () => false] as const;
 
+  // Created while hydrating: the server rendered `isVisible(el)` as `false`, so report that for
+  // elements the observer hasn't reported on yet, instead of suspending (which would swap the
+  // server-rendered content for a <Loading> fallback).
+  const hydrating = !!sharedConfig.hydrating;
   const [entries, setEntries] = createStore<IntersectionObserverEntry[]>([]);
+  // Bumped on every observer report. An element without an entry yet has no store slot to
+  // subscribe to, so its readers track this instead and re-run once it is first reported.
+  const [observed, setObserved] = createSignal(0);
   const indexMap = new WeakMap<Element, number>();
   let nextIdx = 0;
   let trackedEls: Element[] = [];
@@ -142,6 +151,8 @@ export function createIntersectionObserver(
         });
       });
     }
+    // Wakes readers of elements that had no entry yet (see isVisible).
+    runWithOwner(null as any, () => setObserved(n => n + 1));
   };
 
   let io = new IntersectionObserver(
@@ -151,11 +162,15 @@ export function createIntersectionObserver(
   onCleanup(() => io.disconnect());
 
   if (typeof options === "function") {
-    createEffect(options, (opts: IntersectionObserverInit) => {
-      io.disconnect();
-      io = new IntersectionObserver(ioCallback, opts);
-      trackedEls.forEach(el => observe(el, io));
-    });
+    createEffect(
+      options,
+      (opts: IntersectionObserverInit) => {
+        io.disconnect();
+        io = new IntersectionObserver(ioCallback, opts);
+        trackedEls.forEach(el => observe(el, io));
+      },
+      { transparent: true },
+    );
   }
 
   createEffect(
@@ -169,15 +184,20 @@ export function createIntersectionObserver(
       );
       trackedEls = list;
     },
+    { transparent: true },
   );
 
   // Reads the entry for the given element from the store. Throws NotReadyError
-  // until the IO has fired for that element — integrates with <Loading>.
+  // until the IO has fired for that element — integrates with <Loading> — or,
+  // created while hydrating, returns the server's `false`.
   // When called inside a reactive scope, tracks the store slot reactively.
   const isVisible = (el: Element): boolean => {
     const idx = indexMap.get(el);
-    if (idx === undefined || !entries[idx])
+    if (idx === undefined || !entries[idx]) {
+      observed();
+      if (hydrating) return false;
       throw new NotReadyError("Element has not yet been observed");
+    }
     return entries[idx].isIntersecting;
   };
 
@@ -270,6 +290,7 @@ export function createViewportObserver(...a: any) {
     () => {
       start();
     },
+    { transparent: true },
   );
   return [addEntry, { remove: removeEntry, start, stop, instance }];
 }
@@ -284,7 +305,8 @@ export type VisibilitySetter<Ctx extends {} = {}> = (
  *
  * When `initialValue` is omitted, `visible()` throws `NotReadyError` until the
  * first IntersectionObserver callback fires — integrates with `<Loading>` for a
- * natural loading fallback:
+ * natural loading fallback. Created while hydrating, it starts at `false` (the
+ * server's value) instead:
  *
  * ```tsx
  * const visible = createVisibilityObserver(() => el)
@@ -315,8 +337,14 @@ export function createVisibilityObserver(
   if (isServer) return () => options?.initialValue ?? false;
 
   // rawVisible tracks the actual observed value; NOT_SET means "first IO hasn't fired yet".
+  // Created while hydrating, it starts from the server's value (`initialValue ?? false`) instead
+  // of suspending, so the client renders what the server rendered until the first observation.
   const [rawVisible, setRawVisible] = createSignal<boolean | typeof NOT_SET>(
-    options?.initialValue !== undefined ? options.initialValue : NOT_SET,
+    options?.initialValue !== undefined
+      ? options.initialValue
+      : sharedConfig.hydrating
+        ? false
+        : NOT_SET,
     { ownedWrite: true },
   );
 
@@ -355,6 +383,7 @@ export function createVisibilityObserver(
         if (el) observe(el, io);
         prevEl = el;
       },
+      { transparent: true },
     );
   } else {
     observe(element, io);
