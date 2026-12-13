@@ -221,23 +221,26 @@ function createThing() {
 
 ## createHydrationSettled
 
-Whether a primitive can replace the server-rendered value with the client value yet.
+Whether hydration has finished, so a primitive can replace the server-rendered value with the client value.
 
-While hydrating, a primitive has to return what the server rendered, because Solid claims the server's DOM without patching values that differ. `createHydrationSettled()` returns an accessor that is `false` on the server and, for a primitive created while hydrating, until the hydration pass that created it settles. That is the end of `hydrate()` for the shell, or the end of a streamed `<Loading>` boundary's resume pass for content inside it. It doesn't wait for other boundaries that are still streaming. Everywhere else (client-only renders, after hydration, and new DOM created during hydration) it is always `true`.
+While hydrating, a primitive has to return what the server rendered, because Solid claims the server's DOM without patching values that differ. Created while hydration is in progress, `createHydrationSettled()` returns an accessor that is `false` until hydration ends (Solid's `onHydrationEnd`, which also waits for streamed `<Loading>` boundaries that are still resolving), then `true`. Created at any other time, including on the server, it is always `true`, so call it on the client path, after an `if (isServer) return` guard.
 
-Read it in the computation that chooses between the two values, so readers switch as soon as it flips, before the browser paints. It takes no hydration id. For values read from layout (sizes, scroll positions), use `afterHydration`, which waits a frame.
+Read it in the computation that chooses between the two values, so readers switch as soon as it flips. It takes no hydration id. For values read from layout (sizes, scroll positions), use `afterHydration`.
 
 ```ts
 // Type
 function createHydrationSettled(): Accessor<boolean>;
 
 // Example
+import { isServer } from "@solidjs/web";
 import { createHydrationSettled } from "@solid-primitives/utils";
 
-const settled = createHydrationSettled();
-// `false` on the server and while hydrating, the live value afterwards
-const prefersDark = () =>
-  settled() ? matchMedia("(prefers-color-scheme: dark)").matches : false;
+function createPrefersDark(): Accessor<boolean> {
+  if (isServer) return () => false;
+  const settled = createHydrationSettled();
+  // `false` while hydrating, as on the server, then the live value
+  return () => (settled() ? matchMedia("(prefers-color-scheme: dark)").matches : false);
+}
 ```
 
 ## Color utilities

@@ -126,10 +126,10 @@ export function createIntersectionObserver(
 ): readonly [entries: readonly IntersectionObserverEntry[], isVisible: (el: Element) => boolean] {
   if (isServer) return [[], () => false] as const;
 
-  // The server rendered `isVisible(el)` as `false`. An element read before the hydration pass
-  // that created this settles (or while a streamed boundary claims its server DOM) reads that
-  // until the observer reports it, instead of suspending into a <Loading> fallback in place of
-  // the server-rendered content. Elements first read later suspend, as in a client-only app.
+  // The server rendered `isVisible(el)` as `false`. An element read before hydration settles
+  // (or while a streamed boundary claims its server DOM) reads that until the observer reports
+  // it, instead of suspending into a <Loading> fallback in place of the server-rendered content.
+  // Elements first read later suspend, as in a client-only app.
   const settled = createHydrationSettled();
   const servedServerValue = new WeakSet<Element>();
   const [entries, setEntries] = createStore<IntersectionObserverEntry[]>([]);
@@ -351,7 +351,7 @@ export function createVisibilityObserver(
     options?.initialValue !== undefined ? options.initialValue : NOT_SET,
     { ownedWrite: true },
   );
-  // Without `initialValue`, the server rendered `false`: a read before the hydration pass settles
+  // Without `initialValue`, the server rendered `false`: a read before hydration settles
   // gets that, and keeps getting it until the first observation, as `isVisible` does.
   const settled = createHydrationSettled();
   let servedServerValue = false;

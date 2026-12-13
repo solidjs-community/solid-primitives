@@ -4,7 +4,8 @@ import {
   createTrackedEffect,
   onSettled,
   createSignal,
-  isHydrating,
+  onHydrationEnd,
+  runWithOwner,
   type Accessor,
   untrack,
   type ComputeFunction,
@@ -417,33 +418,32 @@ export function onClientSettled(fn: () => void | (() => void)): void {
 }
 
 /**
- * Whether the server-rendered value can be replaced by the client value yet.
+ * Whether hydration has finished, so a primitive can replace the server-rendered value with the
+ * client value.
  *
  * While hydrating, a primitive has to return what the server rendered: Solid claims the
- * server's DOM without patching values that differ. `createHydrationSettled` returns an
- * accessor that is `false` on the server and, for a primitive created while hydrating
- * (`isHydrating()`), until the hydration pass that created it settles. That is the end of
- * `hydrate()`'s pass for the shell, or the end of a streamed `<Loading>` boundary's resume pass
- * for content inside it; it doesn't wait for other boundaries still streaming. Anywhere else
- * (client-only renders, after hydration, or new DOM created during hydration) it is always `true`.
+ * server's DOM without patching values that differ. Created while hydration is in progress,
+ * `createHydrationSettled` returns an accessor that is `false` until hydration ends (Solid's
+ * `onHydrationEnd`, which also waits for streamed `<Loading>` boundaries still resolving), then
+ * `true`. Created at any other time it is always `true`, including on the server, so call it
+ * on the client path (after an `if (isServer) return` guard).
  *
- * Read it in the computation that chooses between the two values, so readers switch to the client
- * value as soon as it flips. It takes no hydration id. To read layout (sizes, scroll positions)
- * after hydration, use {@link afterHydration} instead, which waits a frame.
+ * Read it in the computation that chooses between the two values, so readers switch as soon as
+ * it flips. It takes no hydration id.
  *
  * ```ts
+ * if (isServer) return () => false;
  * const settled = createHydrationSettled();
  * const isMobile = () => (settled() ? matchMedia("(max-width: 600px)").matches : false);
  * ```
  */
 export function createHydrationSettled(): Accessor<boolean> {
-  if (isServer) return () => false;
-  if (!isHydrating()) return () => true;
-  // A plain signal (no hydration id), flipped by a transparent node (no hydration id) once this
-  // hydration pass settles.
+  if (!sharedConfig.isHydrationInProgress?.()) return () => true;
   const [settled, setSettled] = createSignal(false);
-  onClientSettled(() => {
-    setSettled(true);
+  let disposed = false;
+  onCleanup(() => (disposed = true));
+  onHydrationEnd(() => {
+    if (!disposed) runWithOwner(null as any, () => setSettled(true));
   });
   return settled;
 }

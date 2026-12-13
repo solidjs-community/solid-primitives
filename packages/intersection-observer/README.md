@@ -101,7 +101,7 @@ render(() => <Demo />, document.getElementById("app")!);
 Returns a tuple of:
 
 - A **store array** of `IntersectionObserverEntry` objects — one slot per element, updated in place when that element's intersection state changes. Reading `entries[i].isIntersecting` only re-runs the computation that reads slot `i`.
-- **`isVisible(el)`** — a pending-aware helper that throws `NotReadyError` until the first observation fires for that element, then returns `entry.isIntersecting` reactively. Integrates with `<Loading>` for a natural loading fallback. On the server it returns `false`. Read while hydrating, it returns `false` too, until that element is first observed, so the client renders what the server did. Elements first read after the hydration pass settles throw as usual.
+- **`isVisible(el)`** — a pending-aware helper that throws `NotReadyError` until the first observation fires for that element, then returns `entry.isIntersecting` reactively. Integrates with `<Loading>` for a natural loading fallback. On the server it returns `false`. Read while hydrating, it returns `false` too, until that element is first observed, so the client renders what the server did. Elements first read after hydration settles throw as usual.
 
 ```tsx
 import { createIntersectionObserver } from "@solid-primitives/intersection-observer";

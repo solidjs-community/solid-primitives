@@ -488,7 +488,7 @@ import { createHydrationSettled } from "@solid-primitives/utils";`;
   ((globalThis as any).__settledReads ??= []).push(untrack(settled));`;
   const body = `<b id="value">{settled() ? "client" : "server"}</b>`;
 
-  test("is false while hydrating, then flips once the hydration pass settles", async () => {
+  test("is false while hydrating, then flips once hydration ends", async () => {
     (globalThis as any).__settledReads = [];
     await expectPrimitiveHydrates(
       {

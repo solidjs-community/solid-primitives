@@ -21,8 +21,8 @@ describe("API doesn't break in SSR", () => {
     expect(fn).not.toHaveBeenCalled();
   });
 
-  test("createHydrationSettled() is false on the server", () => {
-    expect(createHydrationSettled()()).toBe(false);
+  test("createHydrationSettled() is true on the server (no hydration in progress)", () => {
+    expect(createHydrationSettled()()).toBe(true);
   });
 
   test("onClientSettled() never runs on the server", async () => {
