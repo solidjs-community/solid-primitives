@@ -8241,6 +8241,14 @@
           ]
         }
       },
+      "packages/collections": {
+        "packageJson": {
+          "dependencies": [
+            "npm:@solidjs/web@2.0.5",
+            "npm:solid-js@2.0.5"
+          ]
+        }
+      },
       "packages/connectivity": {
         "packageJson": {
           "dependencies": [

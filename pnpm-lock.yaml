@@ -275,6 +275,15 @@ importers:
         specifier: catalog:peer
         version: 2.0.5
 
+  packages/collections:
+    devDependencies:
+      '@solidjs/web':
+        specifier: 'catalog:'
+        version: 2.0.5(solid-js@2.0.5)
+      solid-js:
+        specifier: 'catalog:'
+        version: 2.0.5
+
   packages/connectivity:
     dependencies:
       '@solid-primitives/event-listener':
