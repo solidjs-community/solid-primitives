@@ -482,10 +482,14 @@ describe("createHydrationSettled", () => {
   });
 
   const imports = `import { untrack } from "solid-js";
+import { isServer } from "@solidjs/web";
 import { createHydrationSettled } from "@solid-primitives/utils";`;
-  // Records the value read while the component is created, i.e. while claiming the server's DOM.
-  const setup = `const settled = createHydrationSettled();
-  ((globalThis as any).__settledReads ??= []).push(untrack(settled));`;
+  // Used as documented: on the client path only, so the server renders "server". Records the value
+  // read while the component is created (i.e. while claiming the server's DOM) and exposes the
+  // accessor so the test can check it settles.
+  const setup = `const settled = isServer ? () => false : createHydrationSettled();
+  ((globalThis as any).__settledReads ??= []).push(untrack(settled));
+  if (!isServer) (globalThis as any).__settled = settled;`;
   const body = `<b id="value">{settled() ? "client" : "server"}</b>`;
 
   test("is false while hydrating, then flips once hydration ends", async () => {
@@ -496,14 +500,17 @@ import { createHydrationSettled } from "@solid-primitives/utils";`;
         setup,
         body,
         inspect: container => {
-          // The read made while claiming the server's DOM matched the server.
+          // The read made while claiming the server's DOM matched the server...
           expect((globalThis as any).__settledReads).toEqual([false]);
+          // ...and the accessor flipped once hydration ended, updating the server's text.
+          expect((globalThis as any).__settled()).toBe(true);
           expect(container.querySelector("#value")!.textContent).toBe("client");
         },
       },
       import.meta.dirname,
     );
     delete (globalThis as any).__settledReads;
+    delete (globalThis as any).__settled;
   });
 
   test("inside a streamed <Loading> boundary", async () => {
@@ -523,6 +530,7 @@ import { createHydrationSettled } from "@solid-primitives/utils";`;
         options: { stream: true },
         inspect: container => {
           expect((globalThis as any).__settledReads).toEqual([false]);
+          expect((globalThis as any).__settled()).toBe(true);
           expect(container.querySelector("#fallback")).toBeNull();
           expect(container.querySelector("#data")!.textContent).toBe("loaded");
           expect(container.querySelector("#value")!.textContent).toBe("client");
@@ -531,5 +539,6 @@ import { createHydrationSettled } from "@solid-primitives/utils";`;
       import.meta.dirname,
     );
     delete (globalThis as any).__settledReads;
+    delete (globalThis as any).__settled;
   });
 });
