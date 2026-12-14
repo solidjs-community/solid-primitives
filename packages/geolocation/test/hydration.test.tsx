@@ -1,6 +1,11 @@
-import { describe, it, beforeAll, afterAll, expect } from "vitest";
+import { describe, it, beforeAll, afterAll, afterEach, expect } from "vitest";
 import { flush } from "solid-js";
-import { expectPrimitiveHydrates } from "../../../scripts/test-utils/hydration-harness.ts";
+import { mockCoordinates } from "./setup.js";
+import {
+  expectPrimitiveHydrates,
+  renderHydrationRoundTrip,
+  type HydrationRoundTripResult,
+} from "../../../scripts/test-utils/hydration-harness.ts";
 
 // jsdom has no navigator.geolocation. Install a recording watchPosition so tests can deliver a fix
 // after hydration. Another test file in this worker (isolate: false) may already have defined a
@@ -13,7 +18,9 @@ const fake = {
     return watchers.push(success);
   },
   clearWatch: () => {},
-  getCurrentPosition: () => {},
+  getCurrentPosition: (success: PositionCallback) => {
+    success({ coords: mockCoordinates } as GeolocationPosition);
+  },
 };
 const existing = (navigator as any).geolocation as Record<string, unknown> | undefined;
 const saved = existing && { ...existing };
@@ -183,4 +190,131 @@ describe("geolocation hydration: values read during render", () => {
       "false",
     ),
   );
+});
+
+// Server stubs used to throw `new NotReadyError("<message>")`. Solid treats that argument as the
+// async *source* and calls `.then` on it, so reading the value through a memo or a streamed
+// <Loading> crashed SSR ("error.source?.then is not a function"). Seeded coordinates also
+// carried a `toJSON` function, which seroval can't serialize in stream mode.
+
+const QUERY_APP = `
+import { createGeolocation } from "@solid-primitives/geolocation";
+import { createMemo, Loading } from "solid-js";
+
+export default function App() {
+  const [location] = createGeolocation();
+  const latitude = createMemo(() => location().then(c => c.latitude));
+  return (
+    <main>
+      <Loading fallback={<i id="fallback">locating</i>}>
+        <b id="value">{latitude()}</b>
+      </Loading>
+    </main>
+  );
+}
+`;
+
+const WATCHER_APP = `
+import { createGeolocationWatcher } from "@solid-primitives/geolocation";
+import { Loading } from "solid-js";
+
+export default function App() {
+  const { location } = createGeolocationWatcher(true);
+  return (
+    <main>
+      <Loading fallback={<i id="fallback">locating</i>}>
+        <b id="value">{location().latitude}</b>
+      </Loading>
+    </main>
+  );
+}
+`;
+
+const SEEDED_QUERY_APP = `
+import { createGeolocation } from "@solid-primitives/geolocation";
+import { createMemo, Loading } from "solid-js";
+
+export default function App() {
+  const [location] = createGeolocation(undefined, { latitude: 10, longitude: 20 });
+  const coords = createMemo(() => location());
+  return (
+    <main>
+      <Loading fallback={<i id="fallback">locating</i>}>
+        <b id="value">{coords().latitude}</b>
+      </Loading>
+    </main>
+  );
+}
+`;
+
+const SEEDED_WATCHER_APP = `
+import { createGeolocationWatcher } from "@solid-primitives/geolocation";
+import { createMemo, Loading } from "solid-js";
+
+export default function App() {
+  const { location } = createGeolocationWatcher(true, undefined, { latitude: 10, longitude: 20 });
+  const coords = createMemo(() => location());
+  return (
+    <main>
+      <Loading fallback={<i id="fallback">locating</i>}>
+        <b id="value">{coords().latitude}</b>
+      </Loading>
+    </main>
+  );
+}
+`;
+
+describe("geolocation SSR inside <Loading>", () => {
+  let result: HydrationRoundTripResult | undefined;
+
+  afterEach(() => {
+    result?.cleanup();
+    result = undefined;
+  });
+
+  it("createGeolocation() streams the <Loading> fallback and hydrates to the client fix", async () => {
+    result = await renderHydrationRoundTrip(QUERY_APP, import.meta.dirname, { stream: true });
+    expect(result.html).toContain("locating");
+    expect(result.html).not.toContain('id="value"');
+    expect(result.consoleMessages).toEqual([]);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(result.container.querySelector("#value")?.textContent).toBe(
+      String(mockCoordinates.latitude),
+    );
+  });
+
+  // renderToString hydration of any async memo inside <Loading> misses keys (a control app without
+  // this package does too), so only stream mode asserts clean hydration logs here.
+  for (const stream of [false, true]) {
+    const mode = stream ? "renderToStream" : "renderToString";
+
+    it(`createGeolocation() renders the <Loading> fallback (${mode})`, async () => {
+      result = await renderHydrationRoundTrip(QUERY_APP, import.meta.dirname, { stream });
+      expect(result.html).toContain("locating");
+      expect(result.html).not.toContain('id="value"');
+      if (stream) expect(result.consoleMessages).toEqual([]);
+    });
+
+    it(`createGeolocationWatcher() renders the <Loading> fallback (${mode})`, async () => {
+      result = await renderHydrationRoundTrip(WATCHER_APP, import.meta.dirname, { stream });
+      expect(result.html).toContain("locating");
+      expect(result.html).not.toContain('id="value"');
+      if (stream) expect(result.consoleMessages).toEqual([]);
+    });
+
+    it(`createGeolocationWatcher() with initialLocation renders the seed (${mode})`, async () => {
+      result = await renderHydrationRoundTrip(SEEDED_WATCHER_APP, import.meta.dirname, { stream });
+      expect(result.html).toMatch(/id="value">10<\/b>/);
+      if (stream) expect(result.consoleMessages).toEqual([]);
+    });
+  }
+
+  it("createGeolocation() with initialLocation streams the seed as plain data", async () => {
+    result = await renderHydrationRoundTrip(SEEDED_QUERY_APP, import.meta.dirname, {
+      stream: true,
+    });
+    expect(result.html).toMatch(/id="value">10<\/b>/);
+    expect(result.html).not.toContain("toJSON");
+    expect(result.consoleMessages).toEqual([]);
+  });
 });

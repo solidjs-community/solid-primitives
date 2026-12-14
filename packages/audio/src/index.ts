@@ -1,6 +1,6 @@
 import { type Accessor, createEffect, createSignal, NotReadyError, onCleanup } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, noop } from "@solid-primitives/utils";
+import { access, noop, readClientOnly } from "@solid-primitives/utils";
 
 // Sentinel for the "audio not yet loaded" pending state.
 const NOT_SET: unique symbol = Symbol();
@@ -166,9 +166,8 @@ export const createAudio = (src: AudioSource | Accessor<AudioSource>): AudioRetu
       playing: () => false,
       volume: () => 1,
       currentTime: () => 0,
-      duration: () => {
-        throw new NotReadyError("Audio duration not available on the server");
-      },
+      // No metadata on the server: stay pending so <Loading> renders its fallback.
+      duration: readClientOnly,
       setPlaying: noop,
       setVolume: noop,
       seek: noop,
