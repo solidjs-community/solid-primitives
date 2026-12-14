@@ -1,16 +1,10 @@
-import {
-  type Accessor,
-  createEffect,
-  createMemo,
-  createSignal,
-  onCleanup,
-  untrack,
-} from "solid-js";
+import { type Accessor, createEffect, createSignal, onCleanup, untrack } from "solid-js";
 import { isServer } from "@solidjs/web";
 import { access, INTERNAL_OPTIONS, type MaybeAccessor, noop } from "@solid-primitives/utils";
 import { makeEventListener } from "@solid-primitives/event-listener";
 import { makeFavicon } from "./favicon.ts";
 import { resolveFaviconHref, type FaviconController, type FaviconOptions } from "./link.ts";
+import { createHydratedValue } from "./hydration.ts";
 
 export type FaviconColorScheme = "light" | "dark";
 
@@ -105,25 +99,32 @@ export function createFaviconScheme(
   // `STRICT_READ_UNTRACKED`.
   const initialIcons = untrack(() => access(icons));
   const favicon = makeFavicon(initialIcons[untrack(scheme)], options);
-  // Derived, not mirrored: the applied href is a pure function of `icons` and `scheme`, so it is
-  // a memo and lands in the same flush as `scheme` (a mirror written from the effect would show
-  // the new scheme next to the previous href for one flush).
-  const href = createMemo(() => resolveFaviconHref(access(icons)[scheme()]));
+  // Derived, not mirrored: the applied href is a pure function of `icons` and `scheme`, so it
+  // lands in the same flush as `scheme` (a mirror written from the effect would show the new
+  // scheme next to the previous href for one flush). Plain getters, not memos: a client-only memo
+  // would take a hydration id the server never took (#1181). While hydrating both read what the
+  // server rendered — it can't query `prefers-color-scheme` or resolve hrefs.
+  const href = createHydratedValue(
+    () => access(icons)[SERVER_SCHEME],
+    () => resolveFaviconHref(access(icons)[scheme()]),
+  );
+  const returnedScheme = createHydratedValue(() => SERVER_SCHEME, scheme);
 
   makeEventListener<{ change: MediaQueryListEvent }>(mql, "change", event => {
     setScheme(event.matches ? "dark" : "light");
   });
 
   // `defer: true` — the initial value was already applied synchronously above.
+  // `transparent` — client-only (the server returns above), so it must take no hydration id.
   createEffect(
     () => [access(icons), scheme()] as const,
     ([currentIcons, currentScheme]) => {
       favicon.setHref(currentIcons[currentScheme]);
     },
-    { defer: true },
+    { defer: true, transparent: true },
   );
 
   onCleanup(favicon.dispose);
 
-  return { href, scheme };
+  return { href, scheme: returnedScheme };
 }

@@ -25,4 +25,4 @@ export {
   createFaviconProgress,
   type FaviconProgressOptions,
 } from "./progress.ts";
-export { FaviconLink, type FaviconLinkProps } from "./components.tsx";
+export { FaviconLink, type FaviconLinkProps } from "./components.ts";

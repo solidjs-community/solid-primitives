@@ -4,6 +4,7 @@ import { access, INTERNAL_OPTIONS, type MaybeAccessor, noop } from "@solid-primi
 import { makeEventListener } from "@solid-primitives/event-listener";
 import { makeFavicon } from "./favicon.ts";
 import type { FaviconOptions } from "./link.ts";
+import { createHydratedValue } from "./hydration.ts";
 
 export type FaviconAnimationOptions = {
   /** Milliseconds between frames. @default 200 */
@@ -191,7 +192,9 @@ export function createFaviconAnimation(
           play();
         }
       },
-      { defer: true },
+      // `transparent` — client-only (the server returns above), so it must take no hydration id
+      // (#1181).
+      { defer: true, transparent: true },
     );
   }
 
@@ -213,5 +216,13 @@ export function createFaviconAnimation(
     favicon.dispose();
   });
 
-  return { frame, playing, play, pause };
+  // `autoplay` starts the timer during creation, so without this a flush while hydration is still
+  // in progress (e.g. a streamed boundary pending) would show a frame/`playing` the server never
+  // rendered. Until hydration settles, readers get the server's `0`/`false` (#1181).
+  return {
+    frame: createHydratedValue(() => 0, frame),
+    playing: createHydratedValue(() => false, playing),
+    play,
+    pause,
+  };
 }

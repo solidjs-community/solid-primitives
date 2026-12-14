@@ -99,6 +99,14 @@ const href = createFavicon(() => (unreadCount() > 0 ? "/favicon-alert.svg" : "/f
 href(); // the currently-applied href, resolved to an absolute URL
 ```
 
+While hydrating a server-rendered page, the accessors returned by `createFavicon`,
+`createFaviconScheme`, `createFaviconAnimation`, `createFaviconBadge` and `createFaviconProgress`
+read what the server rendered (the raw `href`, the `"light"` scheme, frame `0` and `playing`
+`false`), since Solid doesn't patch values that differ during hydration. They switch to the
+client's value (resolved, drawn, the real scheme, or the running animation) once hydration
+settles, including when the primitive was created outside hydration, e.g. in a module-level
+`createRoot`.
+
 ```ts
 type FaviconRel = "icon" | "shortcut icon" | "apple-touch-icon";
 
@@ -446,7 +454,9 @@ function createFaviconScheme(
 ): { href: Accessor<string>; scheme: Accessor<FaviconColorScheme> };
 ```
 
-SSR has no `prefers-color-scheme` to read — both exports treat the server as `"light"`.
+SSR has no `prefers-color-scheme` to read — both exports treat the server as `"light"`, and
+`createFaviconScheme`'s accessors keep reading `"light"` (and `icons.light`) until hydration
+settles, then switch to the real scheme.
 
 ### `makeFaviconProgress` / `createFaviconProgress`
 
@@ -615,7 +625,7 @@ touching the same DOM node.
 
 For `createFaviconScheme`, this means the SSR-rendered HTML shows a _guessed_ initial icon (SSR
 has no `prefers-color-scheme` to read, so it's always `icons.light`) that the client corrects
-immediately on hydration if the OS actually prefers dark. For `createFaviconBadge`/
+as soon as hydration settles if the OS actually prefers dark. For `createFaviconBadge`/
 `createFaviconProgress`, `FaviconLink` can only render the _base_ icon during SSR (no canvas
 server-side) — the badge/ring overlay still only appears once client JS composites it.
 

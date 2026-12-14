@@ -3,6 +3,7 @@ import { isServer } from "@solidjs/web";
 import { access, INTERNAL_OPTIONS, type MaybeAccessor, noop } from "@solid-primitives/utils";
 import { makeFavicon } from "./favicon.ts";
 import type { FaviconController, FaviconOptions } from "./link.ts";
+import { createHydratedValue } from "./hydration.ts";
 
 /** Loads `src` into an `Image`, resolving once it's decoded (or rejecting on error). */
 export function loadImage(src: string): Promise<HTMLImageElement> {
@@ -116,6 +117,8 @@ export function createCanvasFavicon<Value, Options extends FaviconOptions>(
     createEffect(
       () => [access(href), access(value)] as const,
       ([h, v]) => redraw(h, v),
+      // Client-only (the server returns above): take no hydration id (#1181).
+      { transparent: true },
     );
   } else {
     redraw(href, value);
@@ -129,5 +132,6 @@ export function createCanvasFavicon<Value, Options extends FaviconOptions>(
     favicon.dispose();
   });
 
-  return current;
+  // While hydrating, read the raw `href` the server rendered, not the resolved or drawn one.
+  return createHydratedValue(() => access(href), current);
 }
