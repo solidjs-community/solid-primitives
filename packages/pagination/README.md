@@ -5,7 +5,7 @@
 # @solid-primitives/pagination
 
 [![docs](https://img.shields.io/badge/-docs-blue?style=for-the-badge)](https://primitives.solidjs.community/package/pagination)
-[![size](https://img.shields.io/badge/size-2.2_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/pagination)
+[![size](https://img.shields.io/badge/size-2.23_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/pagination)
 [![version](https://img.shields.io/npm/v/@solid-primitives/pagination?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/pagination)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-3.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -96,6 +96,11 @@ export type PaginationOptions = {
   showEllipsis?: boolean | ((page: number, pages: number) => boolean);
   /** content for the ellipsis element, e.g. an SVG icon or a text */
   ellipsisContent?: () => JSX.Element;
+  /**
+   * with `maxPages` below 5, there is no room for the first and last page, both ellipses and the
+   * current page; set this to show no ellipsis then, as if `showEllipsis` was false
+   */
+  hideEllipsisWithoutRoom?: boolean;
 };
 
 // Returns a tuple of props, page and setPage.
@@ -165,6 +170,13 @@ Beyond the classic pagination pattern, this primitive now also supports an ellip
 This does away with the duplication of `[First]` and `[1]` and `[Last]` and its respective page. You merely need to set the `showEllipsis` option and handle the `inert` attribute for the ellipsis if not already supported.
 
 In this mode, the first and last page are always present, and while the `maxPages` option will still reflect the number of page items that are displayed, each visible ellipsis will take the place of a page item. Also, the `[First]` and `[Last]` buttons are always disabled, regardless of settings.
+
+The first and last page, both ellipses and the current page need at least 5 page items. With a `maxPages` below 5, some of them will be missing, e.g. page 7 of 10 with `maxPages: 4` shows `[1] ... ... [10]`. If you set the `hideEllipsisWithoutRoom` option, a `maxPages` below 5 will show no ellipsis, as if `showEllipsis` was false:
+
+```ts
+createPagination({ pages: 10, maxPages: 4, showEllipsis: true, hideEllipsisWithoutRoom: true });
+// page 7: [First] [Previous] [5] [6] |7| [8] [Next] [Last]
+```
 
 ### TODO
 

@@ -97,6 +97,11 @@ export type PaginationOptions = {
   showEllipsis?: boolean | ((page: number, pages: number) => boolean);
   /** content for the ellipsis element, e.g. an SVG icon or a text */
   ellipsisContent?: () => JSX.Element;
+  /**
+   * with `maxPages` below 5, there is no room for the first and last page, both ellipses and the
+   * current page; set this to show no ellipsis then, as if `showEllipsis` was false
+   */
+  hideEllipsisWithoutRoom?: boolean;
 };
 
 export type PaginationProps = {
@@ -353,6 +358,8 @@ export const createPagination = (
   // would freeze the option and warn STRICT_READ_UNTRACKED in the calling component.
   const showEllipsis = () => {
     const opt = opts().showEllipsis;
+    // the first and last page, both ellipses and the current page need at least 5 page items
+    if (opts().hideEllipsisWithoutRoom && opts().maxPages < 5) return false;
     return typeof opt === "function" ? opt(page(), pages().length) : opt;
   };
 

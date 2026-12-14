@@ -1,7 +1,6 @@
 import { onCleanup } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, type MaybeAccessor } from "@solid-primitives/utils";
-import { makeEventListener } from "@solid-primitives/event-listener";
+import { access, tryOnCleanup, type MaybeAccessor } from "@solid-primitives/utils";
 import { isTextEntry } from "./textEntry.ts";
 
 export interface PressKeepsFocusOptions {
@@ -44,7 +43,17 @@ export function makePressKeepsFocus(
   options: PressKeepsFocusOptions = {},
 ): VoidFunction {
   if (isServer) return () => {};
+  return tryOnCleanup(attachPressKeepsFocus(element, options));
+}
 
+/**
+ * Adds the listeners without registering any owner cleanup, so it is safe to call from a ref
+ * callback (where `onCleanup` is forbidden in Solid 2). Returns the function removing them.
+ */
+function attachPressKeepsFocus(
+  element: HTMLElement,
+  options: PressKeepsFocusOptions,
+): VoidFunction {
   const handler = (event: Event): void => {
     if (event.defaultPrevented) return;
     if (access(options.enabled) === false) return;
@@ -58,11 +67,11 @@ export function makePressKeepsFocus(
     event.preventDefault();
   };
 
-  const clearPointer = makeEventListener(element, "pointerdown", handler);
-  const clearMouse = makeEventListener(element, "mousedown", handler);
+  element.addEventListener("pointerdown", handler);
+  element.addEventListener("mousedown", handler);
   return () => {
-    clearPointer();
-    clearMouse();
+    element.removeEventListener("pointerdown", handler);
+    element.removeEventListener("mousedown", handler);
   };
 }
 
@@ -89,7 +98,9 @@ export function createPressKeepsFocus(
     clears.clear();
   });
 
+  // The ref callback runs where `onCleanup` is forbidden, so it only attaches; the cleanup
+  // registered above (in the factory's owner) removes every listener it added.
   return (element: HTMLElement): void => {
-    clears.add(makePressKeepsFocus(element, options));
+    clears.add(attachPressKeepsFocus(element, options));
   };
 }
