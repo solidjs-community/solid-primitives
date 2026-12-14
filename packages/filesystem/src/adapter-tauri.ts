@@ -1,9 +1,16 @@
-import type { BaseDirectory, FileEntry, FsDirOptions } from "@tauri-apps/api/fs";
+import type { FileEntry } from "@tauri-apps/api/fs";
 import type { AsyncFileSystemAdapter } from "./types.ts";
 import type * as TauriFS from "@tauri-apps/api/fs";
 
+/**
+ * Structural copy of `FsDirOptions` from `@tauri-apps/api/fs` (v1); `dir` is a `BaseDirectory`
+ * value. Declared here so the published types don't depend on `@tauri-apps/api`, which is only a
+ * devDependency (the adapter talks to `window.__TAURI__.fs` at runtime).
+ */
+type TauriFsDirOptions = { dir?: number; recursive?: boolean };
+
 export const makeTauriFileSystem = (
-  options: FsDirOptions = { dir: 22 as BaseDirectory.AppData },
+  options: TauriFsDirOptions = { dir: 22 /* BaseDirectory.AppData */ },
 ): AsyncFileSystemAdapter | null =>
   ((taurifs: typeof TauriFS | undefined | null) =>
     taurifs
