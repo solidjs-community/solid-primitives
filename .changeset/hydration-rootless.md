@@ -1,0 +1,7 @@
+---
+"@solid-primitives/rootless": patch
+---
+
+fix(rootless): keep lazily created roots in a fixed hydration slot (#1181)
+
+`createRootPool`, `createSingletonRoot` and `createHydratableSingletonRoot` created their roots on demand directly under the owner they were created in, so a root first requested from a descendant scope (like `<Show>{useCounter()}</Show>`, the documented pool usage) landed among that owner's children wherever the call happened to run. Solid warned with `RUN_WITH_ANCESTOR_OWNER` on every hydration, and the root's hydration id depended on call timing. They now create a dedicated owner up front, on the server and the client alike, and create their roots under it. Primitives created at module level are unchanged.

@@ -48,6 +48,17 @@ export function createSubRoot<T>(fn: (dispose: VoidFunction) => T, ...owners: (O
   );
 }
 
+/**
+ * Returns the owner to create lazy roots under. Roots created on demand (on first call, possibly
+ * from a descendant scope) must not be created directly on the creator's owner: their slot among
+ * its children, and so their hydration id, would depend on when they were first called (Solid
+ * warns with RUN_WITH_ANCESTOR_OWNER). A dedicated owner created now takes a fixed slot on the
+ * server and the client alike, and roots under it are numbered in call order (#1181).
+ * Unowned (e.g. module-level) and explicitly passed owners are used as they are.
+ */
+const createLazyScope = (owner: Owner | null): Owner | null =>
+  owner && owner === getOwner() ? createRoot(getOwner) : owner;
+
 /** @deprecated Renamed to `createSubRoot` */
 export const createBranch: typeof createSubRoot = createSubRoot;
 
@@ -126,6 +137,7 @@ export function createSingletonRoot<T>(
   factory: (dispose: VoidFunction) => T,
   detachedOwner: Owner | null = getOwner(),
 ): () => T {
+  detachedOwner = createLazyScope(detachedOwner);
   let listeners = 0,
     value: T | undefined,
     disposeRoot: VoidFunction | undefined;
@@ -169,7 +181,7 @@ export const createSharedRoot: typeof createSingletonRoot = createSingletonRoot;
  * ```
  */
 export function createHydratableSingletonRoot<T>(factory: (dispose: VoidFunction) => T): () => T {
-  const owner = getOwner();
+  const owner = createLazyScope(getOwner());
   const singleton = createSingletonRoot(factory, owner);
   return () =>
     isServer || sharedConfig.hydrating
@@ -253,7 +265,7 @@ export function createRootPool<TArg, TResult>(
 ): (arg: TArg) => TResult {
   // don't cache roots on the server
   if (isServer) {
-    const owner = getOwner();
+    const owner = createLazyScope(getOwner());
     return args =>
       runWithOwner(owner, () => createRoot(dispose => factory(() => args, trueFn, dispose)));
   }
@@ -269,7 +281,7 @@ export function createRootPool<TArg, TResult>(
   let length = 0;
   const { limit = 100 } = options,
     pool: Root[] = new Array(limit),
-    owner = getOwner(),
+    owner = createLazyScope(getOwner()),
     mapRoot: (dispose: VoidFunction, signal: Signal<TArg>) => Root =
       factory.length > 1
         ? (dispose, [args, set]) => {
