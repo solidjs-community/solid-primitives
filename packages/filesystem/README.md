@@ -73,7 +73,7 @@ The `createFileSystem` call then creates a reactive surface above each of these 
 
 There is experimental support for a watcher as second argument in `createFileSystems`, which triggers reactive updates on external file system changes. Currently, there is only experimental support for `chokidar` for the node file system.
 
-These getters returned from reading methods are bound to Solid's reactivity so that they will automatically cause effects using them outside `untrack()` to re-run on updates. Getters may initially return undefined, but will update to the correct value once evaluated.
+These getters returned from reading methods are bound to Solid's reactivity so that they will automatically cause effects using them outside `untrack()` to re-run on updates. Reads from a synchronous adapter return the adapter's value from the first call, on the server and the client alike, so they hydrate as rendered when both sides use the same data. Reads from an asynchronous adapter return `undefined` until their promise resolves, then update.
 
 ```tsx
 const vfs = makeVirtualFileSystem({});

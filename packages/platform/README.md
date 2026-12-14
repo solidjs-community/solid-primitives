@@ -41,6 +41,25 @@ if (isWebKit) {
 
 > **Note:** On the server, all variables will be `false`.
 
+### Server rendering and hydration
+
+The variables are plain constants, so they don't change after the page loads. In a server-rendered app the server renders them as `false`, and Solid doesn't patch values that differ while hydrating: a flag read during render (`<b>{String(isMac)}</b>`, `<Show when={isMac}>`) keeps showing the server's `false` on a Mac, or fails to hydrate when it decides structure.
+
+Use them freely in event handlers, effects and other code that runs after hydration. To render one, read it through an accessor that returns the server's `false` until hydration settles, such as `createHydrationSettled` from `@solid-primitives/utils`:
+
+```tsx
+import { createHydrationSettled } from "@solid-primitives/utils";
+import { isMac } from "@solid-primitives/platform";
+
+function Shortcut() {
+  const settled = createHydrationSettled();
+  const mac = () => settled() && isMac; // false on the server and while hydrating
+  return <kbd>{mac() ? "⌘" : "Ctrl"} + K</kbd>;
+}
+```
+
+In client-only apps `settled()` is always `true`, so the flag applies immediately.
+
 ## List of variables
 
 ```tsx repl

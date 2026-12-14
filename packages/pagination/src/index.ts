@@ -1,5 +1,6 @@
 import {
   access,
+  createHydrationSettled,
   createServerSafeSignal,
   noop,
   wrapSetter,
@@ -8,6 +9,7 @@ import {
 import {
   type Accessor,
   type Setter,
+  createEffect,
   createMemo,
   createSignal,
   getOwner,
@@ -433,7 +435,7 @@ export type InfiniteScrollPage<T> = {
  * <Show when={!end()}><div ref={loader} /></Show>
  * ```
  * @param fetcher `(page: number) => Promise<T[]>`
- * @param options.initialPageCount how many pages to request up front, fetched the same way further pages are — defaults to 0 on the server (opt in for SSR content/SEO) and 1 in the browser
+ * @param options.initialPageCount how many pages to request up front, fetched the same way further pages are — defaults to 0 on the server (opt in for SSR content/SEO) and 1 in the browser (while hydrating: 0 until hydration settles)
  * @return `pages()` is an accessor for the `{ content, fetching, error, retry }` bundle of every page requested so far, in order — feed directly to `<For>`
  * @return `loader` is a ref function to attach to the sentinel element that triggers loading more
  * @method `pageCount` is an accessor for the number of pages requested
@@ -455,10 +457,19 @@ export function createInfiniteScroll<T>(
   },
 ] {
   const initialPageCount = options?.initialPageCount ?? (isServer ? 0 : 1);
+  // Without an explicit initialPageCount, the server rendered no pages. A client created while
+  // hydrating must start from the same zero pages (or the first page's elements find no
+  // server-rendered twin), and requests the browser default once hydration settles (#1181).
+  const settled =
+    isServer || options?.initialPageCount !== undefined ? undefined : createHydrationSettled();
+  const startsAtServerCount = !!settled && !untrack(settled);
   // ownedWrite allows setters to be called from reactive scopes and event handlers.
   // createServerSafeSignal: pages requested up front on the server settle their fetch state
   // there too, and a setter must not run during a server render (`SERVER_WRITE`).
-  const [pageCount, setPageCount] = createServerSafeSignal(initialPageCount, { ownedWrite: true });
+  const [pageCount, setPageCount] = createServerSafeSignal(
+    startsAtServerCount ? 0 : initialPageCount,
+    { ownedWrite: true },
+  );
   const [end, setEnd] = createServerSafeSignal(false, { ownedWrite: true });
   // Bumped by reset() so every page key changes shape — a page index alone
   // wouldn't work as a mapArray key here, since going from e.g. 5 pages
@@ -560,6 +571,14 @@ export function createInfiniteScroll<T>(
 
   let add: (el: Element) => void | (() => void) = noop;
   if (!isServer) {
+    if (startsAtServerCount)
+      createEffect(
+        settled!,
+        done => {
+          if (done) setPageCount(p => Math.max(p, initialPageCount));
+        },
+        { transparent: true }, // client-only: takes no hydration id
+      );
     let sentinelEl: Element | null = null;
     const io = new IntersectionObserver(e => {
       if (e.length === 0 || !e[0]!.isIntersecting || end()) return;
