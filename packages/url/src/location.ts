@@ -78,6 +78,12 @@ function patchHistoryState(): void {
   };
 }
 
+/** `href` without its `#fragment`. Uses `indexOf` rather than a regex to avoid backtracking on long input. */
+function stripHash(href: string): string {
+  const i = href.indexOf("#");
+  return i < 0 ? href : href.slice(0, i);
+}
+
 function getLocationStateFromFallback(fallback: LocationFallbackInit): LocationState {
   if (typeof fallback === "string" || fallback instanceof URL) {
     return pick(new URL(fallback), ...LOCATION_FIELDS);
@@ -186,7 +192,7 @@ export function createLocationState(fallback?: LocationFallbackInit): [
       enumerable: true,
       get: () => {
         if (key === "hash" && serveServerValue()) return "";
-        if (key === "href" && serveServerValue()) return state.href.replace(/#.*$/, "");
+        if (key === "href" && serveServerValue()) return stripHash(state.href);
         return state[key];
       },
     });
