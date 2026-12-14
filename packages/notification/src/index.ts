@@ -3,11 +3,20 @@ import {
   affects,
   createOptimistic,
   createSignal,
+  isHydrating,
   onCleanup,
   type Accessor,
 } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { INTERNAL_OPTIONS, isDev, noop, access, type MaybeAccessor } from "@solid-primitives/utils";
+import {
+  INTERNAL_OPTIONS,
+  isDev,
+  noop,
+  access,
+  createHydrationEndTracker,
+  createHydrationSettled,
+  type MaybeAccessor,
+} from "@solid-primitives/utils";
 import { createPermission } from "@solid-primitives/permission";
 
 /**
@@ -101,7 +110,9 @@ export type NotificationEventHandlers = {
  * @param title Notification title, or a reactive accessor returning one.
  * @param options Standard `NotificationOptions`, or a reactive accessor.
  * @param handlers Optional event callbacks (`onClick`, `onClose`, `onError`).
- * @returns `{ show, close, notification, supported }`
+ * @returns `{ show, close, notification, supported }`. `supported` reads `false` while
+ *   hydrating, as on the server; read it as a property (`n.supported`) in JSX or a tracked scope
+ *   to pick up the client's value once hydration settles.
  *
  * @example
  * ```ts
@@ -122,11 +133,16 @@ export function createNotification(
   notification: Accessor<Notification | null>;
   supported: boolean;
 } {
-  const supported = isNotificationSupported();
-
-  if (!supported) {
-    return { show: () => null, close: noop, notification: () => null, supported };
+  if (!isNotificationSupported()) {
+    return { show: () => null, close: noop, notification: () => null, supported: false };
   }
+
+  // The server always renders `supported` as `false`, and Solid doesn't patch values that differ
+  // while hydrating, so it has to read `false` until hydration settles (#1181). A getter backed by
+  // a signal keeps the `boolean` type while staying reactive where it is read as `n.supported`
+  // (in JSX or another tracked scope).
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
 
   const [notification, setNotification] = createSignal<Notification | null>(null, INTERNAL_OPTIONS);
   let current: Notification | null = null;
@@ -187,7 +203,21 @@ export function createNotification(
 
   onCleanup(close);
 
-  return { show, close, notification, supported };
+  return {
+    show,
+    close,
+    notification,
+    get supported() {
+      // Created outside hydration (e.g. in a module-level root), `settled()` is always true: read
+      // while hydrating, it still returns the server's `false`, and re-runs when hydration ends.
+      if (!settled()) return false;
+      if (isHydrating()) {
+        trackHydrationEnd();
+        return false;
+      }
+      return true;
+    },
+  };
 }
 
 /**

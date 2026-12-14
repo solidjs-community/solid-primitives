@@ -1,6 +1,13 @@
-import { createSignal, onCleanup, createEffect, type Accessor } from "solid-js";
+import { createSignal, onCleanup, createEffect, isHydrating, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { INTERNAL_OPTIONS, noop, access, type MaybeAccessor } from "@solid-primitives/utils";
+import {
+  INTERNAL_OPTIONS,
+  noop,
+  access,
+  createHydrationEndTracker,
+  createHydrationSettled,
+  type MaybeAccessor,
+} from "@solid-primitives/utils";
 
 export type VibratePattern = number | number[];
 
@@ -71,7 +78,8 @@ export function makeVibrate(
  *
  * @param pattern Duration in ms, an array of alternating durations, or a reactive accessor.
  * @param options Optional `interval` to repeat the pattern periodically.
- * @returns `{ vibrating, start, stop, supported }`
+ * @returns `{ vibrating, start, stop, supported }`. `supported` reads `false` while hydrating, as
+ *   on the server; read it as a property in JSX or a tracked scope to pick up the client's value.
  *
  * @example
  * ```ts
@@ -92,11 +100,16 @@ export function createVibrate(
   stop: VoidFunction;
   supported: boolean;
 } {
-  const supported = isVibrationSupported();
-
-  if (!supported) {
-    return { vibrating: () => false, start: noop, stop: noop, supported };
+  if (!isVibrationSupported()) {
+    return { vibrating: () => false, start: noop, stop: noop, supported: false };
   }
+
+  // The server always renders `supported` as `false`, and Solid doesn't patch values that differ
+  // while hydrating, so it reads `false` until hydration settles (#1181). The getter below keeps
+  // the `boolean` type while staying reactive where it is read as a property in JSX or another
+  // tracked scope.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
 
   const { interval } = options;
   const [vibrating, setVibrating] = createSignal<boolean>(false, INTERNAL_OPTIONS);
@@ -126,6 +139,7 @@ export function createVibrate(
   // When a reactive pattern changes while vibrating, restart with the new value.
   // Skip the initial apply (the first run establishes the baseline; only changes matter).
   // Use the apply's `newPattern` argument directly to avoid a reactive read inside the callback.
+  // Client-only (the server returns above), so it is `transparent`: it takes no hydration id (#1181).
   if (typeof pattern === "function") {
     let initialized = false;
     createEffect(
@@ -143,12 +157,27 @@ export function createVibrate(
           }
         }
       },
+      { transparent: true },
     );
   }
 
   onCleanup(stop);
 
-  return { vibrating, start, stop, supported };
+  return {
+    vibrating,
+    start,
+    stop,
+    get supported() {
+      // Created outside hydration (e.g. in a module-level root), `settled()` is always true: read
+      // while hydrating, it still returns the server's `false`, and re-runs when hydration ends.
+      if (!settled()) return false;
+      if (isHydrating()) {
+        trackHydrationEnd();
+        return false;
+      }
+      return true;
+    },
+  };
 }
 
 // Duration of a single repeating chunk sent to navigator.vibrate.
@@ -225,7 +254,8 @@ export function makePulse(
  *
  * @param hz Pulse frequency in Hz, or a reactive accessor returning one.
  * @param options `dutyCycle` controls the on/off ratio (default `0.5`).
- * @returns `{ pulsing, start, stop, supported }`
+ * @returns `{ pulsing, start, stop, supported }`. `supported` reads `false` while hydrating, as
+ *   on the server; read it as a property in JSX or a tracked scope to pick up the client's value.
  *
  * @example
  * ```ts
@@ -247,11 +277,16 @@ export function createPulse(
   stop: VoidFunction;
   supported: boolean;
 } {
-  const supported = isVibrationSupported();
-
-  if (!supported) {
-    return { pulsing: () => false, start: noop, stop: noop, supported };
+  if (!isVibrationSupported()) {
+    return { pulsing: () => false, start: noop, stop: noop, supported: false };
   }
+
+  // The server always renders `supported` as `false`, and Solid doesn't patch values that differ
+  // while hydrating, so it reads `false` until hydration settles (#1181). The getter below keeps
+  // the `boolean` type while staying reactive where it is read as a property in JSX or another
+  // tracked scope.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
 
   const { dutyCycle = 0.5 } = options;
   const [pulsing, setPulsing] = createSignal<boolean>(false, INTERNAL_OPTIONS);
@@ -281,6 +316,7 @@ export function createPulse(
 
   // When hz changes while pulsing, restart at the new frequency.
   // Skip the initial apply; use the apply argument to avoid reactive reads in the callback.
+  // Client-only (the server returns above), so it is `transparent`: it takes no hydration id (#1181).
   if (typeof hz === "function") {
     let initialized = false;
     createEffect(
@@ -292,10 +328,25 @@ export function createPulse(
         }
         if (isPulsing) applyPulse(newHz);
       },
+      { transparent: true },
     );
   }
 
   onCleanup(stop);
 
-  return { pulsing, start, stop, supported };
+  return {
+    pulsing,
+    start,
+    stop,
+    get supported() {
+      // Created outside hydration (e.g. in a module-level root), `settled()` is always true: read
+      // while hydrating, it still returns the server's `false`, and re-runs when hydration ends.
+      if (!settled()) return false;
+      if (isHydrating()) {
+        trackHydrationEnd();
+        return false;
+      }
+      return true;
+    },
+  };
 }

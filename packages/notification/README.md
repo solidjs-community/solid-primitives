@@ -34,6 +34,8 @@ pnpm add @solid-primitives/notification
 
 Returns `true` when the Notifications API is available. Always `false` on the server.
 
+It is a plain, non-reactive check, so in a server-rendered app don't read it while rendering: the server renders `false` and a supporting browser reads `true` while hydrating, which breaks hydration. Read it in event handlers and effects, or gate rendering on `createNotification`'s `supported` instead.
+
 ```tsx repl
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
@@ -100,6 +102,7 @@ Reactive primitive tied to the current reactive owner.
 - `notification` is a reactive `Accessor<Notification | null>` that reflects the live instance, updating to `null` when the notification is dismissed (either programmatically or by the OS).
 - The notification is automatically closed when the reactive owner is disposed.
 - Pass an optional `handlers` object to respond to notification events.
+- `supported` is `false` on the server and while hydrating (matching what the server rendered), then `true` in a supporting browser. Read it as a property (`n.supported`) in JSX so it updates once hydration settles; a destructured copy keeps the value it had when `createNotification` ran.
 
 ```ts
 import { createEffect } from "solid-js";
@@ -167,22 +170,20 @@ requestPermission();
 
 ```tsx
 import { Component, Show } from "solid-js";
-import {
-  createNotification,
-  createNotificationPermission,
-  isNotificationSupported,
-} from "@solid-primitives/notification";
+import { createNotification, createNotificationPermission } from "@solid-primitives/notification";
 
 const NotificationDemo: Component = () => {
   const { permission, requestPermission } = createNotificationPermission();
-  const { show, close, notification } = createNotification(
+  const n = createNotification(
     "Solid Primitives",
     { body: "Hello from SolidJS!" },
     { onClick: () => window.focus() },
   );
+  const { show, close, notification } = n;
 
   return (
-    <Show when={isNotificationSupported()} fallback={<p>Not supported</p>}>
+    // `n.supported`, not `isNotificationSupported()`: it reads the server's `false` while hydrating
+    <Show when={n.supported} fallback={<p>Not supported</p>}>
       <p>Permission: {permission()}</p>
       <p>Active: {notification() ? "yes" : "no"}</p>
       <Show when={permission() !== "granted"}>

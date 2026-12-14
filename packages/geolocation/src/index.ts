@@ -1,5 +1,14 @@
 import { isServer } from "@solidjs/web";
-import { type Accessor, createEffect, createSignal, NotReadyError, onCleanup } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createSignal,
+  NotReadyError,
+  onCleanup,
+  onHydrationEnd,
+  runWithOwner,
+} from "solid-js";
+import { sharedConfig } from "solid-js/internal";
 import { access, noop, type MaybeAccessor } from "@solid-primitives/utils";
 
 export type GeolocationCoord = { latitude: number; longitude: number };
@@ -226,6 +235,28 @@ export const createGeolocationWatcher = (
     return val;
   };
 
+  // Until hydration ends, reads have to return what the server rendered (the seed, or pending, and
+  // no error): Solid doesn't patch values that differ while hydrating, and a streamed <Loading>
+  // boundary may still be claiming server-rendered DOM after the first fix (#1181). So updates
+  // that arrive while hydration is in progress (including pending boundaries) are held back and
+  // applied, in order, once it ends. Gating the writes keeps the derived createDistance and
+  // createWithinRadius consistent too.
+  let held: VoidFunction[] | undefined,
+    disposed = false;
+  onCleanup(() => (disposed = true));
+  const update = (apply: VoidFunction) => {
+    if (!sharedConfig.isHydrationInProgress?.()) return apply();
+    if (!held) {
+      held = [];
+      onHydrationEnd(() => {
+        const updates = held!;
+        held = undefined;
+        if (!disposed) runWithOwner(null, () => updates.forEach(apply => apply()));
+      });
+    }
+    held.push(apply);
+  };
+
   let watchId: number | null = null;
 
   const clearWatch = () => {
@@ -235,6 +266,8 @@ export const createGeolocationWatcher = (
     }
   };
 
+  // Client-only (the server returns above), so it is `transparent`: it takes no hydration id the
+  // server never took, which would break hydration of everything rendered after the caller (#1181).
   createEffect(
     // Track both enabled and options. When enabled is false, options is not
     // evaluated (short-circuit) — so option changes only re-run when active.
@@ -243,17 +276,17 @@ export const createGeolocationWatcher = (
       clearWatch();
       if (optsOrFalse !== false) {
         watchId = navigator.geolocation.watchPosition(
-          res => {
-            setLocation(res.coords);
-            setError(null);
-          },
-          err => {
-            setError(err);
-          },
+          res =>
+            update(() => {
+              setLocation(res.coords);
+              setError(null);
+            }),
+          err => update(() => setError(err)),
           mergeOptions(optsOrFalse),
         );
       }
     },
+    { transparent: true },
   );
 
   onCleanup(clearWatch);

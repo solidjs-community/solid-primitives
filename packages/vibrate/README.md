@@ -32,6 +32,8 @@ pnpm add @solid-primitives/vibrate
 
 Returns `true` when the [Vibration API](https://developer.mozilla.org/en-US/docs/Web/API/Vibration_API) is available. Useful for conditionally rendering haptic UI or showing fallback content.
 
+It is a plain, non-reactive check. In a server-rendered app, don't read it while rendering: the server renders `false` and a supporting device reads `true` while hydrating, which breaks hydration. Read it in event handlers and effects, or gate rendering on `supported` from `createVibrate`/`createPulse`.
+
 ```tsx repl
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
@@ -118,6 +120,8 @@ stop();
 ## `createVibrate`
 
 A reactive primitive tied to the current reactive owner. Returns `{ vibrating, start, stop, supported }`. Cleans up automatically on owner disposal.
+
+`supported` is `false` on the server and while hydrating (matching what the server rendered), then `true` on a supporting device. In a server-rendered app, read it as a property (`v.supported`) in JSX so it updates once hydration settles; a destructured copy keeps the value it had when `createVibrate` ran. The same goes for `createPulse`.
 
 ```tsx repl
 import { render } from "@solidjs/web";

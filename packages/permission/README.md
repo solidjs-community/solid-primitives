@@ -64,6 +64,8 @@ const notifs = createPermission("notifications");
 
 On the server, `createPermission` returns a static `() => "unknown"` accessor. No query is made and no listeners are registered.
 
+When hydrating a server-rendered page, `permission()` keeps reading `"unknown"`, as the server rendered it, until hydration has finished (including streamed `<Loading>` boundaries), even if the query resolved earlier. It then switches to the queried state.
+
 ### Reactive usage example
 
 ```tsx
