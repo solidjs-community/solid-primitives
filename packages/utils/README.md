@@ -172,7 +172,7 @@ setCursor("b"); // a signal write in the browser, a plain assignment on the serv
 
 Server stub for an accessor whose value only exists in the browser: a GPS fix, media metadata, the first message of a live connection. On the client such an accessor throws `NotReadyError` until the value arrives. On the server, use `readClientOnly` as the accessor instead.
 
-It suspends the way Solid's `ssrSource: "client"` sources do. Inside `<Loading>`, the boundary renders its fallback in both `renderToString` and `renderToStream`, and the client renders the value after hydration. A memo derived from it stays pending too, including one created in the component body and only read inside the boundary. Read outside any `<Loading>`, Solid throws `ASYNC_OUTSIDE_LOADING_BOUNDARY`.
+It suspends the way Solid's `ssrSource: "client"` sources do. Inside `<Loading>`, the boundary renders its fallback in both `renderToString` and `renderToStream`, and the client renders the value after hydration. A memo derived from it stays pending too, including one created in the component body and only read inside the boundary. Read outside any `<Loading>` from JSX or a memo, Solid throws `ASYNC_OUTSIDE_LOADING_BOUNDARY`. Server effects and memos with a `loadingValue` skip that check, so read it from JSX or a plain memo inside `<Loading>`.
 
 Don't throw `new NotReadyError("message")` on the server: the argument is the pending _source_, not a message, and the server renderer calls `.then` on it (`error.source?.then is not a function`).
 

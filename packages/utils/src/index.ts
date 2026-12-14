@@ -363,8 +363,9 @@ let clientOnlySource: unknown;
  * It suspends the way Solid's `ssrSource: "client"` sources do. Inside `<Loading>`, the boundary
  * renders its fallback and hands the position to the client, which renders the real value after
  * hydration. A memo derived from it stays pending, even when it's created outside the boundary
- * and only read inside it. Read outside any `<Loading>`, Solid throws
- * `ASYNC_OUTSIDE_LOADING_BOUNDARY`.
+ * and only read inside it. Read outside any `<Loading>` from JSX or a memo, Solid throws
+ * `ASYNC_OUTSIDE_LOADING_BOUNDARY`. Server effects and memos with a `loadingValue` skip that
+ * check, so read it from JSX or a plain memo inside `<Loading>`.
  *
  * Don't throw `new NotReadyError("some message")` on the server instead: the argument is the
  * pending *source*, not a message, and the server renderer calls `.then` on it.
