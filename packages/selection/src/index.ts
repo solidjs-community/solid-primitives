@@ -1,6 +1,17 @@
-import { type Accessor, createEffect, createSignal, onCleanup, type Setter } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createSignal,
+  isHydrating,
+  onCleanup,
+  type Setter,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
-import { INTERNAL_OPTIONS } from "@solid-primitives/utils";
+import {
+  createHydrationEndTracker,
+  createHydrationSettled,
+  INTERNAL_OPTIONS,
+} from "@solid-primitives/utils";
 
 export type HTMLSelection = [node: HTMLElement | null, start: number, end: number];
 
@@ -41,7 +52,7 @@ const getRangeArgs = (offset: number, texts: Node[]): [node: Node | null, offset
 export const createSelection = (): [Accessor<HTMLSelection>, Setter<HTMLSelection>] => {
   if (isServer) {
     return [
-      () => [null, NaN, NaN],
+      () => [null, NaN, NaN], // keep in sync with `selection` below
       sel => (typeof sel === "function" ? (sel as any)([null, NaN, NaN]) : sel),
     ];
   }
@@ -102,6 +113,22 @@ export const createSelection = (): [Accessor<HTMLSelection>, Setter<HTMLSelectio
         }
       }
     },
+    // Client-only: the server creates no nodes, so this effect must take no hydration id (#1181).
+    { transparent: true },
   );
-  return [getSelection, setSelected];
+  // The server can't know the document's selection and renders [null, NaN, NaN]. A selection made
+  // before hydration (an autofocused input, a user clicking into the server-rendered page) must
+  // not be read while hydrating, or the claimed DOM keeps the server's text for good (#1181).
+  // `settled()` is tracked, so readers re-run once hydration settles; `isHydrating()` covers a
+  // selection created outside hydration (`settled()` is always true there), whose readers re-run
+  // when hydration ends.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  const selection: Accessor<HTMLSelection> = () => {
+    const value = getSelection();
+    if (settled() && !isHydrating()) return value;
+    if (isHydrating()) trackHydrationEnd();
+    return [null, NaN, NaN];
+  };
+  return [selection, setSelected];
 };

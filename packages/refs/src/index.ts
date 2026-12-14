@@ -99,8 +99,13 @@ export type ResolveChildrenReturn<T extends object> = Accessor<T | T[] | null> &
  * ```ts
  * Accessor<T | T[] | null> & { toArray: () => T[] }
  * ```
+ * On the server the resolved items are compiled JSX objects, not DOM elements: in server-rendered
+ * apps, don't render values read from their properties (e.g. `localName`) until hydration has
+ * settled, or the hydrated DOM keeps the server's `undefined`.
+ *
  * @example
  * ```tsx
+ * // client-rendered app
  * function Button(props: ParentProps) {
  *   const children = resolveElements(() => props.children)
  *   return <For each={children.toArray()}>
@@ -173,8 +178,13 @@ export function getFirstChild<T extends object>(
  * ```ts
  * Accessor<T | null>
  * ```
+ * On the server the resolved item is a compiled JSX object, not a DOM element: in server-rendered
+ * apps, don't render values read from its properties (e.g. `localName`) until hydration has
+ * settled, or the hydrated DOM keeps the server's `undefined`.
+ *
  * @example
  * ```tsx
+ * // client-rendered app
  * function Button(props: ParentProps) {
  *  const child = resolveFirst(() => props.children)
  *  return <div>{child()?.localName}: {child()}</div>
@@ -214,12 +224,12 @@ export function resolveFirst(
  * ```
  */
 export function Refs(props: { ref: Ref<Element[]>; children: JSX.Element }): JSX.Element {
-  if (isServer) {
-    return props.children;
-  }
+  // Shared: the server resolves the children too, so both sides create the same nodes and the
+  // children keep their hydration ids (#1181).
+  const resolved = children(() => props.children);
+  if (isServer) return resolved as unknown as JSX.Element;
 
-  const cb = props.ref as (els: Element[]) => void,
-    resolved = children(() => props.children);
+  const cb = props.ref as (els: Element[]) => void;
 
   let prev: Element[] = [];
 
@@ -229,6 +239,8 @@ export function Refs(props: { ref: Ref<Element[]>; children: JSX.Element }): JSX
       if (!arrayEquals(prev, els)) cb(els);
       prev = els;
     },
+    // Client-only: the server creates no such node, so it must take no hydration id (#1181).
+    { transparent: true },
   );
   onCleanup(() => prev.length && cb([]));
 
@@ -248,12 +260,12 @@ export function Refs(props: { ref: Ref<Element[]>; children: JSX.Element }): JSX
  * ```
  */
 export function Ref(props: { ref: Ref<Element | undefined>; children: JSX.Element }): JSX.Element {
-  if (isServer) {
-    return props.children;
-  }
+  // Shared: the server resolves the children too, so both sides create the same nodes and the
+  // children keep their hydration ids (#1181).
+  const resolved = children(() => props.children);
+  if (isServer) return resolved as unknown as JSX.Element;
 
-  const cb = props.ref as (el: Element | undefined) => void,
-    resolved = children(() => props.children);
+  const cb = props.ref as (el: Element | undefined) => void;
 
   let prev: Element | undefined;
 
@@ -263,6 +275,8 @@ export function Ref(props: { ref: Ref<Element | undefined>; children: JSX.Elemen
       if (el !== prev) cb(el);
       prev = el;
     },
+    // Client-only: the server creates no such node, so it must take no hydration id (#1181).
+    { transparent: true },
   );
 
   onCleanup(() => prev && cb(undefined));
