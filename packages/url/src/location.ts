@@ -1,9 +1,17 @@
 import { makeEventListener } from "@solid-primitives/event-listener";
 import { createHydratableSingletonRoot } from "@solid-primitives/rootless";
 import { createStaticStore } from "@solid-primitives/static-store";
-import { accessWith, entries, noop, tryOnCleanup } from "@solid-primitives/utils";
+import {
+  accessWith,
+  createHydrationEndTracker,
+  createHydrationSettled,
+  entries,
+  noop,
+  tryOnCleanup,
+} from "@solid-primitives/utils";
 import { pick } from "@solid-primitives/utils/immutable";
 import { getRequestEvent, isServer } from "@solidjs/web";
+import { isHydrating } from "solid-js";
 import type { SetterValue } from "./common.ts";
 
 export type LocationState = {
@@ -159,6 +167,31 @@ export function createLocationState(fallback?: LocationFallbackInit): [
   historyStateListeners.add(updateState);
   tryOnCleanup(() => historyStateListeners.delete(updateState));
 
+  // A request URL never carries the #hash, so the server rendered the location without it. Solid
+  // doesn't patch values that differ while hydrating, so `hash` and `href` read the hash-less
+  // location until hydration settles (#1181). `settled()` is tracked, so readers re-run with the
+  // live value once it flips. Created outside hydration (e.g. in a module-level root), `settled()`
+  // is always true, so `isHydrating()` covers reads made while hydrating, and the hydration-end
+  // tracker re-runs those readers once hydration ends.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  const serveServerValue = (): boolean => {
+    if (settled() && !isHydrating()) return false;
+    if (isHydrating()) trackHydrationEnd();
+    return true;
+  };
+  const view = {} as LocationState;
+  for (const key of LOCATION_FIELDS) {
+    Object.defineProperty(view, key, {
+      enumerable: true,
+      get: () => {
+        if (key === "hash" && serveServerValue()) return "";
+        if (key === "href" && serveServerValue()) return state.href.replace(/#.*$/, "");
+        return state[key];
+      },
+    });
+  }
+
   const setter = (
     method: UpdateLocationMethod,
     a: WritableLocationFields | SetterValue<LocationState, LocationSetterRecord>,
@@ -182,7 +215,7 @@ export function createLocationState(fallback?: LocationFallbackInit): [
   };
 
   return [
-    state,
+    view,
     {
       push: setter.bind(void 0, "push"),
       replace: setter.bind(void 0, "replace"),

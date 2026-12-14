@@ -119,6 +119,8 @@ Returns independent reactive signals for online status and all [Network Informat
 
 Network Information API properties (`downlink`, `effectiveType`, etc.) are `undefined` in browsers that don't support the API (Firefox, Safari). Always guard on the value before branching on it.
 
+The server can't know the network state, so it returns `online: true` and `undefined` for the other properties. In a server-rendered app the client returns those same values while hydrating, so the hydrated page matches the server's, then switches to the live values once hydration settles.
+
 ```ts
 import { createNetworkInformation } from "@solid-primitives/connectivity";
 

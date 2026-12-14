@@ -1,7 +1,13 @@
 import { makeEventListener } from "@solid-primitives/event-listener";
 import { createHydratableSingletonRoot } from "@solid-primitives/rootless";
-import { createHydratableSignal, trueFn, noop } from "@solid-primitives/utils";
-import { createSignal, type Accessor } from "solid-js";
+import {
+  createHydratableSignal,
+  createHydrationEndTracker,
+  createHydrationSettled,
+  trueFn,
+  noop,
+} from "@solid-primitives/utils";
+import { createSignal, isHydrating, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 
 // --- Types ---
@@ -173,6 +179,10 @@ const SERVER_NETWORK: NetworkInformationReturn = {
  * don't support the API (Firefox, Safari). Use alongside `<Show>` guards when
  * branching on specific values.
  *
+ * The server can't know the network state, so it returns `online: true` and `undefined` for the
+ * rest. While hydrating, the client returns the same values, then the live ones once hydration
+ * settles.
+ *
  * @returns object of independent signal accessors for each network property
  * @example
  * const { online, effectiveType, saveData } = createNetworkInformation();
@@ -207,7 +217,32 @@ export function createNetworkInformation(): NetworkInformationReturn {
     setType(state.type);
   });
 
-  return { online, downlink, downlinkMax, effectiveType, rtt, saveData, type };
+  // The server rendered SERVER_NETWORK's values; Solid doesn't patch values that differ while
+  // hydrating, so read those until hydration settles (#1181). `settled()` is tracked, so readers
+  // re-run with the live value once it flips. Created outside hydration (e.g. in a module-level
+  // root), `settled()` is always true, so `isHydrating()` covers reads made while hydrating, and
+  // the hydration-end tracker re-runs those readers once hydration ends.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  const serveServerValue = (): boolean => {
+    if (settled() && !isHydrating()) return false;
+    if (isHydrating()) trackHydrationEnd();
+    return true;
+  };
+  const gate =
+    <T>(live: Accessor<T>, server: Accessor<T>): Accessor<T> =>
+    () =>
+      serveServerValue() ? server() : live();
+
+  return {
+    online: gate(online, SERVER_NETWORK.online),
+    downlink: gate(downlink, SERVER_NETWORK.downlink),
+    downlinkMax: gate(downlinkMax, SERVER_NETWORK.downlinkMax),
+    effectiveType: gate(effectiveType, SERVER_NETWORK.effectiveType),
+    rtt: gate(rtt, SERVER_NETWORK.rtt),
+    saveData: gate(saveData, SERVER_NETWORK.saveData),
+    type: gate(type, SERVER_NETWORK.type),
+  };
 }
 
 // --- Singletons ---

@@ -1,6 +1,6 @@
-import { createSignal, onCleanup, type Accessor } from "solid-js";
+import { createSignal, isHydrating, onCleanup, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { noop } from "@solid-primitives/utils";
+import { createHydrationEndTracker, createHydrationSettled, noop } from "@solid-primitives/utils";
 
 export type OrientationType =
   | "landscape-primary"
@@ -79,7 +79,8 @@ export function makeOrientation(onChange: (state: OrientationState) => void): Vo
  *
  * Returns reactive signals for `angle` (degrees: 0, 90, 180, 270) and `type`
  * (e.g. `"portrait-primary"`). On the server, returns static defaults
- * (`angle: 0`, `type: "portrait-primary"`).
+ * (`angle: 0`, `type: "portrait-primary"`). While hydrating, the client returns the same
+ * defaults, then switches to the live orientation once hydration settles.
  *
  * @returns object with `angle` and `type` signal accessors
  *
@@ -117,5 +118,22 @@ export function createOrientation(): {
 
   onCleanup(cleanup);
 
-  return { angle, type };
+  // The server can't know the orientation and rendered the defaults; Solid doesn't patch values
+  // that differ while hydrating, so read the defaults until hydration settles (#1181).
+  // `settled()` is tracked, so readers re-run with the live value once it flips. A primitive
+  // created outside hydration (e.g. in a module-level root) has a `settled()` that is always
+  // true, so `isHydrating()` covers reads made while hydrating, and the hydration-end tracker
+  // re-runs those readers once hydration ends.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  const serverValueWhileHydrating = (): boolean => {
+    if (settled() && !isHydrating()) return false;
+    if (isHydrating()) trackHydrationEnd();
+    return true;
+  };
+
+  return {
+    angle: () => (serverValueWhileHydrating() ? DEFAULT_STATE.angle : angle()),
+    type: () => (serverValueWhileHydrating() ? DEFAULT_STATE.type : type()),
+  };
 }

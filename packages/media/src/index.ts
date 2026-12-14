@@ -128,10 +128,20 @@ export function createBreakpoints<T extends Breakpoints>(
   breakpoints: T,
   options: BreakpointOptions<T> = {},
 ): Matches<T> {
-  const fallback = Object.defineProperty(
-    options.fallbackState ?? getEmptyMatchesFromBreakpoints(breakpoints),
-    "key",
-    { enumerable: false, get: () => Object.keys(breakpoints).pop() },
+  // `key` names the last matching breakpoint, from the same state on every side: the server's
+  // fallback, the hydrating client's (which starts from that fallback), and the live store. A
+  // server `key` computed any other way leaves the hydrated page showing it, because Solid
+  // doesn't patch text that differs while hydrating (#1181). Copied so that defining `key`
+  // doesn't mutate the caller's `fallbackState`.
+  const withKey = <M extends Matches<T>>(matches: M): M =>
+    Object.defineProperty(matches, "key", {
+      enumerable: false,
+      get: () => Object.keys(matches).findLast(token => matches[token]) as keyof T,
+    });
+  const fallback = withKey(
+    options.fallbackState
+      ? ({ ...options.fallbackState } as Matches<T>)
+      : getEmptyMatchesFromBreakpoints(breakpoints),
   );
 
   const { mediaFeature = "min-width", watchChange = true } = options;
@@ -162,10 +172,7 @@ export function createBreakpoints<T extends Breakpoints>(
         setMatches(token, e.matches as any),
       );
 
-  return Object.defineProperty(matches, "key", {
-    enumerable: false,
-    get: () => Object.keys(matches).findLast(token => matches[token]) as keyof T,
-  });
+  return withKey(matches);
 }
 
 /**

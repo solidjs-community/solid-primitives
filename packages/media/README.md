@@ -196,6 +196,8 @@ const moduleSize = () =>
   })[matches.key];
 ```
 
+`key` is `undefined` when no breakpoint matches. On the server, and on the client while hydrating, it is computed the same way from the `fallbackState` (with the default all-`false` state, that's `undefined`), so the hydrated page matches the server-rendered one.
+
 This can be very helpful for things like the `mapHeight` option in [`createMasonry`](https://primitives.solidjs.community/package/masonry#createMasonry).
 
 > **Warning** for this feature to work, the breakpoints needs to be ordered from small to large. If you cannot ensure this, use the `sortBreakpoints` helper.

@@ -1,0 +1,71 @@
+import { afterEach, beforeAll, afterAll, describe, expect, it, vi } from "vitest";
+import { flush } from "solid-js";
+import {
+  renderHydrationRoundTrip,
+  type HydrationRoundTripResult,
+} from "../../../scripts/test-utils/hydration-harness.ts";
+import { stubAnimationFrames } from "../../../scripts/test-utils/animation-frames.ts";
+
+// jsdom has no matchMedia. Stub one where the `sm` and `lg` breakpoints match; tests share a
+// worker (isolate: false), so restore the previous one afterwards.
+let matching: string[] = [];
+const original = window.matchMedia;
+beforeAll(() => {
+  window.matchMedia = ((query: string) =>
+    Object.assign(new EventTarget(), {
+      query,
+      media: query,
+      matches: matching.some(width => query.includes(width)),
+    })) as any;
+});
+afterAll(() => {
+  window.matchMedia = original;
+});
+
+let result: HydrationRoundTripResult | undefined;
+afterEach(() => {
+  result?.cleanup();
+  result = undefined;
+  vi.unstubAllGlobals();
+  delete (globalThis as any).__breakpointKey;
+});
+
+const app = (options = "") => `
+import { untrack } from "solid-js";
+import { createBreakpoints } from "@solid-primitives/media";
+export default function App() {
+  const matches = createBreakpoints({ sm: "640px", lg: "1024px", xl: "1280px" }${options});
+  (globalThis as any).__breakpointKey = untrack(() => String(matches.key));
+  return <><b id="key">{String(matches.key)}</b><p ref={el => { el.dataset.bound = "yes"; }}>after</p></>;
+}
+`;
+
+// The server can't match media queries: it renders the fallback state, and `key` must name the
+// last breakpoint that state matches, as the hydrating client computes it from the same state.
+// Otherwise the hydrated page keeps the server's `key` text (#1181).
+describe("createBreakpoints hydration: matches.key", () => {
+  it.each([
+    ["the default fallback", "", ["640px", "1024px"], "undefined", "lg"],
+    ["the default fallback, nothing matching", "", [], "undefined", "undefined"],
+    [
+      "a fallbackState",
+      `, { fallbackState: { sm: true, lg: false, xl: false } }`,
+      ["640px", "1024px", "1280px"],
+      "sm",
+      "xl",
+    ],
+  ])("%s", async (_, options, media, serverKey, clientKey) => {
+    matching = media as string[];
+    const frames = stubAnimationFrames();
+    result = await renderHydrationRoundTrip(app(options as string), import.meta.dirname);
+    expect(result.consoleMessages).toEqual([]);
+    expect(result.container.querySelector("p")?.dataset.bound).toBe("yes");
+    expect(result.html).toContain(`>${serverKey}</b>`);
+    expect((globalThis as any).__breakpointKey).toBe(serverKey);
+    expect(result.container.querySelector("#key")!.textContent).toBe(serverKey);
+    // The live media state is applied in the frame after hydration.
+    await frames.flush();
+    flush();
+    expect(result.container.querySelector("#key")!.textContent).toBe(clientKey);
+  });
+});
