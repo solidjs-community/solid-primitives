@@ -89,6 +89,10 @@ import { mutationObserver } from "@solid-primitives/mutation-observer";
 
 The observer is created when `mutationObserver(...)` is evaluated and disconnects with the surrounding owner, so a single value can be used as the `ref` of several elements.
 
+### Server rendering
+
+On the server `createMutationObserver` creates nothing: `add`, `start` and `stop` do nothing, `instance` is `undefined` and `isSupported` is `false`. On the client `isSupported` is `true`, so don't branch what you render on it, or the hydrating client renders something different from the server's HTML.
+
 ### Types
 
 ```ts

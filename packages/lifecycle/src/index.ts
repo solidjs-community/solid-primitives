@@ -1,6 +1,7 @@
 import { type Accessor, createSignal, getObserver, getOwner, onCleanup, onSettled } from "solid-js";
 import { sharedConfig } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
+import { onClientSettled } from "@solid-primitives/utils";
 
 /**
  * @returns a signal accessor that will return a `false` initially,
@@ -17,9 +18,16 @@ import { isServer } from "@solidjs/web";
 export function createIsMounted(): Accessor<boolean> {
   if (isServer) return () => false;
   const [isMounted, setIsMounted] = createSignal(false);
-  onSettled(() => {
+  const mount = () => {
     setIsMounted(true);
-  });
+  };
+  // While hydrating, `onSettled` under an owner takes a hydration id the server stub never took,
+  // shifting the ids of everything rendered after it in the same computation; `onClientSettled`
+  // is the same hook, transparent (#1181). Outside hydration ids don't matter, and `onSettled`
+  // also works inside `createTrackedEffect`/`onSettled` callbacks, where `onClientSettled`
+  // (an effect) can't be created.
+  if (sharedConfig.hydrating) onClientSettled(mount);
+  else onSettled(mount);
   return isMounted;
 }
 

@@ -31,7 +31,7 @@ pnpm add @solid-primitives/lifecycle
 
 Returns a boolean signal indicating whether the component is mounted or not.
 
-It's a simple wrapper around `createSignal` and `onSettled`,
+It's a simple wrapper around `createSignal` and `onSettled` (while hydrating, `onClientSettled` from `@solid-primitives/utils`, which takes no hydration id, so it doesn't shift the ids of the elements rendered after it),
 but it can make your code feel more declarative - especially when used with `createMemo`.
 
 ```tsx repl

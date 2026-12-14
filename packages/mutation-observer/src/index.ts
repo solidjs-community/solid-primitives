@@ -1,7 +1,12 @@
-// @ts-expect-error createOwner is exported at runtime but missing from the solid-js 2.0.0 types
-import { createOwner, onCleanup, onSettled } from "solid-js";
+import { onCleanup } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, asArray, type MaybeAccessor } from "@solid-primitives/utils";
+import {
+  access,
+  asArray,
+  noop,
+  onClientSettled,
+  type MaybeAccessor,
+} from "@solid-primitives/utils";
 
 export type MutationObserverAdd = (
   target: Node,
@@ -13,7 +18,9 @@ export type MutationObserverReturn = [
   rest: {
     start: VoidFunction;
     stop: VoidFunction;
+    /** `undefined` on the server. */
     instance: MutationObserver;
+    /** `false` on the server, `true` on the client: don't branch rendering on it (it would break hydration). */
     isSupported: boolean;
   },
 ];
@@ -67,8 +74,20 @@ export function createMutationObserver(
   b: MutationObserverInit | MutationCallback,
   c?: MutationCallback,
 ): MutationObserverReturn {
+  // Server stub: no reactive nodes, so the client's (transparent) settle hook has nothing to
+  // match and nothing rendered after it shifts hydration ids (#1181).
+  if (isServer)
+    return [
+      noop,
+      {
+        start: noop,
+        stop: noop,
+        instance: undefined as unknown as MutationObserver,
+        isSupported: false,
+      },
+    ];
+
   let defaultOptions: MutationObserverInit, callback: MutationCallback;
-  const isSupported = !isServer;
   if (typeof b === "function") {
     defaultOptions = {};
     callback = b;
@@ -76,34 +95,22 @@ export function createMutationObserver(
     defaultOptions = b;
     callback = c as MutationCallback;
   }
-  const instance = isSupported ? new MutationObserver(callback) : undefined;
+  const instance = new MutationObserver(callback);
   const add: MutationObserverAdd = (el, options) =>
-    instance?.observe(el, access(options) ?? defaultOptions);
+    instance.observe(el, access(options) ?? defaultOptions);
   const start = () => {
-    if (!isSupported) return;
     asArray(access(initial)).forEach(item => {
       item instanceof Node ? add(item, defaultOptions) : add(item[0], item[1]);
     });
   };
-  const stop = () => instance?.disconnect();
+  const stop = () => instance.disconnect();
 
-  if (isSupported) {
-    onSettled(start);
-    onCleanup(stop);
-  } else {
-    // Match the client's onSettled owner so later siblings keep the same hydration ids.
-    createOwner();
-  }
+  // `onClientSettled` is a transparent `onSettled`: the server never creates it, so it must take
+  // no hydration id here (#1181).
+  onClientSettled(start);
+  onCleanup(stop);
 
-  return [
-    add,
-    {
-      start,
-      stop,
-      instance: instance as MutationObserver,
-      isSupported,
-    },
-  ];
+  return [add, { start, stop, instance, isSupported: true }];
 }
 
 /**

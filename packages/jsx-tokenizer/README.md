@@ -370,6 +370,7 @@ render(() => <Demo />, document.getElementById("app")!);
 Token data is available on the `data` property of the token.
 
 ```tsx
+import { children } from "solid-js";
 import { resolveTokens } from "@solid-primitives/jsx-tokenizer";
 
 const tokens = resolveTokens(tokenizer, () => props.children);
@@ -383,9 +384,13 @@ createEffect(
   },
 );
 
-// the return value of resolveTokens can be used in JSX (will render the fallback JSX Elements)
+// the return value of resolveTokens can be rendered (will render the fallback JSX Elements);
+// resolve it with `children()` first so it hydrates (see the note below)
+const els = children(() => tokens());
 return <>{els()}</>;
 ```
+
+> **Note:** in a server-rendered app, resolve the tokens with Solid's `children()` before inserting them into JSX, as above. Inserting `tokens()` directly renders each token's fallback inside the insert, which the server and the hydrating client do under different owners: the fallbacks get different hydration ids, so the client creates detached copies and the server-rendered ones stay inert. `children()` renders them inside its own memo on both sides. Rendering from `token.data` needs nothing extra.
 
 ### Resolve JSX Elements with `resolveTokens`
 
@@ -394,6 +399,7 @@ If you want to resolve the JSX Elements as well, you can pass `{ includeJSXEleme
 Use [`isToken`](#istoken) to validate if a value is a token created by the corresponding jsx-tokenizer.
 
 ```tsx
+import { children } from "solid-js";
 import { resolveTokens, isToken } from "@solid-primitives/jsx-tokenizer";
 
 const els = resolveTokens(tokenizer, () => props.children, {
@@ -415,8 +421,9 @@ createEffect(
   },
 );
 
-// the return value of resolveTokens can be used in JSX
-return <>{els()}</>;
+// the return value of resolveTokens can be rendered (resolve it with `children()` first, see above)
+const resolved = children(() => els());
+return <>{resolved()}</>;
 ```
 
 ### Resolve multiple tokenizers
