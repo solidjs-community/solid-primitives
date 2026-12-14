@@ -202,4 +202,102 @@ describe("intersection-observer hydration: values read during render", () => {
       },
       import.meta.dirname,
     ));
+
+  // A streamed <Loading> boundary can still be hydrating after the observer first reports. Until
+  // hydration settles, reads must keep returning the server's `false`, then switch to the live
+  // value. `holdHydration` keeps hydration in progress, as a pending boundary does.
+  const held = (fixture: { imports: string; setup: string; body: string }) => async () => {
+    try {
+      await expectPrimitiveHydrates(
+        {
+          imports: `import { Show, createSignal, sharedConfig } from "solid-js";\n${fixture.imports}`,
+          setup: `(globalThis as any).__releaseHydration = (sharedConfig as any).holdHydration?.();
+  ${fixture.setup}`,
+          body: fixture.body,
+          inspect: container => {
+            reportAllVisible();
+            expect(container.querySelector("#value")!.textContent).toBe("hidden");
+            (globalThis as any).__releaseHydration();
+            delete (globalThis as any).__releaseHydration;
+            flush();
+            expect(container.querySelector("#value")!.textContent).toBe("visible");
+          },
+        },
+        import.meta.dirname,
+      );
+    } finally {
+      // Never leave hydration held for the rest of the worker (isolate: false).
+      (globalThis as any).__releaseHydration?.();
+      delete (globalThis as any).__releaseHydration;
+    }
+  };
+
+  it(
+    "isVisible keeps the server's value until hydration settles, even once reported",
+    held({
+      imports,
+      setup: `const [els, setEls] = createSignal<Element[]>([]);
+  let el: HTMLDivElement | undefined;
+  const [, isVisible] = createIntersectionObserver(els);`,
+      body: `<div ref={e => { el = e; setEls([e]); }}>target</div>
+      <Show when={!!el && isVisible(el)} fallback={<b id="value">hidden</b>}><b id="value">visible</b></Show>`,
+    }),
+  );
+
+  it(
+    "createVisibilityObserver keeps the server's value until hydration settles, even once reported",
+    held({
+      imports,
+      setup: `const [el, setEl] = createSignal<HTMLDivElement>();
+  const visible = createVisibilityObserver(el);`,
+      body: `<div ref={setEl}>target</div>
+      <Show when={visible()} fallback={<b id="value">hidden</b>}><b id="value">visible</b></Show>`,
+    }),
+  );
+
+  // An observer created outside hydration (a module-level root runs before hydrate()) has no
+  // hydration to wait for, so its `createHydrationSettled()` is always true. Reads made while
+  // hydrating must still return the server's `false`, then update on the observer's report.
+  const moduleLevel = (moduleCode: string, body: string) => () =>
+    expectPrimitiveHydrates(
+      {
+        imports: `import { Loading, Show, createRoot, createSignal } from "solid-js";
+${imports}
+${moduleCode}`,
+        setup: ``,
+        body: `${body}`,
+        inspect: container => {
+          expect(container.querySelector("#fallback")).toBeNull();
+          expect(container.querySelector("#value")!.textContent).toBe("hidden");
+          reportAllVisible();
+          expect(container.querySelector("#value")!.textContent).toBe("visible");
+        },
+      },
+      import.meta.dirname,
+    );
+
+  it(
+    "isVisible of an observer created before hydration reads false while hydrating",
+    moduleLevel(
+      `const [els, setEls] = createSignal<Element[]>([]);
+const [, isVisible] = createRoot(() => createIntersectionObserver(els));
+let el: HTMLDivElement | undefined;`,
+      `<div ref={e => { el = e; setEls([e]); }}>target</div>
+      <Loading fallback={<i id="fallback">loading</i>}>
+        <Show when={!!el && isVisible(el)} fallback={<b id="value">hidden</b>}><b id="value">visible</b></Show>
+      </Loading>`,
+    ),
+  );
+
+  it(
+    "createVisibilityObserver created before hydration reads false while hydrating",
+    moduleLevel(
+      `const [el, setEl] = createSignal<HTMLDivElement>();
+const visible = createRoot(() => createVisibilityObserver(el));`,
+      `<div ref={setEl}>target</div>
+      <Loading fallback={<i id="fallback">loading</i>}>
+        <Show when={visible()} fallback={<b id="value">hidden</b>}><b id="value">visible</b></Show>
+      </Loading>`,
+    ),
+  );
 });
