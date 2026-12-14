@@ -242,7 +242,7 @@ function createWorkerPool<T extends Record<string, Function>>(
 
 ### `createWorkerQuery`
 
-A reactive async query that re-runs whenever reactive inputs inside `fn` change. Built on Solid's async `createMemo`, so it integrates with `<Loading>` for suspense-aware rendering. Returns `undefined` until the first resolution (on the server, always `undefined`).
+A reactive async query that re-runs whenever reactive inputs inside `fn` change. Built on Solid's async `createMemo`, so it integrates with `<Loading>` for suspense-aware rendering. Returns `undefined` until the first resolution (on the server, always `undefined`). While hydrating it reads `undefined` too, matching the server-rendered markup, and keeps reading `undefined` until the first result arrives instead of suspending. A rejection still reaches the nearest `<Errored>` boundary.
 
 ```tsx repl
 import { render } from "@solidjs/web";
@@ -441,6 +441,8 @@ All primitives are SSR-safe. On the server (`isServer === true`):
 | `createWorkerQuery`    | Returns `() => undefined`                                           |
 | `createReactiveWorker` | Returns stores initialised from schema values + `error: () => null` |
 | `workerScope`          | Safe to import; do not call on the server                           |
+
+While hydrating, the client reads the same values the server rendered: `createWorkerQuery` keeps returning `undefined` until its first result, rather than suspending.
 
 ---
 

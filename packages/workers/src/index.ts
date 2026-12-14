@@ -8,8 +8,16 @@
  *
  * @module
  */
-import { type Accessor, createMemo, onCleanup } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createMemo,
+  createSignal,
+  isHydrating,
+  onCleanup,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
+import { createHydrationEndTracker, createHydrationSettled } from "@solid-primitives/utils";
 import type {
   CancellablePromise,
   WorkerCallbacks,
@@ -200,10 +208,47 @@ export function createWorkerPool<T extends Record<string, Function>>(
 export function createWorkerQuery<T>(fn: () => Promise<T>): Accessor<T | undefined> {
   if (isServer) return () => undefined;
   let abort: (() => void) | undefined;
-  return createMemo(async () => {
-    abort?.();
-    const p = fn();
-    abort = typeof (p as any).abort === "function" ? (p as any).abort : undefined;
-    return p;
-  }) as Accessor<T | undefined>;
+  // Client-only (the server stub creates no nodes), so it's transparent: it takes no hydration
+  // id and doesn't shift the ids of whatever renders after it (#1181).
+  const query = createMemo(
+    async () => {
+      abort?.();
+      const p = fn();
+      abort = typeof (p as any).abort === "function" ? (p as any).abort : undefined;
+      return p;
+    },
+    { transparent: true },
+  ) as Accessor<T | undefined>;
+
+  // The server rendered `undefined`. Until hydration settles every read returns that (suspending
+  // instead would defer the root mount, or leave a <Loading> boundary's server markup unclaimed).
+  // `settled()` is tracked, so readers re-run once it flips; `isHydrating()` covers a query
+  // created outside hydration, whose `settled()` is always true. Once `undefined` has been served,
+  // keep serving it to every reader until the first result rather than going pending at settle.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  let servedServerValue = false;
+  // `ready` flips once the first result (or error) is in, so served readers switch straight to
+  // it. It's fed by an effect rather than by catching `query()`'s not-ready throw in the reader,
+  // which would leave the reader pending instead of re-running it. A rejection reaches the effect
+  // as a compute-phase error, so the `error` arm flips `ready` too: readers then call `query()`,
+  // which rethrows to their <Errored>. Handling it here also keeps the effect from logging it.
+  const [ready, setReady] = createSignal(false, { ownedWrite: true });
+  createEffect(
+    query,
+    { effect: () => void setReady(true), error: () => void setReady(true) },
+    {
+      transparent: true,
+    },
+  );
+  return () => {
+    if (!settled() || isHydrating()) {
+      if (isHydrating()) trackHydrationEnd();
+      servedServerValue = true;
+      ready();
+      return undefined;
+    }
+    if (servedServerValue && !ready()) return undefined;
+    return query();
+  };
 }

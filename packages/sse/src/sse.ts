@@ -1,7 +1,23 @@
-import { onCleanup, createSignal, createTrackedEffect, untrack, NotReadyError } from "solid-js";
+import {
+  onCleanup,
+  createSignal,
+  createTrackedEffect,
+  untrack,
+  NotReadyError,
+  isHydrating,
+} from "solid-js";
 import type { Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, type MaybeAccessor } from "@solid-primitives/utils";
+import {
+  access,
+  createHydrationEndTracker,
+  createHydrationSettled,
+  type MaybeAccessor,
+} from "@solid-primitives/utils";
+
+// `transparent` is honoured at runtime by createTrackedEffect, but its option type doesn't
+// declare it.
+type TrackedEffectOptions = Parameters<typeof createTrackedEffect>[1];
 
 /**
  * Named constants for the SSE connection state, mirroring the `EventSource`
@@ -263,17 +279,52 @@ export const createSSE = <T = string>(
 
   // Computed data signal: throws terminal error (→ Errored boundary) or
   // NotReadyError (→ Loading boundary) when not ready.
-  const [data] = createSignal<T>(() => {
-    const err = terminalError();
-    if (err !== undefined) throw err;
-    const val = rawData();
-    if (val === NOT_SET) throw new NotReadyError("SSE awaiting first message");
-    return val;
-  });
+  // Everything after the isServer guard is client-only (the server stub creates no nodes), so it
+  // is transparent: it takes no hydration id and doesn't shift the ids of whatever renders after
+  // it (#1181).
+  const [data] = createSignal<T>(
+    () => {
+      const err = terminalError();
+      if (err !== undefined) throw err;
+      const val = rawData();
+      if (val === NOT_SET) throw new NotReadyError("SSE awaiting first message");
+      return val;
+    },
+    { transparent: true },
+  );
 
   const [readyState, setReadyState] = createSignal<SSEReadyStateValue>(SSEReadyState.CONNECTING, {
     ownedWrite: true,
   });
+
+  // Solid doesn't patch text that differs while hydrating, so until hydration settles every read
+  // returns what the server stub rendered (CLOSED, and `initialValue` or pending), even when the
+  // connection has already moved on or a message has arrived. `settled()` is tracked, so readers
+  // re-run with the live values once it flips; `isHydrating()` covers a primitive created outside
+  // hydration (whose `settled()` is always true), whose readers re-run when hydration ends.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  const serveServerValue = () => {
+    if (settled() && !isHydrating()) return false;
+    if (isHydrating()) trackHydrationEnd();
+    return true;
+  };
+  const servedReadyState = (): SSEReadyStateValue => {
+    if (serveServerValue()) {
+      readyState();
+      return SSEReadyState.CLOSED;
+    }
+    return readyState();
+  };
+  const servedData = (): T => {
+    if (serveServerValue()) {
+      rawData();
+      terminalError();
+      if (options.initialValue !== undefined) return options.initialValue;
+      throw new NotReadyError("SSE awaiting first message");
+    }
+    return data();
+  };
 
   const reconnectConfig: SSEReconnectOptions =
     options.reconnect === true
@@ -371,19 +422,22 @@ export const createSSE = <T = string>(
   // redundant reconnect on the first pass.
   if (typeof url === "function") {
     let prevUrl = untrack(url);
-    createTrackedEffect(() => {
-      const resolvedUrl = url();
-      if (resolvedUrl !== prevUrl) {
-        prevUrl = resolvedUrl;
-        untrack(() => {
-          currentCleanup?.();
-          currentCleanup = undefined;
-          setRawData(NOT_SET);
-          setTerminalError(undefined);
-          connect(resolvedUrl);
-        });
-      }
-    });
+    createTrackedEffect(
+      () => {
+        const resolvedUrl = url();
+        if (resolvedUrl !== prevUrl) {
+          prevUrl = resolvedUrl;
+          untrack(() => {
+            currentCleanup?.();
+            currentCleanup = undefined;
+            setRawData(NOT_SET);
+            setTerminalError(undefined);
+            connect(resolvedUrl);
+          });
+        }
+      },
+      { transparent: true } as TrackedEffectOptions,
+    );
   }
 
   onCleanup(() => {
@@ -392,7 +446,7 @@ export const createSSE = <T = string>(
     currentCleanup = undefined;
   });
 
-  return { source, data, readyState, close, reconnect };
+  return { source, data: servedData, readyState: servedReadyState, close, reconnect };
 };
 
 /** Options for `makeSSEAsyncIterable` and `createSSEStream`. */
@@ -526,13 +580,32 @@ export const createSSEStream = <T = string>(
     ownedWrite: true,
   });
 
-  const [data] = createSignal<T>(() => {
-    const err = terminalError();
-    if (err !== undefined) throw err;
-    const val = rawData();
-    if (val === NOT_SET) throw new NotReadyError("SSE stream awaiting first message");
-    return val;
-  });
+  // Client-only (the server stub creates no nodes), so transparent: no hydration id (#1181).
+  const [data] = createSignal<T>(
+    () => {
+      const err = terminalError();
+      if (err !== undefined) throw err;
+      const val = rawData();
+      if (val === NOT_SET) throw new NotReadyError("SSE stream awaiting first message");
+      return val;
+    },
+    { transparent: true },
+  );
+
+  // The server rendered the pending state: keep it until hydration settles, even if a message
+  // has already arrived, so a streamed <Loading> boundary claims the fallback it was rendered
+  // with. See `servedData` in createSSE.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  const servedData = (): T => {
+    if (!settled() || isHydrating()) {
+      if (isHydrating()) trackHydrationEnd();
+      rawData();
+      terminalError();
+      throw new NotReadyError("SSE stream awaiting first message");
+    }
+    return data();
+  };
 
   let currentReturn: (() => void) | undefined;
 
@@ -560,19 +633,22 @@ export const createSSEStream = <T = string>(
 
   if (typeof url === "function") {
     let prevUrl = untrack(url);
-    createTrackedEffect(() => {
-      const resolvedUrl = url();
-      if (resolvedUrl !== prevUrl) {
-        prevUrl = resolvedUrl;
-        untrack(() => {
-          currentReturn?.();
-          currentReturn = undefined;
-          setRawData(NOT_SET);
-          setTerminalError(undefined);
-          startStream(resolvedUrl);
-        });
-      }
-    });
+    createTrackedEffect(
+      () => {
+        const resolvedUrl = url();
+        if (resolvedUrl !== prevUrl) {
+          prevUrl = resolvedUrl;
+          untrack(() => {
+            currentReturn?.();
+            currentReturn = undefined;
+            setRawData(NOT_SET);
+            setTerminalError(undefined);
+            startStream(resolvedUrl);
+          });
+        }
+      },
+      { transparent: true } as TrackedEffectOptions,
+    );
   }
 
   onCleanup(() => {
@@ -580,5 +656,5 @@ export const createSSEStream = <T = string>(
     currentReturn = undefined;
   });
 
-  return data;
+  return servedData;
 };

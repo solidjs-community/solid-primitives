@@ -253,6 +253,8 @@ Without `on`, `<Loading>` keeps showing stale content during revalidation. With 
 | `close`      | `VoidFunction`                           | Close the connection                                                                        |
 | `reconnect`  | `VoidFunction`                           | Force-close and reopen; resets `data` to pending                                            |
 
+On the server `readyState()` is `SSEReadyState.CLOSED` and `data()` is `initialValue` (or pending without one). While hydrating, the client reads those same values, so the server-rendered markup matches; once hydration settles they switch to the live connection state and the latest message. `createSSEStream` likewise stays pending until hydration settles.
+
 ### Initial value
 
 Provide `initialValue` to skip the pending state entirely — `data()` returns it immediately with no `<Loading>` fallback needed:

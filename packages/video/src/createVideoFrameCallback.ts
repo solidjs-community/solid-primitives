@@ -100,12 +100,18 @@ export const createVideoFrameCallback = (
   attach(untrack(el));
 
   let prevEl = untrack(el);
-  createEffect(el, nextEl => {
-    if (nextEl !== prevEl) {
-      prevEl = nextEl;
-      attach(nextEl);
-    }
-  });
+  // Client-only (the server stub creates no nodes), so it's transparent: it takes no hydration
+  // id and doesn't shift the ids of whatever renders after it (#1181).
+  createEffect(
+    el,
+    nextEl => {
+      if (nextEl !== prevEl) {
+        prevEl = nextEl;
+        attach(nextEl);
+      }
+    },
+    { transparent: true },
+  );
 
   const start = () => {
     active = true;
