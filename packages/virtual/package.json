@@ -41,6 +41,10 @@
     "import": {
       "@solid-primitives/source": "./src/index.tsx",
       "types": "./dist/index.d.ts",
+      "worker": "./dist/server/index.js",
+      "browser": "./dist/index.js",
+      "deno": "./dist/server/index.js",
+      "node": "./dist/server/index.js",
       "default": "./dist/index.js"
     }
   },

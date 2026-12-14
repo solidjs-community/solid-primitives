@@ -1,6 +1,8 @@
 import { describe, test, expect } from "vitest";
 import { renderToString } from "@solidjs/web";
+import { fileURLToPath } from "node:url";
 import { VirtualList } from "../src/index.jsx";
+import { runPublishedEntry } from "../../../scripts/test-utils/published-entry.ts";
 
 const TEST_LIST = Array.from({ length: 1000 }, (_, i) => i);
 
@@ -51,5 +53,30 @@ describe("variable and measured modes", () => {
     ));
     expect(str).toContain("height:10000px");
     expect(str).toContain('data-index="0"');
+  });
+});
+
+describe("published build", () => {
+  const packageDir = fileURLToPath(new URL("..", import.meta.url));
+  const render = `
+    import { renderToString } from "@solidjs/web";
+    import { VirtualList } from "@solid-primitives/virtual";
+    process.stdout.write(renderToString(() => VirtualList({
+      each: [0, 1, 2, 3],
+      rootHeight: 20,
+      rowHeight: 10,
+      children: item => "row-" + item(),
+    })));
+  `;
+
+  test("imports and renders on the server", () => {
+    const html = runPublishedEntry(packageDir, render);
+    expect(html).toContain("height:40px");
+    expect(html).toContain("row-0");
+    expect(html).toContain("row-1");
+  });
+
+  test.each(["solid", "worker", "deno"])("imports under the %s condition", condition => {
+    expect(runPublishedEntry(packageDir, render, [condition])).toContain("row-0");
   });
 });

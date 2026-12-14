@@ -1,4 +1,5 @@
 import { describe, expect, test } from "vitest";
+import { fileURLToPath } from "node:url";
 import { renderToString } from "@solidjs/web";
 import {
   makeFavicon,
@@ -13,6 +14,7 @@ import {
   createFaviconProgress,
   FaviconLink,
 } from "../src/index.js";
+import { runPublishedEntry } from "../../../scripts/test-utils/published-entry.ts";
 
 describe("SSR safety", () => {
   test("makeFavicon returns an inert controller", () => {
@@ -101,5 +103,27 @@ describe("SSR safety", () => {
       return <FaviconLink href={scheme.href()} />;
     });
     expect(html).toContain('href="/light.png"');
+  });
+});
+
+describe("published build", () => {
+  const packageDir = fileURLToPath(new URL("..", import.meta.url));
+  const render = `
+    import { renderToString } from "@solidjs/web";
+    import { FaviconLink, createFaviconScheme } from "@solid-primitives/favicon";
+    process.stdout.write(renderToString(() => {
+      const scheme = createFaviconScheme({ light: "/light.png", dark: "/dark.png" });
+      return FaviconLink({ href: scheme.href() });
+    }));
+  `;
+
+  test("imports and renders on the server", () => {
+    const html = runPublishedEntry(packageDir, render);
+    expect(html).toContain('rel="icon"');
+    expect(html).toContain('href="/light.png"');
+  });
+
+  test.each(["solid", "worker", "deno"])("imports under the %s condition", condition => {
+    expect(runPublishedEntry(packageDir, render, [condition])).toContain('href="/light.png"');
   });
 });

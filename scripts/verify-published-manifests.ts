@@ -21,6 +21,14 @@
 //   2. imports of any package the manifest does not declare as a dependency, peer dependency or
 //      optional dependency (e.g. dist importing `@solid-primitives/utils` while it is not a
 //      dependency). Consumers cannot resolve it under strict installs (pnpm, Yarn PnP).
+// It also guards the published `exports` map:
+//   3. every file an export condition points at must exist in the tarball (a `solid` condition
+//      pointing at a never-built `dist/index.jsx` broke every bundler that resolves it).
+//   4. a package whose DOM build calls `template(...)` (JSX creating DOM elements) must route the
+//      server conditions (`node`, `worker`, `deno`) to its `dist/server` build: the DOM build calls
+//      `template(...)` at module scope, which throws "Client-only API called on the server side"
+//      the moment the package is imported during SSR. The server build is produced by the second
+//      config in tsdown.config.ts for every package whose exports reference `./dist/server/`.
 // Comments are ignored, so JSDoc examples (`import x from "some-lib"`) are not reported.
 // Packages that still target Solid 1.x (peer `solid-js` ^1) are exempt from check 1.
 // See https://github.com/solidjs-community/solid-primitives/issues/1098.
@@ -44,11 +52,25 @@ const BAD_PROTOCOLS = ["catalog:", "workspace:"];
 // Solid 1.x subpaths that were removed or moved in Solid 2.0.
 const REMOVED_SOLID_SUBPATHS =
   /^solid-js\/(web|store|html|h|universal|jsx-runtime|jsx-dev-runtime)(\/|$)/;
+const SERVER_CONDITIONS = ["node", "worker", "deno"] as const;
+// a named import of `template` from the DOM runtime, i.e. output of a `generate: "dom"` JSX build
+const DOM_TEMPLATE_IMPORT = /\bimport\s*\{[^}]*\btemplate\b[^}]*\}\s*from\s*["']@solidjs\/web["']/;
 const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)["']([^"']+)["']/g;
 
 /** Removes block comments and whole-line `//` comments so JSDoc examples are not scanned as imports. */
 const stripComments = (code: string): string =>
   code.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^[ \t]*\/\/.*$/gm, "");
+
+/** Collects every `condition -> target` pair in an `exports` map (nested conditions flattened). */
+const exportTargets = (exports: unknown, condition = "default"): [string, string][] => {
+  if (typeof exports === "string") return [[condition, exports]];
+  if (Array.isArray(exports)) return exports.flatMap(item => exportTargets(item, condition));
+  if (exports && typeof exports === "object")
+    return Object.entries(exports).flatMap(([key, value]) =>
+      exportTargets(value, key.startsWith(".") ? condition : key),
+    );
+  return [];
+};
 
 /** Package name of a bare import specifier (`@scope/pkg/sub` -> `@scope/pkg`), or null if not a package import. */
 const packageNameOf = (specifier: string): string | null => {
@@ -92,6 +114,7 @@ try {
 const failures: string[] = [];
 const distFailures: string[] = [];
 const undeclaredFailures: string[] = [];
+const exportsFailures: string[] = [];
 
 // Solid 1.x packages are not checked until they are migrated (see scripts/utils/unmigrated-packages.ts)
 const checked = packed.filter(pkg => !isUnmigratedPackage(pkg.name));
@@ -115,7 +138,19 @@ for (const pkg of checked) {
   // Scan the built output that consumers actually install.
   const extractDir = fs.mkdtempSync(path.join(tmpDir, "extract-"));
   execFileSync("tar", ["-xzf", pkg.filename, "-C", extractDir]);
-  const distDir = path.join(extractDir, "package", "dist");
+  const packageDir = path.join(extractDir, "package");
+  const targets = exportTargets(manifest.exports);
+  for (const [condition, target] of targets) {
+    // `@solid-primitives/source` is a workspace-only condition; `src` is intentionally unpublished
+    if (condition === "@solid-primitives/source" || target.includes("*")) continue;
+    if (!fs.existsSync(path.join(packageDir, target))) {
+      exportsFailures.push(
+        `${pkg.name}@${pkg.version} exports condition "${condition}" points at "${target}", which is not in the package`,
+      );
+    }
+  }
+
+  const distDir = path.join(packageDir, "dist");
   if (!fs.existsSync(distDir)) continue;
 
   const declared = new Set([
@@ -127,9 +162,14 @@ for (const pkg of checked) {
   const solid1 = targetsSolid1(manifest);
   const reported = new Set<string>();
 
+  let domTemplateFile: string | undefined;
+
   for (const file of walk(distDir)) {
-    const rel = path.relative(path.join(extractDir, "package"), file);
+    const rel = path.relative(packageDir, file);
     const text = stripComments(fs.readFileSync(file, "utf8"));
+    if (!solid1 && !domTemplateFile && !rel.startsWith(`dist${path.sep}server${path.sep}`)) {
+      if (DOM_TEMPLATE_IMPORT.test(text)) domTemplateFile = rel;
+    }
     for (const [, specifier] of text.matchAll(IMPORT_SPECIFIER)) {
       if (!specifier) continue;
       const key = `${rel}\0${specifier}`;
@@ -149,6 +189,18 @@ for (const pkg of checked) {
           `${pkg.name}@${pkg.version} ${rel} imports "${specifier}", but "${dependency}" is not a dependency or peerDependency`,
         );
       }
+    }
+  }
+
+  if (domTemplateFile) {
+    const missing = SERVER_CONDITIONS.filter(
+      condition =>
+        !targets.some(([c, target]) => c === condition && target.startsWith("./dist/server/")),
+    );
+    if (missing.length > 0) {
+      exportsFailures.push(
+        `${pkg.name}@${pkg.version} ${domTemplateFile} is a DOM JSX build, but the exports conditions ${missing.map(c => `"${c}"`).join(", ")} do not point at a "./dist/server/" build`,
+      );
     }
   }
 }
@@ -182,9 +234,18 @@ if (undeclaredFailures.length > 0) {
   );
 }
 
+if (exportsFailures.length > 0) {
+  failed = true;
+  console.error("Broken `exports` maps:\n");
+  for (const f of exportsFailures) console.error(`  - ${f}`);
+  console.error(
+    '\nPoint every condition at a file the build emits. Packages with DOM JSX need "worker"/"deno"/"node" -> "./dist/server/index.js" (and "browser" -> "./dist/index.js" before "node"), see packages/virtual/package.json.\n',
+  );
+}
+
 fs.rmSync(tmpDir, { recursive: true, force: true });
 if (failed) process.exit(1);
 
 console.log(
-  `Verified ${checked.length} packed packages (${packed.length - checked.length} unmigrated skipped): no unresolved workspace protocols, no removed Solid subpaths, no undeclared imports in dist.`,
+  `Verified ${checked.length} packed packages (${packed.length - checked.length} unmigrated skipped): no unresolved workspace protocols, no removed Solid subpaths, no undeclared imports in dist, no broken exports maps.`,
 );
