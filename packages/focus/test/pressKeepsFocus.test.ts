@@ -88,4 +88,17 @@ describe("createPressKeepsFocus", () => {
     dispose();
     expect(fire(q("bold"), "pointerdown").defaultPrevented).toBe(false);
   });
+  it("attaches once when the same element is passed again", () => {
+    const q = setup();
+    const bar = q("bar");
+    const add = vi.spyOn(bar, "addEventListener");
+    const dispose = createRoot(d => {
+      const ref = createPressKeepsFocus();
+      ref(bar);
+      ref(bar);
+      return d;
+    });
+    expect(add).toHaveBeenCalledTimes(2); // pointerdown + mousedown
+    dispose();
+  });
 });
