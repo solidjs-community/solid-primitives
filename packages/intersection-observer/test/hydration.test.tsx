@@ -300,4 +300,52 @@ const visible = createRoot(() => createVisibilityObserver(el));`,
       </Loading>`,
     ),
   );
+
+  // Such an observer may already have reported before hydrate() (it watches an element that existed
+  // first), with no later report. Its readers must still switch to the live value once hydration
+  // ends. A detached element stands in for the server-rendered one the module observes.
+  const reportedBeforeHydration = (moduleCode: string, body: string) => async () => {
+    (globalThis as any).__ioReport = (el: Element) => {
+      observers.at(-1)!.callback([{ target: el, isIntersecting: true } as any], {} as any);
+    };
+    try {
+      await expectPrimitiveHydrates(
+        {
+          imports: `import { Show, createRoot, flush } from "solid-js";
+${imports}
+const probe = typeof document === "undefined" ? undefined : document.createElement("div");
+${moduleCode}
+flush();
+if (probe) (globalThis as any).__ioReport?.(probe);
+flush();`,
+          setup: ``,
+          body,
+          inspect: container => {
+            // No further reports: hydration ending alone must update the reader.
+            flush();
+            expect(container.querySelector("#value")!.textContent).toBe("visible");
+          },
+        },
+        import.meta.dirname,
+      );
+    } finally {
+      delete (globalThis as any).__ioReport;
+    }
+  };
+
+  it(
+    "isVisible of an observer that reported before hydration updates when hydration ends",
+    reportedBeforeHydration(
+      `const [, isVisible] = createRoot(() => createIntersectionObserver(() => (probe ? [probe] : [])));`,
+      `<Show when={!!probe && isVisible(probe)} fallback={<b id="value">hidden</b>}><b id="value">visible</b></Show>`,
+    ),
+  );
+
+  it(
+    "createVisibilityObserver that reported before hydration updates when hydration ends",
+    reportedBeforeHydration(
+      `const visible = createRoot(() => createVisibilityObserver(() => probe));`,
+      `<Show when={visible()} fallback={<b id="value">hidden</b>}><b id="value">visible</b></Show>`,
+    ),
+  );
 });

@@ -8,6 +8,7 @@ import {
   DEV,
   NotReadyError,
   isHydrating,
+  onHydrationEnd,
 } from "solid-js";
 import type { Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
@@ -18,6 +19,27 @@ import {
   handleDiffArray,
   createHydrationSettled,
 } from "@solid-primitives/utils";
+
+/**
+ * For a primitive created outside hydration (e.g. in a module-level root), `createHydrationSettled()`
+ * is always true and `isHydrating()` isn't reactive, so a reader served the server's value while
+ * hydrating would never re-run if no other source changes. Call the returned function from such a
+ * read: it tracks a plain signal (no hydration id) bumped once hydration ends.
+ */
+function createHydrationEndTracker(): () => void {
+  const [ended, setEnded] = createSignal(false);
+  let registered = false,
+    disposed = false;
+  onCleanup(() => (disposed = true));
+  return () => {
+    ended();
+    if (registered) return;
+    registered = true;
+    onHydrationEnd(() => {
+      if (!disposed) runWithOwner(null as any, () => setEnded(true));
+    });
+  };
+}
 
 // Sentinel for the "not yet observed" pending state.
 const NOT_SET: unique symbol = Symbol();
@@ -133,6 +155,7 @@ export function createIntersectionObserver(
   // fallback in place of the server-rendered content. Elements first read later suspend, as in a
   // client-only app.
   const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
   const servedServerValue = new WeakSet<Element>();
   const [entries, setEntries] = createStore<IntersectionObserverEntry[]>([]);
   // Bumped on every observer report. An element without an entry yet has no store slot to
@@ -200,8 +223,9 @@ export function createIntersectionObserver(
   const isVisible = (el: Element): boolean => {
     // `settled()` is tracked, so readers re-run with the live value once hydration settles.
     // `isHydrating()` covers an observer created outside hydration (e.g. in a module-level root),
-    // whose `settled()` is always true; tracking `observed()` re-runs its readers on the next report.
+    // whose `settled()` is always true: its readers re-run when hydration ends, or on a report.
     if (!settled() || isHydrating()) {
+      if (isHydrating()) trackHydrationEnd();
       observed();
       servedServerValue.add(el);
       return false;
@@ -363,15 +387,17 @@ export function createVisibilityObserver(
   // without `initialValue`, once read then, the accessor keeps returning `false` (to any reader)
   // until the first observation, as `isVisible` does per element.
   const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
   let servedServerValue = false;
 
   // Plain accessor — reading rawVisible() inside a reactive scope is tracked normally.
   // Throwing from a plain function (not a computed signal) avoids caching issues
   // when called outside a reactive scope between state transitions.
   const visible = (): boolean => {
-    // As in `isVisible`: `settled()` is tracked, `isHydrating()` covers an observer created outside
-    // hydration, and tracking `rawVisible()` re-runs its readers on the first observation.
+    // As in `isVisible`: `settled()` is tracked, and `isHydrating()` covers an observer created
+    // outside hydration, whose readers re-run when hydration ends or on the first observation.
     if (!settled() || isHydrating()) {
+      if (isHydrating()) trackHydrationEnd();
       rawVisible();
       servedServerValue = true;
       return options?.initialValue ?? false;
