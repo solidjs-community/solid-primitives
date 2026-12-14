@@ -65,6 +65,9 @@
     "solid",
     "primitives"
   ],
+  "dependencies": {
+    "@solid-primitives/utils": "workspace:^"
+  },
   "peerDependencies": {
     "@solidjs/web": "catalog:peer",
     "solid-js": "catalog:peer"

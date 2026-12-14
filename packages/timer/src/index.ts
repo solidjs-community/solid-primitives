@@ -3,6 +3,7 @@ import {
   onCleanup,
   createEffect,
   untrack,
+  isHydrating,
   type Accessor,
   type SignalOptions,
 } from "solid-js";
@@ -12,6 +13,7 @@ import {
  * @module
  */
 import { isServer } from "@solidjs/web";
+import { createHydrationEndTracker, createHydrationSettled } from "@solid-primitives/utils";
 
 /** A delay in milliseconds, or an {@link Accessor} of one, `false` to disable the timer. */
 export type TimeoutSource = number | Accessor<number | false>;
@@ -118,6 +120,8 @@ export const createTimer = (
       const id = timer(callHandler, currDelay);
       return () => clearInterval(id);
     },
+    // Client-only (the server returned above): takes no hydration id (#1181).
+    { transparent: true },
   );
 };
 
@@ -152,6 +156,8 @@ export const createTimeoutLoop = (handler: VoidFunction, timeout: TimeoutSource)
       }, currTimeout);
       return () => clearInterval(id);
     },
+    // Client-only (the server returned above): takes no hydration id (#1181).
+    { transparent: true },
   );
 };
 
@@ -202,11 +208,17 @@ export function createPolled<T>(
   // directly: mirroring it into a second signal from an effect would deliver every value one
   // flush late. Reading it after the owner is disposed returns the last value (the timer is
   // cleaned up with the owner, so nothing can invalidate it again).
+  // Client-only (the server computed `fn(value)` once above), so it is transparent and takes no
+  // hydration id (#1181). While hydrating it computes `fn(value)` again, which reads the server's
+  // value as long as `fn` is deterministic.
   const [tick, setTick] = createSignal(0);
-  const [polled] = createSignal<T>((prev: T | undefined) => {
-    tick();
-    return fn(prev !== undefined ? (prev as T) : value);
-  }, options);
+  const [polled] = createSignal<T>(
+    (prev: T | undefined) => {
+      tick();
+      return fn(prev !== undefined ? (prev as T) : value);
+    },
+    { ...options, transparent: true },
+  );
   createTimer(() => setTick(t => t + 1), timeout, setInterval);
   return polled;
 }
@@ -415,10 +427,6 @@ export const createPausableTimer = (
       f(...args);
       bump();
     };
-  const track =
-    <T>(f: () => T): Accessor<T> =>
-    () => (version(), f());
-
   let hiddenPaused = false;
   const pause = wrap(() => {
     hiddenPaused = false; // a manual pause is never auto-resumed
@@ -447,6 +455,24 @@ export const createPausableTimer = (
     };
   }
 
+  // The server's timer never starts: it rendered "inactive" with the full delay remaining. The
+  // client's starts below, so until hydration settles its accessors return the server's state
+  // (Solid doesn't patch server-rendered text that differs while hydrating).
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  const serverRemaining = timer.remaining();
+  const track =
+    <T>(f: () => T, serverValue: T): Accessor<T> =>
+    () => {
+      version();
+      // `settled()` is tracked, so readers switch to the live value as soon as hydration settles.
+      // A timer created outside hydration has `settled()` always true: its readers served the
+      // server's value re-run when hydration ends.
+      if (settled() && !isHydrating()) return f();
+      if (isHydrating()) trackHydrationEnd();
+      return serverValue;
+    };
+
   onCleanup(timer.stop);
   if (typeof delay === "function") {
     createEffect(
@@ -455,7 +481,8 @@ export const createPausableTimer = (
         timer.setDelay(d);
         bump();
       },
-      { defer: true },
+      // Client-only (the server returned above): takes no hydration id (#1181).
+      { defer: true, transparent: true },
     );
   }
 
@@ -490,8 +517,8 @@ export const createPausableTimer = (
     stop,
     clear: stop,
     reset: wrap(timer.reset),
-    remaining: track(timer.remaining),
-    isActive: track(timer.isActive),
-    isPaused: track(timer.isPaused),
+    remaining: track(timer.remaining, serverRemaining),
+    isActive: track(timer.isActive, false),
+    isPaused: track(timer.isPaused, false),
   };
 };

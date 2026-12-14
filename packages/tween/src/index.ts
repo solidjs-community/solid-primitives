@@ -61,7 +61,8 @@ export function createTween(
       cancelId = requestAnimationFrame(tick);
       return () => cancelAnimationFrame(cancelId);
     },
-    { defer: true },
+    // Client-only (the server returned `target` above): takes no hydration id (#1181).
+    { defer: true, transparent: true },
   );
 
   return current;

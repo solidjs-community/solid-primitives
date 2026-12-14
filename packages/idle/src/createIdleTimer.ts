@@ -1,6 +1,6 @@
-import { createSignal, onSettled, onCleanup } from "solid-js";
+import { createSignal, onCleanup } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { INTERNAL_OPTIONS, noop } from "@solid-primitives/utils";
+import { INTERNAL_OPTIONS, noop, onClientSettled } from "@solid-primitives/utils";
 import type { EventTypeName, IdleTimerOptions, IdleTimer } from "./types.ts";
 
 const THROTTLE_DELAY: number = 250;
@@ -167,7 +167,9 @@ export const createIdleTimer = ({
     addListeners();
   }
 
-  onSettled(() => {
+  // Client-only (the server returned above): `onSettled` would take a hydration id the server
+  // never took (#1181); `onClientSettled` is the same node, transparent.
+  onClientSettled(() => {
     if (startManually) return;
     startListening(new CustomEvent("mount"));
   });

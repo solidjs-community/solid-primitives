@@ -1,4 +1,10 @@
-import { access, type MaybeAccessor, accessWith, noop } from "@solid-primitives/utils";
+import {
+  access,
+  type MaybeAccessor,
+  accessWith,
+  noop,
+  createHydrationSettled,
+} from "@solid-primitives/utils";
 import { isServer } from "@solidjs/web";
 import {
   type Accessor,
@@ -63,9 +69,24 @@ export const createDate = (init: MaybeAccessor<DateInit>): [Accessor<Date>, Date
 export function createDateNow(
   interval: TimeoutSource = MINUTE / 2,
 ): [Accessor<Date>, VoidFunction] {
+  const [now, update, autoUpdate] = makeDateNow();
+  autoUpdate(interval);
+  return [now, update];
+}
+
+/**
+ * `createDateNow`, with the interval effect started separately: its compute reads `interval` as
+ * soon as it is created while hydrating (it is transparent), so `createTimeDifferenceFromNow`
+ * starts it only once the difference its interval reads exists.
+ */
+function makeDateNow(): [
+  now: Accessor<Date>,
+  update: VoidFunction,
+  autoUpdate: (interval: TimeoutSource) => void,
+] {
   if (isServer) {
     const d = new Date();
-    return [() => d, noop];
+    return [() => d, noop, noop];
   }
 
   const [now, setNow] = createSignal(new Date(), {
@@ -73,16 +94,28 @@ export function createDateNow(
   });
   const update = () => setNow(new Date());
 
-  createEffect(
-    () => (typeof interval === "function" ? interval() : interval),
-    ms => {
-      if (ms === false || ms === 0) return;
-      const id = setInterval(update, ms);
-      return () => clearInterval(id);
-    },
-  );
+  const autoUpdate = (interval: TimeoutSource) =>
+    // Client-only (the server returned above), so it is transparent and takes no hydration
+    // id (#1181).
+    createEffect(
+      () => (typeof interval === "function" ? interval() : interval),
+      ms => {
+        if (ms === false || ms === 0) return;
+        const id = setInterval(update, ms);
+        return () => clearInterval(id);
+      },
+      { transparent: true },
+    );
 
-  return [now, update];
+  // The server rendered its own `new Date()`, which the client can't know (Solid doesn't serialize
+  // it), and Solid keeps the server-rendered text while hydrating. So once hydration settles,
+  // refresh `now`; otherwise the page shows the server's time until the next tick, or for good
+  // with updates disabled.
+  const settled = createHydrationSettled();
+  if (!untrack(settled))
+    createEffect(settled, done => void (done && update()), { transparent: true });
+
+  return [now, update, autoUpdate];
 }
 
 /**
@@ -136,10 +169,9 @@ export function createTimeDifferenceFromNow(
   difference: Accessor<number>,
   extra: { now: Accessor<Date>; target: Accessor<Date>; update: VoidFunction },
 ] {
-  const interval =
-    typeof updateInterval === "function" ? () => updateInterval(diff()) : updateInterval;
-  const [now, update] = createDateNow(interval);
+  const [now, update, autoUpdate] = makeDateNow();
   const [diff, { to: target }] = createTimeDifference(now, to);
+  autoUpdate(typeof updateInterval === "function" ? () => updateInterval(diff()) : updateInterval);
   return [diff, { update, target, now }];
 }
 
