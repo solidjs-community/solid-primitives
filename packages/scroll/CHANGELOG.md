@@ -1,5 +1,11 @@
 # @solid-primitives/scroll
 
+## 3.1.2
+
+### Patch Changes
+
+- d39dded: Skip scrollbar shift compensation (`paddingRight`/`marginRight` and `--scrollbar-width`) in `createPreventScroll` when `document.documentElement` has `scrollbar-gutter: stable` (including `stable both-edges`), avoiding double offset when the browser already reserves the gutter under `overflow: hidden`.
+
 ## 3.1.1
 
 ### Patch Changes
