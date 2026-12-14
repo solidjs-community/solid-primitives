@@ -1,10 +1,11 @@
-import { type Accessor, createEffect, createSignal, untrack } from "solid-js";
-import { createOwner } from "solid-js/internal";
+import { type Accessor, createEffect, createSignal, isHydrating, untrack } from "solid-js";
 import { isServer } from "@solidjs/web";
 import {
   type FalsyValue,
   type MaybeAccessor,
   access,
+  createHydrationEndTracker,
+  createHydrationSettled,
   INTERNAL_OPTIONS,
 } from "@solid-primitives/utils";
 import { makeEventListener } from "@solid-primitives/event-listener";
@@ -50,11 +51,9 @@ export function makeFocusListener(
  * isFocused() // T: boolean
  */
 export function createFocusSignal(target: MaybeAccessor<Element | FalsyValue>): Accessor<boolean> {
-  if (isServer) {
-    // Match the one effect owner the client creates, keeping hydration ids aligned.
-    createOwner();
-    return () => false;
-  }
+  // The server stub creates no reactive nodes, and the client effect is transparent, so neither
+  // side takes a hydration id (#1181).
+  if (isServer) return () => false;
   const [isActive, setIsActive] = createSignal(false, INTERNAL_OPTIONS);
   // Bumped to re-run compute once a plain ref has been assigned (see below).
   const [refreshed, refresh] = createSignal(0, INTERNAL_OPTIONS);
@@ -85,6 +84,22 @@ export function createFocusSignal(target: MaybeAccessor<Element | FalsyValue>): 
         el.removeEventListener("blur", onBlur, true);
       };
     },
+    { transparent: true },
   );
-  return isActive;
+  // The server rendered `false`. While hydrating, keep reading that (the element may already have
+  // focus); `settled()` is tracked so readers re-run with the live state once hydration ends.
+  // `isHydrating()` covers a signal created outside hydration (e.g. in a module-level root), whose
+  // `settled()` is always true: there the read tracks the hydration end, so readers still re-run
+  // with the live state when it ends.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  return () => {
+    const active = isActive();
+    if (!settled()) return false;
+    if (isHydrating()) {
+      trackHydrationEnd();
+      return false;
+    }
+    return active;
+  };
 }

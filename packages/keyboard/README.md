@@ -236,6 +236,8 @@ const pressing = createKeyHold("Alt", { preventDefault: false });
 <p>Is pressing Alt? {pressing() ? "YES" : "NO"}</p>;
 ```
 
+On the server it reads `false`. While hydrating it keeps reading `false`, as the server rendered it, and switches to the live state once hydration has settled.
+
 ## `createShortcut`
 
 Creates a keyboard shortcut observer. The provided callback will be called when the specified keys are pressed.

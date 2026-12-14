@@ -1,7 +1,9 @@
-import { createEffect, createSignal, type Accessor } from "solid-js";
+import { createEffect, createSignal, isHydrating, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 import {
   access,
+  createHydrationEndTracker,
+  createHydrationSettled,
   INTERNAL_OPTIONS,
   tryOnCleanup,
   type MaybeAccessor,
@@ -392,52 +394,55 @@ export function createRovingScope(
   container: Accessor<HTMLElement | null | undefined>,
   options: CreateRovingScopeOptions = {},
 ): RovingScopeSignal {
+  // The server stub creates no reactive nodes, and both client effects below are transparent, so
+  // neither side takes a hydration id and the elements after the scope keep theirs (#1181).
+  if (isServer) return noopScope;
+
   const [active, setActive] = createSignal<HTMLElement | undefined>(undefined, INTERNAL_OPTIONS);
   let instance: RovingScope | undefined;
 
-  if (!isServer) {
-    createEffect(
-      () => ({
-        el: container(),
-        enabled: access(options.enabled) ?? true,
-        selector: access(options.selector),
-      }),
-      ({ el, enabled, selector }) => {
-        if (!el || !enabled) {
-          instance = undefined;
-          setActive(undefined);
-          return;
-        }
-        const scope = makeRovingScope(el, {
-          selector,
-          // non-structural options are read lazily so changing them keeps the active item
-          get orientation() {
-            return access(options.orientation);
-          },
-          get loop() {
-            return access(options.loop);
-          },
-          get textDirection() {
-            return access(options.textDirection);
-          },
-          get skipDisabled() {
-            return access(options.skipDisabled);
-          },
-          get keyboardNavigation() {
-            return access(options.keyboardNavigation);
-          },
-          initialActive: options.initialActive,
-          onActiveChange: setActive,
-        });
-        instance = scope;
-        setActive(scope.active());
-        return () => {
-          scope.dispose();
-          if (instance === scope) instance = undefined;
-        };
-      },
-    );
-  }
+  createEffect(
+    () => ({
+      el: container(),
+      enabled: access(options.enabled) ?? true,
+      selector: access(options.selector),
+    }),
+    ({ el, enabled, selector }) => {
+      if (!el || !enabled) {
+        instance = undefined;
+        setActive(undefined);
+        return;
+      }
+      const scope = makeRovingScope(el, {
+        selector,
+        // non-structural options are read lazily so changing them keeps the active item
+        get orientation() {
+          return access(options.orientation);
+        },
+        get loop() {
+          return access(options.loop);
+        },
+        get textDirection() {
+          return access(options.textDirection);
+        },
+        get skipDisabled() {
+          return access(options.skipDisabled);
+        },
+        get keyboardNavigation() {
+          return access(options.keyboardNavigation);
+        },
+        initialActive: options.initialActive,
+        onActiveChange: setActive,
+      });
+      instance = scope;
+      setActive(scope.active());
+      return () => {
+        scope.dispose();
+        if (instance === scope) instance = undefined;
+      };
+    },
+    { transparent: true },
+  );
 
   // skipDisabled changes which items are navigable: re-scan without rebuilding the scope
   createEffect(
@@ -445,11 +450,27 @@ export function createRovingScope(
     () => {
       instance?.refresh();
     },
-    { defer: true },
+    { defer: true, transparent: true },
   );
 
+  // The server had no active item. While hydrating, `active()` keeps reading `undefined`, as the
+  // server rendered it; `settled()` is tracked so readers re-run with the live item once hydration
+  // ends. `isHydrating()` covers a scope created outside hydration (e.g. in a module-level root),
+  // whose `settled()` is always true: there the read tracks the hydration end, so readers still
+  // re-run with the live item when it ends.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+
   return {
-    active,
+    active: () => {
+      const item = active();
+      if (!settled()) return undefined;
+      if (isHydrating()) {
+        trackHydrationEnd();
+        return undefined;
+      }
+      return item;
+    },
     items: () => instance?.items() ?? [],
     setActive: (item, focus) => instance?.setActive(item, focus) ?? false,
     focus: () => instance?.focus(),

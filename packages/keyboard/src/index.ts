@@ -2,12 +2,21 @@ import { makeEventListener } from "@solid-primitives/event-listener";
 import { createSingletonRoot } from "@solid-primitives/rootless";
 import {
   arrayEquals,
+  createHydrationSettled,
   INTERNAL_OPTIONS,
   type MaybeAccessor,
   access,
   tryOnCleanup,
+  createHydrationEndTracker,
 } from "@solid-primitives/utils";
-import { type Accessor, createEffect, createMemo, createSignal, untrack } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createMemo,
+  createSignal,
+  isHydrating,
+  untrack,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
 
 export type ModifierKey = "Alt" | "Control" | "Meta" | "Shift";
@@ -408,7 +417,25 @@ export function createKeyHold(
     });
   }
 
-  return createMemo(() => heldKey() === key);
+  // The live state is a transparent memo: a plain one would take a hydration id the server stub
+  // never took, shifting the ids of every later element (#1181), and it dedupes, so readers don't
+  // re-run on every unrelated key change. The hydration gate is a plain getter around it, because a
+  // memo created before hydration would serve its cached live value while hydrating. The server rendered
+  // `false`, so keep reading that while hydrating; `settled()` is tracked so readers re-run with
+  // the live state once hydration ends. `isHydrating()` covers a key hold created outside
+  // hydration (e.g. in a module-level root), whose `settled()` is always true: there the read
+  // tracks the hydration end, so readers still re-run with the live state when it ends.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  const held = createMemo(() => heldKey() === key, { transparent: true });
+  return () => {
+    if (!settled()) return false;
+    if (isHydrating()) {
+      trackHydrationEnd();
+      return false;
+    }
+    return held();
+  };
 }
 
 /**

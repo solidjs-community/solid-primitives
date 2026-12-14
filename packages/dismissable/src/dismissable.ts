@@ -1,6 +1,12 @@
-import { createEffect, createMemo, type Accessor } from "solid-js";
+import { createEffect, createMemo, isHydrating, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, noop, type MaybeAccessor } from "@solid-primitives/utils";
+import {
+  access,
+  createHydrationSettled,
+  noop,
+  type MaybeAccessor,
+  createHydrationEndTracker,
+} from "@solid-primitives/utils";
 import { makeEventListener } from "@solid-primitives/event-listener";
 import { makeInteractOutside } from "@solid-primitives/interaction";
 import {
@@ -254,6 +260,9 @@ export interface CreateDismissableLayerReturn {
 export function createDismissableLayer(
   options: CreateDismissableLayerOptions,
 ): CreateDismissableLayerReturn {
+  // The server stub creates no reactive nodes. Every node created below is client-only and takes
+  // no hydration id (a transparent effect, a plain getter), so the ids of the elements rendered
+  // after this layer stay aligned with the server's (#1181).
   if (isServer) return { dismiss: noop, isTop: () => false };
 
   let current: DismissableLayerControls | undefined;
@@ -291,12 +300,34 @@ export function createDismissableLayer(
         if (current === controls) current = undefined;
       };
     },
+    { transparent: true },
   );
 
-  const isTop = createMemo(() => {
-    stack();
-    return !!current && getTopLayer() === current.layer;
-  });
+  // While hydrating, `isTop` returns the server stub's `false`, which is what the server rendered.
+  // `settled()` is tracked so readers re-run with the live value once hydration ends.
+  // `isHydrating()` covers a layer created outside hydration (e.g. in a module-level root), whose
+  // `settled()` is always true: there the read tracks the hydration end, so readers still re-run
+  // with the live value when it ends.
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  // The live value is a transparent memo: it takes no hydration id (#1181), and dedupes, so `isTop`
+  // readers don't re-run on every unrelated layer push or pop. The gate is a plain getter around it,
+  // because a memo created before hydration would serve its cached live value while hydrating.
+  const liveTop = createMemo(
+    () => {
+      stack();
+      return !!current && getTopLayer() === current.layer;
+    },
+    { transparent: true },
+  );
+  const isTop = () => {
+    if (!settled()) return false;
+    if (isHydrating()) {
+      trackHydrationEnd();
+      return false;
+    }
+    return liveTop();
+  };
 
   return { dismiss: (reason, event) => current?.dismiss(reason, event), isTop };
 }
