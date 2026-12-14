@@ -292,6 +292,8 @@ Each call returns `[added, add, remove, running, start, stop]`:
 
 Pass `startWhenAdded` (a boolean or accessor) to start the loop when the callback is added. The loop stops when the last callback is removed.
 
+On the server the loop never runs (`running()` is always `false`), but `added()` still follows `add` and `remove`, so a callback added during render reads the same on the server and the hydrating client.
+
 ```ts
 // Type
 function useGlobalRAF(): (
