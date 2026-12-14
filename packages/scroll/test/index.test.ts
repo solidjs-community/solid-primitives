@@ -267,6 +267,72 @@ describe("createPreventScroll", () => {
       dispose1();
       expect(document.documentElement.style.overflow).toBe("");
     }));
+
+  it("compensates scrollbar shift with paddingRight and --scrollbar-width by default", () =>
+    createRoot(dispose => {
+      const width = window.innerWidth - document.documentElement.clientWidth;
+
+      createPreventScroll();
+      flush();
+
+      expect(document.documentElement.style.paddingRight).toBe(`calc(${width}px)`);
+      expect(document.documentElement.style.getPropertyValue("--scrollbar-width")).toBe(
+        `${width}px`,
+      );
+
+      dispose();
+      expect(document.documentElement.style.paddingRight).toBe("");
+      expect(document.documentElement.style.getPropertyValue("--scrollbar-width")).toBe("");
+    }));
+
+  it("compensates scrollbar shift with marginRight in margin mode", () =>
+    createRoot(dispose => {
+      const width = window.innerWidth - document.documentElement.clientWidth;
+
+      createPreventScroll({ preventScrollbarShiftMode: "margin" });
+      flush();
+
+      expect(document.documentElement.style.marginRight).toBe(`calc(${width}px)`);
+      expect(document.documentElement.style.getPropertyValue("--scrollbar-width")).toBe(
+        `${width}px`,
+      );
+
+      dispose();
+      expect(document.documentElement.style.marginRight).toBe("");
+      expect(document.documentElement.style.getPropertyValue("--scrollbar-width")).toBe("");
+    }));
+
+  it("skips scrollbar shift compensation when scrollbar-gutter is stable", () =>
+    createRoot(dispose => {
+      document.documentElement.style.scrollbarGutter = "stable";
+
+      createPreventScroll();
+      flush();
+
+      expect(document.documentElement.style.overflow).toBe("hidden");
+      expect(document.documentElement.style.paddingRight).toBe("");
+      expect(document.documentElement.style.getPropertyValue("--scrollbar-width")).toBe("");
+
+      dispose();
+      expect(document.documentElement.style.overflow).toBe("");
+      expect(document.documentElement.style.scrollbarGutter).toBe("stable");
+    }));
+
+  it("skips scrollbar shift compensation when scrollbar-gutter is stable both-edges", () =>
+    createRoot(dispose => {
+      document.documentElement.style.scrollbarGutter = "stable both-edges";
+
+      createPreventScroll({ preventScrollbarShiftMode: "margin" });
+      flush();
+
+      expect(document.documentElement.style.overflow).toBe("hidden");
+      expect(document.documentElement.style.marginRight).toBe("");
+      expect(document.documentElement.style.getPropertyValue("--scrollbar-width")).toBe("");
+
+      dispose();
+      expect(document.documentElement.style.overflow).toBe("");
+      expect(document.documentElement.style.scrollbarGutter).toBe("stable both-edges");
+    }));
 });
 
 it("hydrates primitive output and its following sibling", async () => {
