@@ -14,7 +14,10 @@ import {
   createFaviconProgress,
   FaviconLink,
 } from "../src/index.js";
-import { runPublishedEntry } from "../../../scripts/test-utils/published-entry.ts";
+import {
+  hasPublishedBuild,
+  runPublishedEntry,
+} from "../../../scripts/test-utils/published-entry.ts";
 
 describe("SSR safety", () => {
   test("makeFavicon returns an inert controller", () => {
@@ -106,8 +109,10 @@ describe("SSR safety", () => {
   });
 });
 
-describe("published build", () => {
-  const packageDir = fileURLToPath(new URL("..", import.meta.url));
+const packageDir = fileURLToPath(new URL("..", import.meta.url));
+
+// Imports the built package, so it needs `pnpm -w build` first (CI always builds).
+describe.skipIf(!hasPublishedBuild(packageDir))("published build", () => {
   const render = `
     import { renderToString } from "@solidjs/web";
     import { FaviconLink, createFaviconScheme } from "@solid-primitives/favicon";

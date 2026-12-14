@@ -2,7 +2,10 @@ import { describe, test, expect } from "vitest";
 import { renderToString } from "@solidjs/web";
 import { fileURLToPath } from "node:url";
 import { VirtualList } from "../src/index.jsx";
-import { runPublishedEntry } from "../../../scripts/test-utils/published-entry.ts";
+import {
+  hasPublishedBuild,
+  runPublishedEntry,
+} from "../../../scripts/test-utils/published-entry.ts";
 
 const TEST_LIST = Array.from({ length: 1000 }, (_, i) => i);
 
@@ -56,8 +59,10 @@ describe("variable and measured modes", () => {
   });
 });
 
-describe("published build", () => {
-  const packageDir = fileURLToPath(new URL("..", import.meta.url));
+const packageDir = fileURLToPath(new URL("..", import.meta.url));
+
+// Imports the built package, so it needs `pnpm -w build` first (CI always builds).
+describe.skipIf(!hasPublishedBuild(packageDir))("published build", () => {
   const render = `
     import { renderToString } from "@solidjs/web";
     import { VirtualList } from "@solid-primitives/virtual";

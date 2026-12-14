@@ -42,7 +42,7 @@ conditions: ["@solid-primitives/source", "browser", "development"];
 conditions: ["@solid-primitives/source", "node"];
 ```
 
-This means tests import raw TypeScript directly and never need the `dist/` folder to be current.
+This means tests import raw TypeScript directly and never need the `dist/` folder to be current. The exception is a "published build" suite in a package's `server.test.tsx`, which imports the built package in a Node subprocess to check what npm consumers get. It needs `pnpm -w build` first; without a build it is skipped locally, and on CI (which always builds) it runs.
 
 ### The Solid Playground / other tools
 

@@ -40,6 +40,7 @@ import * as path from "node:path";
 import { execFileSync } from "node:child_process";
 import { builtinModules } from "node:module";
 import { isUnmigratedPackage } from "./utils/unmigrated-packages.js";
+import { resolveRootExport } from "./utils/resolve-export.js";
 
 const repoRoot = path.resolve(import.meta.dirname, "..");
 const DEP_FIELDS = [
@@ -193,13 +194,16 @@ for (const pkg of checked) {
   }
 
   if (domTemplateFile) {
+    // Resolve in key order, as the runtime does: a server key listed after `default` never wins.
     const missing = SERVER_CONDITIONS.filter(
       condition =>
-        !targets.some(([c, target]) => c === condition && target.startsWith("./dist/server/")),
+        !resolveRootExport(manifest.exports, new Set([condition, "import"]))?.startsWith(
+          "./dist/server/",
+        ),
     );
     if (missing.length > 0) {
       exportsFailures.push(
-        `${pkg.name}@${pkg.version} ${domTemplateFile} is a DOM JSX build, but the exports conditions ${missing.map(c => `"${c}"`).join(", ")} do not point at a "./dist/server/" build`,
+        `${pkg.name}@${pkg.version} ${domTemplateFile} is a DOM JSX build, but under the ${missing.map(c => `"${c}"`).join(", ")} condition(s) its exports do not resolve to a "./dist/server/" build`,
       );
     }
   }

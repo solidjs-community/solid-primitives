@@ -2,7 +2,10 @@ import { describe, expect, test } from "vitest";
 import { fileURLToPath } from "node:url";
 import { renderToString } from "@solidjs/web";
 import { createControlledProp, createControlledProps, SelectProp } from "../src/index.js";
-import { runPublishedEntry } from "../../../scripts/test-utils/published-entry.ts";
+import {
+  hasPublishedBuild,
+  runPublishedEntry,
+} from "../../../scripts/test-utils/published-entry.ts";
 
 const packageDir = fileURLToPath(new URL("..", import.meta.url));
 
@@ -38,7 +41,8 @@ describe("SSR", () => {
   });
 });
 
-describe("published build", () => {
+// Imports the built package, so it needs `pnpm -w build` first (CI always builds).
+describe.skipIf(!hasPublishedBuild(packageDir))("published build", () => {
   const render = `
     import { renderToString } from "@solidjs/web";
     import { createControlledProp } from "@solid-primitives/controlled-props";
