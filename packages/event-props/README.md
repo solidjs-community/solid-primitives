@@ -76,7 +76,9 @@ createEffect(
 The handler props are named `on` + the capitalized event name (`click` → `onClick`, `mousedown` → `onMousedown`), because Solid 2.0 only treats `on` followed by an uppercase letter as an event handler; a lowercase `onclick` would be rendered as an attribute. Solid lowercases everything after `on` to get the DOM event name, so `onMousedown` and `onMouseDown` attach the same listener. To use a handler on its own, read it by that name:
 
 ```tsx
-<button onClick={eventProps.onClick}>Click me</button>
+const [, eventProps] = createEventProps("click");
+
+<button onClick={eventProps.onClick}>Click me</button>;
 ```
 
 ## Changelog
