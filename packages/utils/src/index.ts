@@ -373,18 +373,20 @@ let clientOnlySource: unknown;
  */
 export function readClientOnly(): never {
   if (!clientOnlyRead) {
-    clientOnlyRead = runWithOwner(null, () =>
-      createMemo<never>(() => undefined as never, { ssrSource: "client" }),
-    );
     // Solid's server only lets a client-only read suspend while a <Loading> boundary renders.
     // A memo computes in the context it was created in, so `createMemo(() => location())` in a
     // component body would store ASYNC_OUTSIDE_LOADING_BOUNDARY even when the memo itself is only
     // read inside <Loading>. Capture Solid's own client-only source once, in a loading-phase
     // context, so reads inside a computation can rethrow it and leave the boundary check to the
     // computation's own read (which performs it).
+    // The memo is created in that context too, not the current request's: it is a module-level
+    // singleton, and a server memo keeps the context it was created in.
     const prev = sharedConfig.context;
     sharedConfig.context = { _loadingPhase: true } as unknown as typeof prev;
     try {
+      clientOnlyRead = runWithOwner(null, () =>
+        createMemo<never>(() => undefined as never, { ssrSource: "client" }),
+      );
       clientOnlyRead();
     } catch (error) {
       if (error instanceof NotReadyError) clientOnlySource = error.source;
@@ -394,7 +396,7 @@ export function readClientOnly(): never {
   }
   // Outside a computation (or if Solid's internals changed), do the plain client-only read so
   // Solid's boundary check applies.
-  if (clientOnlySource === undefined || !getObserver()) return clientOnlyRead();
+  if (clientOnlySource === undefined || !getObserver()) return clientOnlyRead!();
   throw new NotReadyError(clientOnlySource);
 }
 
