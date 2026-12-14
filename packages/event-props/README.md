@@ -59,7 +59,7 @@ render(() => <Demo />, document.getElementById("app")!);
 ```ts
 const [events, eventProps] = createEventProps('mousedown', 'mousemove', 'mouseup');
 
-const isMouseDown = createMemo(() => (events.mousedown?.ts ?? 0) > (events.mouseup?.ts ?? 1));
+const isMouseDown = createMemo(() => (events.mousedown?.timeStamp ?? 0) > (events.mouseup?.timeStamp ?? 0));
 
 createEffect(
   () => isMouseDown() && events.mousemove,
