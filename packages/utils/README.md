@@ -232,6 +232,7 @@ Read it in the computation that chooses between the two values, so readers switc
 function createHydrationSettled(): Accessor<boolean>;
 
 // Example
+import type { Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 import { createHydrationSettled } from "@solid-primitives/utils";
 
@@ -240,6 +241,35 @@ function createPrefersDark(): Accessor<boolean> {
   const settled = createHydrationSettled();
   // `false` while hydrating, as on the server, then the live value
   return () => (settled() ? matchMedia("(prefers-color-scheme: dark)").matches : false);
+}
+```
+
+## createHydrationEndTracker
+
+Re-runs a reader that served the server's value once hydration ends, for primitives that may be created outside hydration.
+
+`createHydrationSettled()` only waits for hydration when it is created during hydration. A primitive created earlier, in a module-level root for example, still has to return the server's value when read while hydrating (check `isHydrating()` for that). If nothing else changes afterwards, though, that reader is never re-run, and the DOM keeps the server's value. Call the function returned by `createHydrationEndTracker()` from that read: the reader then re-runs once hydration ends. It takes no hydration id and only registers Solid's `onHydrationEnd` when called while hydrating, so client-only apps pay nothing.
+
+```ts
+// Type
+function createHydrationEndTracker(): () => void;
+
+// Example
+import { isHydrating, type Accessor } from "solid-js";
+import { isServer } from "@solidjs/web";
+import { createHydrationEndTracker, createHydrationSettled } from "@solid-primitives/utils";
+
+function createPrefersDark(): Accessor<boolean> {
+  if (isServer) return () => false;
+  const settled = createHydrationSettled();
+  const trackHydrationEnd = createHydrationEndTracker();
+  return () => {
+    if (!settled() || isHydrating()) {
+      if (isHydrating()) trackHydrationEnd();
+      return false; // as on the server
+    }
+    return matchMedia("(prefers-color-scheme: dark)").matches;
+  };
 }
 ```
 

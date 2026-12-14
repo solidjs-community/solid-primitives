@@ -8,7 +8,6 @@ import {
   DEV,
   NotReadyError,
   isHydrating,
-  onHydrationEnd,
 } from "solid-js";
 import type { Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
@@ -18,28 +17,8 @@ import {
   type MaybeAccessor,
   handleDiffArray,
   createHydrationSettled,
+  createHydrationEndTracker,
 } from "@solid-primitives/utils";
-
-/**
- * For a primitive created outside hydration (e.g. in a module-level root), `createHydrationSettled()`
- * is always true and `isHydrating()` isn't reactive, so a reader served the server's value while
- * hydrating would never re-run if no other source changes. Call the returned function from such a
- * read: it tracks a plain signal (no hydration id) bumped once hydration ends.
- */
-function createHydrationEndTracker(): () => void {
-  const [ended, setEnded] = createSignal(false);
-  let registered = false,
-    disposed = false;
-  onCleanup(() => (disposed = true));
-  return () => {
-    ended();
-    if (registered) return;
-    registered = true;
-    onHydrationEnd(() => {
-      if (!disposed) runWithOwner(null as any, () => setEnded(true));
-    });
-  };
-}
 
 // Sentinel for the "not yet observed" pending state.
 const NOT_SET: unique symbol = Symbol();

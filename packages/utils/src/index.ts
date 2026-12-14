@@ -449,6 +449,43 @@ export function createHydrationSettled(): Accessor<boolean> {
 }
 
 /**
+ * For a primitive that may be created outside hydration (e.g. in a module-level root) but read
+ * while hydrating. There, {@link createHydrationSettled} is always `true` and `isHydrating()`
+ * isn't reactive, so a reader served the server's value would never re-run if nothing else
+ * changes. Call the returned function from the read that serves the server's value: it tracks a
+ * plain signal (no hydration id) that changes once hydration ends, registering Solid's
+ * `onHydrationEnd` on the first call of each hydration only.
+ *
+ * ```ts
+ * const settled = createHydrationSettled();
+ * const trackHydrationEnd = createHydrationEndTracker();
+ * const value = () => {
+ *   if (!settled() || isHydrating()) {
+ *     if (isHydrating()) trackHydrationEnd();
+ *     return serverValue;
+ *   }
+ *   return liveValue();
+ * };
+ * ```
+ */
+export function createHydrationEndTracker(): () => void {
+  const [ends, setEnds] = createSignal(0);
+  let registered = false,
+    disposed = false;
+  tryOnCleanup(() => (disposed = true));
+  return () => {
+    ends();
+    if (registered) return;
+    registered = true;
+    onHydrationEnd(() => {
+      // Re-armed for reads during a later hydrate() call (islands, a second root).
+      registered = false;
+      if (!disposed) runWithOwner(null as any, () => setEnds(n => n + 1));
+    });
+  };
+}
+
+/**
  * A hydratable version of the {@link createSignal}. It will use the serverValue on the server and the update function on the client. If initialized during hydration it will use serverValue as the initial value and update it in the frame after hydration (see {@link afterHydration}), unless the returned setter was called first.
  *
  * @param serverValue initial value of the state on the server
