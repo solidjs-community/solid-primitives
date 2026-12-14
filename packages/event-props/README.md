@@ -25,7 +25,7 @@ pnpm add @solid-primitives/event-props
 
 ### createEventProps
 
-Receive the event props and a props with the latest events:
+Receive the event props and a store with the latest events:
 
 ```tsx repl
 import { render } from "@solidjs/web";
@@ -39,12 +39,7 @@ function Demo() {
   );
   return (
     <>
-      <div
-        onMouseDown={eventProps.onmousedown}
-        onMouseMove={eventProps.onmousemove}
-        onMouseUp={eventProps.onmouseup}
-        style={{ padding: "40px", border: "1px solid gray" }}
-      >
+      <div {...eventProps} style={{ padding: "40px", border: "1px solid gray" }}>
         Press and move over me
       </div>
       <p>mouse down: {isMouseDown() ? "yes" : "no"}</p>
@@ -76,6 +71,12 @@ createEffect(
 );
 
 <div {...eventProps}>Click and drag on me</div>
+```
+
+The handler props are named `on` + the capitalized event name (`click` → `onClick`, `mousedown` → `onMousedown`), because Solid 2.0 only treats `on` followed by an uppercase letter as an event handler; a lowercase `onclick` would be rendered as an attribute. Solid lowercases everything after `on` to get the DOM event name, so `onMousedown` and `onMouseDown` attach the same listener. To use a handler on its own, read it by that name:
+
+```tsx
+<button onClick={eventProps.onClick}>Click me</button>
 ```
 
 ## Changelog
