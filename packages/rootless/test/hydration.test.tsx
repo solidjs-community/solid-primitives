@@ -91,6 +91,32 @@ describe("rootless hydration", () => {
       import.meta.dirname,
     ));
 
+  // While hydrating, every call creates its own root; those roots must be disposed with the
+  // component that made them, not left running (a module-level singleton has no owner of its own).
+  it("createHydratableSingletonRoot disposes the per-call roots made while hydrating", async () => {
+    const counts = ((globalThis as any).__rootlessRoots = { created: 0, disposed: 0 });
+    await expectPrimitiveHydrates(
+      {
+        imports: `${imports}
+import { onCleanup } from "solid-js";
+const useState = createHydratableSingletonRoot(() => {
+  // the server render runs in a subprocess, where this is undefined
+  const counts = globalThis.__rootlessRoots;
+  if (counts) {
+    counts.created++;
+    onCleanup(() => counts.disposed++);
+  }
+  return createMemo(() => "shared");
+});`,
+        setup: `const a = useState(); const b = useState();`,
+        body: `<b>{a()}{b()}</b>`,
+      },
+      import.meta.dirname,
+    );
+    expect(counts.created).toBeGreaterThan(0);
+    expect(counts.disposed).toBe(counts.created);
+  });
+
   it("createHydratableSingletonRoot created in a component, used in a descendant scope", () =>
     expectPrimitiveHydrates(
       {

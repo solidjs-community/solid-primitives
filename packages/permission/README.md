@@ -64,7 +64,7 @@ const notifs = createPermission("notifications");
 
 On the server, `createPermission` returns a static `() => "unknown"` accessor. No query is made and no listeners are registered.
 
-When hydrating a server-rendered page, `permission()` keeps reading `"unknown"`, as the server rendered it, until hydration has finished (including streamed `<Loading>` boundaries), even if the query resolved earlier. It then switches to the queried state.
+When hydrating a server-rendered page, `permission()` keeps reading `"unknown"`, as the server rendered it, until hydration has finished (including streamed `<Loading>` boundaries), even if the query resolved earlier. It then switches to the queried state. This holds for a permission created while hydrating, which is the usual case inside components. If you create it before `hydrate()` runs (for example in a module-level `createRoot`) and its query resolves first, it already holds the queried state when hydration reads it, so create it inside the app instead. `permission` stays a real signal accessor so it can be passed to `affects()`, which is why it is the state changes that are held back, not the reads.
 
 ### Reactive usage example
 

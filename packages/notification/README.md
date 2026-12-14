@@ -102,7 +102,7 @@ Reactive primitive tied to the current reactive owner.
 - `notification` is a reactive `Accessor<Notification | null>` that reflects the live instance, updating to `null` when the notification is dismissed (either programmatically or by the OS).
 - The notification is automatically closed when the reactive owner is disposed.
 - Pass an optional `handlers` object to respond to notification events.
-- `supported` is `false` on the server and while hydrating (matching what the server rendered), then `true` in a supporting browser. Read it as a property (`n.supported`) in JSX so it updates once hydration settles; a destructured copy keeps the value it had when `createNotification` ran.
+- `supported` is `false` on the server and while hydrating (matching what the server rendered), then `true` in a supporting browser. Read it as a property (`n.supported`) in JSX so it updates once hydration settles; a destructured copy keeps the value it had when `createNotification` ran, so in a component created while hydrating it stays `false` for good, in event handlers and effects too. For checks outside JSX, `isNotificationSupported()` is always accurate on the client.
 
 ```ts
 import { createEffect } from "solid-js";

@@ -19,6 +19,7 @@ import {
   createMicrotask,
   trueFn,
   INTERNAL_OPTIONS,
+  tryOnCleanup,
 } from "@solid-primitives/utils";
 
 /**
@@ -183,10 +184,16 @@ export const createSharedRoot: typeof createSingletonRoot = createSingletonRoot;
 export function createHydratableSingletonRoot<T>(factory: (dispose: VoidFunction) => T): () => T {
   const owner = createLazyScope(getOwner());
   const singleton = createSingletonRoot(factory, owner);
-  return () =>
-    isServer || sharedConfig.hydrating
-      ? runWithOwner(owner, () => createRoot(factory))
-      : singleton();
+  return () => {
+    if (!isServer && !sharedConfig.hydrating) return singleton();
+    // Each call gets its own root here, so tie it to the caller: otherwise a module-level
+    // singleton (null owner) leaves one undisposed root, with its listeners, per hydrated caller.
+    // Registering a cleanup takes no hydration id, so server and client ids still line up.
+    let dispose!: VoidFunction;
+    const value = runWithOwner(owner, () => createRoot(d => factory((dispose = d))));
+    tryOnCleanup(dispose);
+    return value;
+  };
 }
 
 /**

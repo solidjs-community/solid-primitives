@@ -121,7 +121,7 @@ stop();
 
 A reactive primitive tied to the current reactive owner. Returns `{ vibrating, start, stop, supported }`. Cleans up automatically on owner disposal.
 
-`supported` is `false` on the server and while hydrating (matching what the server rendered), then `true` on a supporting device. In a server-rendered app, read it as a property (`v.supported`) in JSX so it updates once hydration settles; a destructured copy keeps the value it had when `createVibrate` ran. The same goes for `createPulse`.
+`supported` is `false` on the server and while hydrating (matching what the server rendered), then `true` on a supporting device. In a server-rendered app, read it as a property (`v.supported`) in JSX so it updates once hydration settles; a destructured copy keeps the value it had when `createVibrate` ran, so in a component created while hydrating it stays `false` for good, in event handlers and effects too. For checks outside JSX, `isVibrationSupported()` is always accurate on the client. The same goes for `createPulse`.
 
 ```tsx repl
 import { render } from "@solidjs/web";
@@ -130,7 +130,8 @@ import { createVibrate } from "@solid-primitives/vibrate";
 
 function Demo() {
   const [pattern, setPattern] = createSignal<number | number[]>([200, 100, 200]);
-  const { vibrating, start, stop, supported } = createVibrate(pattern, { interval: 1000 });
+  const vibrate = createVibrate(pattern, { interval: 1000 });
+  const { vibrating, start, stop } = vibrate;
   return (
     <>
       <button onClick={() => (vibrating() ? stop() : start())}>
@@ -141,7 +142,7 @@ function Demo() {
       <p>pattern: {JSON.stringify(pattern())}</p>
       <p>{vibrating() ? "Vibrating" : "Idle"}</p>
       <p>
-        {supported
+        {vibrate.supported
           ? "No buzz? Vibration may be blocked in this iframe — try on an Android device."
           : "Vibration API not available — controls are no-ops."}
       </p>
@@ -297,7 +298,8 @@ import { createPulse } from "@solid-primitives/vibrate";
 
 function Demo() {
   const [hz, setHz] = createSignal(2);
-  const { pulsing, start, stop, supported } = createPulse(hz);
+  const pulse = createPulse(hz);
+  const { pulsing, start, stop } = pulse;
   return (
     <>
       <button onClick={() => (pulsing() ? stop() : start())}>{pulsing() ? "Stop" : "Pulse"}</button>
@@ -314,7 +316,7 @@ function Demo() {
       </label>
       <p>{pulsing() ? "Pulsing — drag the slider to change the rhythm" : "Idle"}</p>
       <p>
-        {supported
+        {pulse.supported
           ? "No buzz? Vibration may be blocked in this iframe — try on an Android device."
           : "Vibration API not available — controls are no-ops."}
       </p>
