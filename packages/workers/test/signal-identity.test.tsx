@@ -10,7 +10,7 @@ import {
 // The signal created after `createWorkerQuery` must have the same name on both sides. Expected to
 // fail for now: the memo's `ssrSource: "client"` form takes a name on the client only, which
 // reproduces in Solid 2.0.5 without this library (`createMemo(fn, { ssrSource: "client",
-// loadingValue })`). Reported by GabbeV on #1183; to be raised upstream.
+// loadingValue })`). Reported by GabbeV on #1183; upstream: solidjs/solid#5430.
 describe("createWorkerQuery and plain-signal identities", () => {
   it.fails("keeps the name of the next signal", async () => {
     let result: HydrationRoundTripResult | undefined;
