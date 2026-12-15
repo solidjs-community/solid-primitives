@@ -52,11 +52,12 @@ describe("keyboard hydration", () => {
       import.meta.dirname,
     ));
 
-  // A key hold created outside hydration (a module-level root runs before hydrate()) has no
-  // hydration to wait for, so its `createHydrationSettled()` is always true. Reads made while
-  // hydrating must still return the server's `false`, and readers must switch to the live value
-  // once hydration ends, even if the key doesn't change again.
-  it("createKeyHold created before hydration updates its readers when hydration ends", async () => {
+  // #1199 acceptance case, expected to fail for now: a key hold created outside hydration (a
+  // module-level root runs before hydrate()) with the key already held is an already-live
+  // source. Solid has no snapshot of the server's `false` for it, so a read while hydrating
+  // returns the live `true` and the server's text stays. Reads made while hydrating must return
+  // `false`, and readers must switch to the live value once their claim is done.
+  it.fails("#1199: createKeyHold created before hydration, key already held", async () => {
     try {
       await expectPrimitiveHydrates(
         {

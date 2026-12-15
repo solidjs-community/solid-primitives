@@ -236,7 +236,7 @@ const pressing = createKeyHold("Alt", { preventDefault: false });
 <p>Is pressing Alt? {pressing() ? "YES" : "NO"}</p>;
 ```
 
-On the server it reads `false`. While hydrating it keeps reading `false`, as the server rendered it, and switches to the live state once hydration has settled.
+On the server it reads `false`. On the client it reads the live key state. A key pressed after hydration started reaches readers hydrating server-rendered content as `false`, then their live state, through Solid's snapshot of the server-time state. A key already held when a module-level key hold was created before `hydrate()` isn't reflected yet (#1199).
 
 ## `createShortcut`
 

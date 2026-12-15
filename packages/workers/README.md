@@ -242,7 +242,7 @@ function createWorkerPool<T extends Record<string, Function>>(
 
 ### `createWorkerQuery`
 
-A reactive async query that re-runs whenever reactive inputs inside `fn` change. Built on Solid's async `createMemo`, so it integrates with `<Loading>` for suspense-aware rendering. Returns `undefined` until the first resolution (on the server, always `undefined`). Created while hydrating, it reads `undefined` too, matching the server-rendered markup, and keeps reading `undefined` for every reader until the first result arrives instead of suspending. Created outside hydration (in a client-only app, or a module-level root), its first load suspends to the nearest `<Loading>`. It returns the memo itself, so `refresh()` and `affects()` work on it. A rejection still reaches the nearest `<Errored>` boundary.
+A reactive async query that re-runs whenever reactive inputs inside `fn` change. Built on Solid's async `createMemo`, so its first load suspends to the nearest `<Loading>`. On the server it is always `undefined`. Created while hydrating server markup, it reads `undefined` too, matching that markup, and keeps reading `undefined` for every reader until the first result arrives instead of suspending. Created anywhere else (a client-only app, a fresh mount while another part of the page is still hydrating), its first load suspends. A query created before `hydrate()` (in a module-level root) isn't covered yet (#1199). It returns the memo itself, so `refresh()` and `affects()` work on it. A rejection still reaches the nearest `<Errored>` boundary.
 
 ```tsx repl
 import { render } from "@solidjs/web";

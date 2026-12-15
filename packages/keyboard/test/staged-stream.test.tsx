@@ -38,10 +38,9 @@ function createHydrationView<T>(live: () => T, fallback: T): () => T {
     },
   );
 
-  // #1199: the shipped gate waits for all of hydration, so the interactive shell misses the press
-  // while a boundary is pending, and a boundary that finished hydrating stays stale until the
-  // last one does. Pinned so the redesign flips it.
-  it("pinned (#1199): createKeyHold serves `false` until all of hydration ends", async () => {
+  // A key pressed after hydration started reaches claiming readers as Solid's snapshot of the
+  // server-time state, then replays to them; the interactive shell sees it at once.
+  it("createKeyHold holds it", async () => {
     const report = await runReaderScenario(
       {
         module: `import { createKeyHold } from "@solid-primitives/keyboard";`,
@@ -53,14 +52,29 @@ function createHydrationView<T>(live: () => T, fallback: T): () => T {
       },
       import.meta.dirname,
     );
+    await expectInvariant(report, { server: "false", live: "true" });
+  });
+
+  // An untracked read in a late boundary's component body makes Solid discard the claimed DOM
+  // and render the boundary again (right values, no warning). The per-consumer view above
+  // avoids it (#1199).
+  it("pinned: createKeyHold with an untracked setup read re-renders the late boundary", async () => {
+    const report = await runReaderScenario(
+      {
+        module: `import { createKeyHold } from "@solid-primitives/keyboard";`,
+        setup: `const held = createKeyHold("Alt");
+  const read = held;
+  const makeLateRead = () => held;`,
+        makeLive: () => press("keydown"),
+      },
+      import.meta.dirname,
+    );
     expect(report.consoleMessages).toEqual([]);
-    expect(report.shell).toEqual({
-      reusedServerNode: true,
-      textWhilePending: "false",
-      clickWhilePending: "false",
-    });
-    expect(report.a.reusedServerNode).toBe(true);
-    expect(report.a.textAfterResume).toBe("false");
-    expect(report.final).toEqual({ shell: "true", a: "true", b: "true", click: "true" });
+    expect(report.shell.textWhilePending).toBe("true");
+    for (const name of ["a", "b"] as const) {
+      expect(report[name].reads[0]).toEqual([true, "false"]);
+      expect(report[name].reusedServerNode).toBe(false);
+      expect(report[name].textAfterResume).toBe("true");
+    }
   });
 });
