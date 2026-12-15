@@ -8,17 +8,9 @@
  *
  * @module
  */
-import {
-  type Accessor,
-  createEffect,
-  createMemo,
-  createSignal,
-  isHydrating,
-  onCleanup,
-  runWithOwner,
-} from "solid-js";
+import { createMemo, type MemoOptions, onCleanup, type SourceAccessor } from "solid-js";
+import { sharedConfig } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
-import { createHydrationEndTracker, createHydrationSettled } from "@solid-primitives/utils";
 import type {
   CancellablePromise,
   WorkerCallbacks,
@@ -206,56 +198,25 @@ export function createWorkerPool<T extends Record<string, Function>>(
  * // </Loading>
  * ```
  */
-export function createWorkerQuery<T>(fn: () => Promise<T>): Accessor<T | undefined> {
-  if (isServer) return () => undefined;
+export function createWorkerQuery<T>(fn: () => Promise<T>): SourceAccessor<T | undefined> {
   let abort: (() => void) | undefined;
-  // Client-only (the server stub creates no nodes), so it's transparent: it takes no hydration
-  // id and doesn't shift the ids of whatever renders after it (#1181).
-  const query = createMemo(
+  // Created on both sides, so the server and the hydrating client take the same hydration id.
+  // `ssrSource: "client"` keeps the worker call off the server and defers the client compute
+  // until hydration completes. While hydrating (and on the server), `loadingValue: undefined`
+  // makes the memo read `undefined`, as the server rendered, instead of suspending, for every
+  // reader, until the first result lands. Created outside hydration the first load suspends to
+  // the nearest <Loading>, as before. The memo itself is returned, so `refresh()` and
+  // `affects()` work on it.
+  const served = isServer || !!sharedConfig.isHydrationInProgress?.();
+  return createMemo<T | undefined>(
     async () => {
       abort?.();
       const p = fn();
       abort = typeof (p as any).abort === "function" ? (p as any).abort : undefined;
       return p;
     },
-    { transparent: true },
-  ) as Accessor<T | undefined>;
-
-  // The server rendered `undefined`. Until hydration settles every read returns that (suspending
-  // instead would defer the root mount, or leave a <Loading> boundary's server markup unclaimed).
-  // `settled()` is tracked, so readers re-run once it flips; `isHydrating()` covers a query
-  // created outside hydration, whose `settled()` is always true. Once `undefined` has been served,
-  // keep serving it to every reader until the first result rather than going pending at settle.
-  const settled = createHydrationSettled();
-  const trackHydrationEnd = createHydrationEndTracker();
-  let servedServerValue = false;
-  // `ready` flips once the first result (or error) is in, so served readers switch straight to
-  // it. It's fed by an effect rather than by catching `query()`'s not-ready throw in the reader,
-  // which would leave the reader pending instead of re-running it. A rejection reaches the effect
-  // as a compute-phase error, so the `error` arm flips `ready` too: readers then call `query()`,
-  // which rethrows to their <Errored>. Handling it here also keeps the effect from logging it.
-  // Unowned: the server stub creates no signal (CONTRIBUTING.md, hydration rule 8).
-  const [ready, setReady] = runWithOwner(null as any, () =>
-    createSignal(false, { ownedWrite: true }),
+    (served
+      ? { ssrSource: "client", loadingValue: undefined }
+      : { ssrSource: "client" }) as MemoOptions<T | undefined> & { loadingValue: T | undefined },
   );
-  createEffect(
-    query,
-    { effect: () => void setReady(true), error: () => void setReady(true) },
-    {
-      transparent: true,
-    },
-  );
-  const read = () => {
-    if (!settled() || isHydrating()) {
-      if (isHydrating()) trackHydrationEnd();
-      servedServerValue = true;
-      ready();
-      return undefined;
-    }
-    if (servedServerValue && !ready()) return undefined;
-    return query();
-  };
-  // Copy the memo accessor's own properties, among them Solid's (unexported) refresh symbol, so
-  // `refresh(result)` and `affects(result)` still reach the query's memo through the gate.
-  return Object.assign(read, query);
 }

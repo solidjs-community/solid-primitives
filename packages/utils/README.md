@@ -194,84 +194,9 @@ if (defer) afterHydration(() => setWidth(window.innerWidth));
 // or: createHydratableSignal(0, () => window.innerWidth)
 ```
 
-## onClientSettled
+## Internal hydration helpers
 
-`onSettled` for code the server never runs, after an `if (isServer) return` guard.
-
-A plain `onSettled` there takes a hydration id on the client that the server never took, so every element rendered after it misses its server-rendered counterpart. `onClientSettled` creates the node `onSettled` creates under an owner, but `transparent`, so it takes no hydration id. It runs `fn` once, untracked, after the flush's other effects, and calls the cleanup `fn` returns when the owner is disposed. Without an owner it is `onSettled`, which doesn't accept a returned cleanup (it throws `SETTLED_CLEANUP_UNOWNED` in development and is dropped in production). It does nothing on the server.
-
-Call it where you could create an effect, such as a component or primitive body. Inside an `onSettled` or `createTrackedEffect` callback, where effects can't be created (Solid throws in development), use `onSettled`, and don't return a cleanup there either. While hydrating, `fn` runs inside `hydrate()`; use `afterHydration` instead when `fn` reads layout.
-
-```ts
-// Type
-function onClientSettled(fn: () => void | (() => void)): void;
-
-// Example
-import { isServer } from "@solidjs/web";
-import { onClientSettled } from "@solid-primitives/utils";
-
-function createThing() {
-  if (isServer) return;
-  onClientSettled(() => {
-    const id = setInterval(tick, 1000);
-    return () => clearInterval(id);
-  });
-}
-```
-
-## createHydrationSettled
-
-Whether hydration has finished, so a primitive can replace the server-rendered value with the client value.
-
-While hydrating, a primitive has to return what the server rendered, because Solid claims the server's DOM without patching values that differ. Created while hydration is in progress, `createHydrationSettled()` returns an accessor that is `false` until hydration ends (Solid's `onHydrationEnd`, which also waits for streamed `<Loading>` boundaries that are still resolving), then `true`. Created at any other time, including on the server, it is always `true`, so call it on the client path, after an `if (isServer) return` guard.
-
-Read it in the computation that chooses between the two values, so readers switch as soon as it flips. It takes no hydration id. For values read from layout (sizes, scroll positions), use `afterHydration`.
-
-```ts
-// Type
-function createHydrationSettled(): Accessor<boolean>;
-
-// Example
-import type { Accessor } from "solid-js";
-import { isServer } from "@solidjs/web";
-import { createHydrationSettled } from "@solid-primitives/utils";
-
-function createPrefersDark(): Accessor<boolean> {
-  if (isServer) return () => false;
-  const settled = createHydrationSettled();
-  // `false` while hydrating, as on the server, then the live value
-  return () => (settled() ? matchMedia("(prefers-color-scheme: dark)").matches : false);
-}
-```
-
-## createHydrationEndTracker
-
-Re-runs a reader that served the server's value once hydration ends, for primitives that may be created outside hydration.
-
-`createHydrationSettled()` only waits for hydration when it is created during hydration. A primitive created earlier, in a module-level root for example, still has to return the server's value when read while hydrating (check `isHydrating()` for that). If nothing else changes afterwards, though, that reader is never re-run, and the DOM keeps the server's value. Call the function returned by `createHydrationEndTracker()` from that read: the reader then re-runs once hydration ends. It takes no hydration id and only registers Solid's `onHydrationEnd` when called while hydrating, so client-only apps pay nothing.
-
-```ts
-// Type
-function createHydrationEndTracker(): () => void;
-
-// Example
-import { isHydrating, type Accessor } from "solid-js";
-import { isServer } from "@solidjs/web";
-import { createHydrationEndTracker, createHydrationSettled } from "@solid-primitives/utils";
-
-function createPrefersDark(): Accessor<boolean> {
-  if (isServer) return () => false;
-  const settled = createHydrationSettled();
-  const trackHydrationEnd = createHydrationEndTracker();
-  return () => {
-    if (!settled() || isHydrating()) {
-      if (isHydrating()) trackHydrationEnd();
-      return false; // as on the server
-    }
-    return matchMedia("(prefers-color-scheme: dark)").matches;
-  };
-}
-```
+`onClientSettled`, `createHydrationSettled` and `createHydrationEndTracker` are exported for other `@solid-primitives` packages, which use them to keep client-only code paths hydration-safe (#1181). They aren't part of the public API yet: their contracts are still being worked out, and they may change in any release. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for how the packages use them.
 
 ## Color utilities
 

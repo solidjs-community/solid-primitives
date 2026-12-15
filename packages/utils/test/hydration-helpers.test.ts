@@ -31,3 +31,32 @@ describe("hydration helpers and plain-signal identities", () => {
     expect(name).toBe("t~0");
   });
 });
+
+// Outside hydration the tracker must do nothing. Otherwise its end callback runs in the next
+// microtask and re-runs the reader that just tracked it, which registers again, without end.
+describe("createHydrationEndTracker outside hydration", () => {
+  it("doesn't re-run a reader that calls it", async () => {
+    const { createMemo, flush } = await import("solid-js");
+    let runs = 0;
+    let dispose!: () => void;
+    const read = createRoot(d => {
+      dispose = d;
+      const track = createHydrationEndTracker();
+      return createMemo(() => {
+        if (++runs < 4) track();
+        return runs;
+      });
+    });
+    try {
+      read();
+      for (let i = 0; i < 5; i++) {
+        await Promise.resolve();
+        flush();
+      }
+      read();
+      expect(runs).toBe(1);
+    } finally {
+      dispose();
+    }
+  });
+});

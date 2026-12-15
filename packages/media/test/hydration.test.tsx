@@ -100,3 +100,37 @@ export default function App() {
     expect(result.container.querySelector("#lg")!.textContent).toBe("true");
   });
 });
+
+// The live state is applied a frame after the hydration pass that created the breakpoints. A
+// reader served the fallback must switch then, even while another boundary keeps hydration in
+// progress (`holdHydration` stands in for it).
+describe("createBreakpoints hydration: another boundary still pending", () => {
+  it("switches to the live state a frame after its own hydration pass", async () => {
+    matching = ["640px", "1024px"];
+    const frames = stubAnimationFrames();
+    try {
+      result = await renderHydrationRoundTrip(
+        `
+import { sharedConfig } from "solid-js";
+import { createBreakpoints } from "@solid-primitives/media";
+export default function App() {
+  (globalThis as any).__releaseHydration = (sharedConfig as any).holdHydration?.();
+  const matches = createBreakpoints({ sm: "640px", lg: "1024px" });
+  return <><b id="key">{String(matches.key)}</b><p ref={el => { el.dataset.bound = "yes"; }}>after</p></>;
+}
+`,
+        import.meta.dirname,
+      );
+      expect(result.consoleMessages).toEqual([]);
+      expect(result.container.querySelector("p")?.dataset.bound).toBe("yes");
+      expect(result.container.querySelector("#key")!.textContent).toBe("undefined");
+      await frames.flush();
+      flush();
+      expect(result.container.querySelector("#key")!.textContent).toBe("lg");
+    } finally {
+      // Never leave hydration held for the rest of the worker (isolate: false).
+      (globalThis as any).__releaseHydration?.();
+      delete (globalThis as any).__releaseHydration;
+    }
+  });
+});

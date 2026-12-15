@@ -448,6 +448,8 @@ export const createSSE = <T = string>(
 
   // Copy `data`'s own properties (Solid's refresh symbol), so `refresh()` and `affects()` still
   // reach it through the gate.
+  // Interim: during hydration Solid may refresh a value the gate doesn't report yet. To be
+  // replaced by returning a real source (#1199).
   return {
     source,
     data: Object.assign(servedData, data),
@@ -665,5 +667,7 @@ export const createSSEStream = <T = string>(
   });
 
   // Copy `data`'s own properties (Solid's refresh symbol); see createSSE.
+  // Interim: during hydration Solid may refresh a value the gate doesn't report yet. To be
+  // replaced by returning a real source (#1199).
   return Object.assign(servedData, data);
 };

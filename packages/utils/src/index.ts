@@ -406,6 +406,9 @@ export function afterHydration(fn: () => void): void {
  * {@link afterHydration} instead, which waits a frame.
  *
  * @param fn called once; may return a cleanup function
+ *
+ * @internal Used by `@solid-primitives` packages. Not part of the public API yet: it may change
+ * in any release.
  */
 export function onClientSettled(fn: () => void | (() => void)): void {
   if (isServer) return;
@@ -443,6 +446,9 @@ const createUnownedSignal = <T>(value: T) =>
  * const settled = createHydrationSettled();
  * const isMobile = () => (settled() ? matchMedia("(max-width: 600px)").matches : false);
  * ```
+ *
+ * @internal Used by `@solid-primitives` packages. Not part of the public API yet: it may change
+ * in any release.
  */
 export function createHydrationSettled(): Accessor<boolean> {
   if (!sharedConfig.isHydrationInProgress?.()) return () => true;
@@ -474,6 +480,9 @@ export function createHydrationSettled(): Accessor<boolean> {
  *   return liveValue();
  * };
  * ```
+ *
+ * @internal Used by `@solid-primitives` packages. Not part of the public API yet: it may change
+ * in any release.
  */
 export function createHydrationEndTracker(): () => void {
   const [ends, setEnds] = createUnownedSignal(0);
@@ -481,6 +490,9 @@ export function createHydrationEndTracker(): () => void {
     disposed = false;
   tryOnCleanup(() => (disposed = true));
   return () => {
+    // Inert outside hydration: there `onHydrationEnd` runs in the next microtask, and bumping a
+    // signal its caller just tracked would re-run that caller, which registers again, forever.
+    if (!sharedConfig.isHydrationInProgress?.()) return;
     ends();
     if (registered) return;
     registered = true;

@@ -1,12 +1,6 @@
 import { makeEventListener } from "@solid-primitives/event-listener";
 import { createHydratableSingletonRoot } from "@solid-primitives/rootless";
-import {
-  createHydratableSignal,
-  createHydrationEndTracker,
-  createHydrationSettled,
-  trueFn,
-  noop,
-} from "@solid-primitives/utils";
+import { createHydratableSignal, onClientSettled, trueFn, noop } from "@solid-primitives/utils";
 import { createSignal, isHydrating, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 
@@ -194,7 +188,23 @@ export function createNetworkInformation(): NetworkInformationReturn {
     return SERVER_NETWORK;
   }
   const opts = { ownedWrite: true };
-  const initial = readNetworkState();
+  // Created while hydrating, the signals start at the values the server rendered (online, the
+  // rest unknown), and take the live state once this hydration pass settles. Solid doesn't patch
+  // values that differ while hydrating (#1181). The signals themselves are returned, so readers
+  // in a boundary that hydrates later get the server's values while they claim and replay after,
+  // and `refresh()`/`affects()` work on them. Created outside hydration they start live.
+  const hydrating = isHydrating();
+  const initial: NetworkState = hydrating
+    ? {
+        online: true,
+        downlink: undefined,
+        downlinkMax: undefined,
+        effectiveType: undefined,
+        rtt: undefined,
+        saveData: undefined,
+        type: undefined,
+      }
+    : readNetworkState();
 
   const [online, setOnline] = createSignal(initial.online, opts);
   const [downlink, setDownlink] = createSignal<number | undefined>(initial.downlink, opts);
@@ -207,7 +217,7 @@ export function createNetworkInformation(): NetworkInformationReturn {
   const [saveData, setSaveData] = createSignal<boolean | undefined>(initial.saveData, opts);
   const [type, setType] = createSignal<ConnectionType | undefined>(initial.type, opts);
 
-  makeNetworkInformation(state => {
+  const apply = (state: NetworkState) => {
     setOnline(state.online);
     setDownlink(state.downlink);
     setDownlinkMax(state.downlinkMax);
@@ -215,34 +225,11 @@ export function createNetworkInformation(): NetworkInformationReturn {
     setRtt(state.rtt);
     setSaveData(state.saveData);
     setType(state.type);
-  });
-
-  // The server rendered SERVER_NETWORK's values; Solid doesn't patch values that differ while
-  // hydrating, so read those until hydration settles (#1181). `settled()` is tracked, so readers
-  // re-run with the live value once it flips. Created outside hydration (e.g. in a module-level
-  // root), `settled()` is always true, so `isHydrating()` covers reads made while hydrating, and
-  // the hydration-end tracker re-runs those readers once hydration ends.
-  const settled = createHydrationSettled();
-  const trackHydrationEnd = createHydrationEndTracker();
-  const serveServerValue = (): boolean => {
-    if (settled() && !isHydrating()) return false;
-    if (isHydrating()) trackHydrationEnd();
-    return true;
   };
-  const gate =
-    <T>(live: Accessor<T>, server: Accessor<T>): Accessor<T> =>
-    () =>
-      serveServerValue() ? server() : live();
+  makeNetworkInformation(apply);
+  if (hydrating) onClientSettled(() => apply(readNetworkState()));
 
-  return {
-    online: gate(online, SERVER_NETWORK.online),
-    downlink: gate(downlink, SERVER_NETWORK.downlink),
-    downlinkMax: gate(downlinkMax, SERVER_NETWORK.downlinkMax),
-    effectiveType: gate(effectiveType, SERVER_NETWORK.effectiveType),
-    rtt: gate(rtt, SERVER_NETWORK.rtt),
-    saveData: gate(saveData, SERVER_NETWORK.saveData),
-    type: gate(type, SERVER_NETWORK.type),
-  };
+  return { online, downlink, downlinkMax, effectiveType, rtt, saveData, type };
 }
 
 // --- Singletons ---

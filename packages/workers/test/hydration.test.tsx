@@ -192,3 +192,35 @@ describe("workers: refresh", () => {
     }
   });
 });
+
+// Created outside hydration, the first load suspends to the nearest <Loading>, as before #1181:
+// only a query created while hydrating declares `undefined` as its loading value. The choice is
+// made per query at creation, never by whichever reader happens to read it first.
+describe("workers: client-only first load", () => {
+  it("createWorkerQuery suspends to <Loading> until the first result", async () => {
+    const { render } = await import("@solidjs/web");
+    const { createComponent, Loading } = await import("solid-js");
+    const { createWorkerQuery } = await import("../src/index.ts");
+    let release!: (n: number) => void;
+    const container = document.createElement("div");
+    const dispose = render(() => {
+      const q = createWorkerQuery(() => new Promise<number>(r => (release = r)));
+      return createComponent(Loading, {
+        fallback: "pending",
+        get children() {
+          return String(q());
+        },
+      });
+    }, container);
+    try {
+      flush();
+      expect(container.textContent).toBe("pending");
+      release(42);
+      await new Promise(resolve => setTimeout(resolve, 0));
+      flush();
+      expect(container.textContent).toBe("42");
+    } finally {
+      dispose();
+    }
+  });
+});

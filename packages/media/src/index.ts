@@ -190,7 +190,10 @@ export function createBreakpoints<T extends Breakpoints>(
       enumerable: true,
       get: () => {
         if (isHydrating()) {
+          // Track the store too, so the reader also re-runs when it changes, e.g. when the live
+          // state is applied a frame after this hydration pass, before all of hydration ends.
           trackHydrationEnd();
+          matches[token];
           return fallback[token];
         }
         return matches[token];

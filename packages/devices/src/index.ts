@@ -26,6 +26,8 @@ const createHydratedList = (list: Accessor<MediaDeviceInfo[]>): Accessor<MediaDe
   };
   // Copy the source accessor's own properties (Solid's refresh symbol), so `refresh()` and
   // `affects()` still reach it through the gate.
+  // Interim: during hydration Solid may refresh a value the gate doesn't report yet. To be
+  // replaced by returning a real source (#1199).
   return Object.assign(read, list);
 };
 
