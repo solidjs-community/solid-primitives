@@ -4,7 +4,7 @@
 
 # @solid-primitives/focus
 
-[![size](https://img.shields.io/badge/size-5.1_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/focus)
+[![size](https://img.shields.io/badge/size-5.18_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/focus)
 [![version](https://img.shields.io/npm/v/@solid-primitives/focus?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/focus)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-1.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -186,11 +186,13 @@ const DialogContent: Component<{ open: boolean }> = props => {
 | `element`             | `MaybeAccessor<HTMLElement\|null>` | —                          | Element to trap focus within.                                                     |
 | `enabled`             | `MaybeAccessor<boolean>`           | `true`                     | Whether the trap is active.                                                       |
 | `observeChanges`      | `MaybeAccessor<boolean>`           | `true`                     | Watch for DOM mutations inside the container and refresh focusable elements.      |
-| `initialFocusElement` | `MaybeAccessor<HTMLElement\|null>` | First focusable element    | Element to focus when the trap activates.                                         |
+| `initialFocusElement` | `MaybeAccessor<HTMLElement\|null>` | First focusable element    | Element to focus when the trap activates, unless focus is already inside it.      |
 | `restoreFocus`        | `MaybeAccessor<boolean>`           | `true`                     | Restore focus to the previously focused element when the trap deactivates.        |
 | `finalFocusElement`   | `MaybeAccessor<HTMLElement\|null>` | Previously focused element | Element to focus when the trap deactivates.                                       |
-| `onInitialFocus`      | `(event: Event) => void`           | —                          | Callback when focus moves into the trap. Call `event.preventDefault()` to cancel. |
+| `onInitialFocus`      | `(event: Event) => void`           | —                          | Callback before the trap moves focus in. Call `event.preventDefault()` to cancel. |
 | `onFinalFocus`        | `(event: Event) => void`           | —                          | Callback when focus restores. Call `event.preventDefault()` to cancel.            |
+
+Initial focus is applied a couple of animation frames after the trap activates. If focus is already on an element inside the trap by then (for example, the user clicked or tabbed into it in the meantime), the trap leaves it there: `initialFocusElement` is not focused and `onInitialFocus` is not called. Focus on the container itself or on `<body>` still moves to the initial target. If a DOM change inside the trap leaves nothing focused, the trap focuses `initialFocusElement` (or the first focusable element) again and calls `onInitialFocus`.
 
 ### Custom initial focus
 

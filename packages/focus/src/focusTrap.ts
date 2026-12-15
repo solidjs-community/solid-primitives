@@ -15,6 +15,13 @@ const EVENT_INITIAL_FOCUS = "focusTrap.initialFocus";
 const EVENT_FINAL_FOCUS = "focusTrap.finalFocus";
 const EVENT_OPTIONS = { bubbles: false, cancelable: true } as const;
 
+const getActiveElement = (container: HTMLElement): Element | null => {
+  const root = container.getRootNode();
+  return "activeElement" in root
+    ? (root as Document | ShadowRoot).activeElement
+    : container.ownerDocument.activeElement;
+};
+
 export type CreateFocusTrapProps = {
   /** Element to trap focus within. */
   element: MaybeAccessor<HTMLElement | undefined>;
@@ -26,7 +33,8 @@ export type CreateFocusTrapProps = {
    */
   observeChanges?: MaybeAccessor<boolean>;
   /**
-   * Element to focus when the trap activates.
+   * Element to focus when the trap activates. Skipped if focus is already on an element inside
+   * the trap when initial focus is applied (a couple of animation frames after activation).
    * Default: the first focusable element inside `element`.
    */
   initialFocusElement?: MaybeAccessor<HTMLElement | undefined>;
@@ -41,7 +49,8 @@ export type CreateFocusTrapProps = {
    */
   finalFocusElement?: MaybeAccessor<HTMLElement | undefined>;
   /**
-   * Callback fired when focus moves into the trap.
+   * Callback fired before the trap moves focus in: on activation (not called if focus is already
+   * inside the trap) and when a DOM change inside the trap leaves nothing focused.
    * Call `event.preventDefault()` to suppress the focus move.
    */
   onInitialFocus?: (event: Event) => void;
@@ -89,23 +98,23 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
       .map((element, domIndex) => ({ element, domIndex, tabIndex: element.tabIndex }))
       .sort((a, b) =>
         a.tabIndex === b.tabIndex ? a.domIndex - b.domIndex : a.tabIndex - b.tabIndex,
-      );
-    setFocusableElements(sorted.map(({ element }) => element));
+      )
+      .map(({ element }) => element);
+    setFocusableElements(sorted);
+    return sorted;
   };
 
-  const triggerInitialFocus = (container: HTMLElement) => {
-    afterPaint(() => {
-      const target = access(props.initialFocusElement ?? null) ?? firstFocusElement() ?? container;
-      const { onInitialFocus } = props;
-      if (onInitialFocus) {
-        const event = new CustomEvent(EVENT_INITIAL_FOCUS, EVENT_OPTIONS);
-        container.addEventListener(EVENT_INITIAL_FOCUS, onInitialFocus);
-        container.dispatchEvent(event);
-        container.removeEventListener(EVENT_INITIAL_FOCUS, onInitialFocus);
-        if (event.defaultPrevented) return;
-      }
-      target.focus();
-    });
+  const focusInitially = (container: HTMLElement, first: HTMLElement | null | undefined) => {
+    const target = access(props.initialFocusElement ?? null) ?? first ?? container;
+    const { onInitialFocus } = props;
+    if (onInitialFocus) {
+      const event = new CustomEvent(EVENT_INITIAL_FOCUS, EVENT_OPTIONS);
+      container.addEventListener(EVENT_INITIAL_FOCUS, onInitialFocus);
+      container.dispatchEvent(event);
+      container.removeEventListener(EVENT_INITIAL_FOCUS, onInitialFocus);
+      if (event.defaultPrevented) return;
+    }
+    target.focus();
   };
 
   const triggerRestoreFocus = (container: HTMLElement, fallbackTarget: HTMLElement | null) => {
@@ -147,15 +156,32 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
     ({ container, enabled, observeChanges }) => {
       if (!container || !enabled) return;
 
+      let active = true;
       originalFocusedElement = document.activeElement as HTMLElement | null;
       loadFocusableElements(container);
-      triggerInitialFocus(container);
+
+      afterPaint(() => {
+        if (!active) return;
+        const activeElement = getActiveElement(container);
+        if (
+          activeElement &&
+          activeElement !== container &&
+          activeElement !== container.ownerDocument.body &&
+          container.contains(activeElement)
+        ) {
+          return;
+        }
+        focusInitially(container, firstFocusElement());
+      });
 
       const observer = new MutationObserver(() => {
         afterPaint(() => {
-          loadFocusableElements(container);
-          if (!document.activeElement || document.activeElement === document.body) {
-            triggerInitialFocus(container);
+          if (!active) return;
+          const elements = loadFocusableElements(container);
+          const activeElement = container.ownerDocument.activeElement;
+          if (!activeElement || activeElement === container.ownerDocument.body) {
+            // The signal update is staged, so use the just-scanned elements here.
+            focusInitially(container, elements[0]);
           }
         });
       });
@@ -170,6 +196,7 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
       }
 
       return () => {
+        active = false;
         if (observeChanges) observer.disconnect();
         setFocusableElements(undefined);
         // Snapshot now, synchronously — the restore is scheduled via afterPaint (deferred by a
