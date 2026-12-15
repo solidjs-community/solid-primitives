@@ -33,7 +33,8 @@ export type CreateFocusTrapProps = {
    */
   observeChanges?: MaybeAccessor<boolean>;
   /**
-   * Element to focus when the trap activates.
+   * Element to focus when the trap activates. Skipped if focus is already on an element inside
+   * the trap when initial focus is applied (a couple of animation frames after activation).
    * Default: the first focusable element inside `element`.
    */
   initialFocusElement?: MaybeAccessor<HTMLElement | undefined>;
@@ -48,7 +49,8 @@ export type CreateFocusTrapProps = {
    */
   finalFocusElement?: MaybeAccessor<HTMLElement | undefined>;
   /**
-   * Callback fired when focus moves into the trap.
+   * Callback fired before the trap moves focus in: on activation (not called if focus is already
+   * inside the trap) and when a DOM change inside the trap leaves nothing focused.
    * Call `event.preventDefault()` to suppress the focus move.
    */
   onInitialFocus?: (event: Event) => void;
