@@ -446,7 +446,15 @@ export const createSSE = <T = string>(
     currentCleanup = undefined;
   });
 
-  return { source, data: servedData, readyState: servedReadyState, close, reconnect };
+  // Copy `data`'s own properties (Solid's refresh symbol), so `refresh()` and `affects()` still
+  // reach it through the gate.
+  return {
+    source,
+    data: Object.assign(servedData, data),
+    readyState: servedReadyState,
+    close,
+    reconnect,
+  };
 };
 
 /** Options for `makeSSEAsyncIterable` and `createSSEStream`. */
@@ -656,5 +664,6 @@ export const createSSEStream = <T = string>(
     currentReturn = undefined;
   });
 
-  return servedData;
+  // Copy `data`'s own properties (Solid's refresh symbol); see createSSE.
+  return Object.assign(servedData, data);
 };

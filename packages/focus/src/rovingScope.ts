@@ -1,4 +1,4 @@
-import { createEffect, createSignal, isHydrating, type Accessor } from "solid-js";
+import { createEffect, createSignal, isHydrating, runWithOwner, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 import {
   access,
@@ -398,7 +398,11 @@ export function createRovingScope(
   // neither side takes a hydration id and the elements after the scope keep theirs (#1181).
   if (isServer) return noopScope;
 
-  const [active, setActive] = createSignal<HTMLElement | undefined>(undefined, INTERNAL_OPTIONS);
+  // Unowned: the server stub creates no signal, and a plain signal in the caller's owner would
+  // shift the names Solid's deferred hydration gives the plain signals created after it.
+  const [active, setActive] = runWithOwner(null as any, () =>
+    createSignal<HTMLElement | undefined>(undefined, INTERNAL_OPTIONS),
+  );
   let instance: RovingScope | undefined;
 
   createEffect(

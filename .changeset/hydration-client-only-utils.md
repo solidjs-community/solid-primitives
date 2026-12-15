@@ -9,3 +9,5 @@ For code paths the server never runs (after an `if (isServer) return` guard). A 
 `createHydrationSettled()`: created while hydration is in progress, returns an accessor that is `false` until hydration ends (Solid's `onHydrationEnd`, including streamed `<Loading>` boundaries), then `true`; created at any other time it is always `true`. Read it on the client path where a primitive chooses between the server-rendered value and the client value; it takes no hydration id.
 
 `createHydrationEndTracker()`: for primitives that may be created outside hydration (e.g. in a module-level root) but read while hydrating, where `createHydrationSettled()` is always `true`. Calling the returned function from the read that serves the server's value re-runs that reader once hydration ends.
+
+Neither helper creates anything in the caller's owner: their signals are unowned, so they don't shift the names Solid's deferred hydration gives the plain signals created after them.

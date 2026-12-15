@@ -23,7 +23,10 @@ afterAll(() => {
 
 const imports = `import { Loading, untrack } from "solid-js";
 import { createWorkerQuery, createReactiveWorker } from "@solid-primitives/workers";
-const answer = () => new Promise<number>(resolve => setTimeout(() => resolve(42), 5));`;
+// Resolved by the test (globalThis.__resolveAnswer), so it can't land before the assertions on
+// the served \`undefined\`.
+const answer = () =>
+  new Promise<number>(resolve => ((globalThis as any).__resolveAnswer = () => resolve(42)));`;
 
 // The server creates no reactive nodes for these primitives (createReactiveWorker's stores and
 // signal are plain values on both sides); every node the client creates after the isServer guard
@@ -85,7 +88,8 @@ export default function App() {
       expect(take<unknown>("__workerHydrating")).toBeUndefined();
       expect(result.container.querySelector("#fallback")).toBeNull();
       expect(result.container.querySelector("#v")!.textContent).toBe("undefined");
-      await new Promise(resolve => setTimeout(resolve, 20));
+      take<() => void>("__resolveAnswer")();
+      await new Promise(resolve => setTimeout(resolve, 0));
       flush();
       expect(untrack(q)).toBe(42);
       expect(result.container.querySelector("#v")!.textContent).toBe("42");
@@ -163,6 +167,27 @@ export default function App() {
       expect(errors).not.toHaveBeenCalled();
     } finally {
       errors.mockRestore();
+      dispose?.();
+    }
+  });
+});
+
+// The returned reader gates hydration reads, but must stay a refresh target like the memo it
+// wraps: `refresh(query)` re-runs the query (INVALID_REFRESH_TARGET otherwise).
+describe("workers: refresh", () => {
+  it("refresh() re-runs a createWorkerQuery in a client-only root", async () => {
+    const { createRoot, refresh, resolve } = await import("solid-js");
+    const { createWorkerQuery } = await import("../src/index.ts");
+    let runs = 0;
+    let dispose: (() => void) | undefined;
+    try {
+      const query = createRoot(d => {
+        dispose = d;
+        return createWorkerQuery(async () => ++runs);
+      });
+      expect(await resolve(query)).toBe(1);
+      expect(await refresh(query)).toBe(2);
+    } finally {
       dispose?.();
     }
   });

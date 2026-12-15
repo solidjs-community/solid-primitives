@@ -139,7 +139,8 @@ export function createIntersectionObserver(
   const [entries, setEntries] = createStore<IntersectionObserverEntry[]>([]);
   // Bumped on every observer report. An element without an entry yet has no store slot to
   // subscribe to, so its readers track this instead and re-run once it is first reported.
-  const [observed, setObserved] = createSignal(0);
+  // Unowned, like the utils helpers' signals: the server stub creates no signal.
+  const [observed, setObserved] = runWithOwner(null as any, () => createSignal(0));
   const indexMap = new WeakMap<Element, number>();
   let nextIdx = 0;
   let trackedEls: Element[] = [];

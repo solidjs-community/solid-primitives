@@ -417,6 +417,13 @@ export function onClientSettled(fn: () => void | (() => void)): void {
   createTrackedEffect(() => untrack(fn), { transparent: true } as TrackedEffectOptions);
 }
 
+// A plain signal created under no owner. Solid's deferred hydration (server components) names
+// each plain signal created under an id-bearing owner by its position (`<owner id>~<n>`). The
+// server stubs of client-only primitives create none, so a client-only signal created in the
+// caller's owner would shift the names of every later signal there.
+const createUnownedSignal = <T>(value: T) =>
+  runWithOwner(null as any, () => createSignal(value as Exclude<T, Function>));
+
 /**
  * Whether hydration has finished, so a primitive can replace the server-rendered value with the
  * client value.
@@ -439,7 +446,7 @@ export function onClientSettled(fn: () => void | (() => void)): void {
  */
 export function createHydrationSettled(): Accessor<boolean> {
   if (!sharedConfig.isHydrationInProgress?.()) return () => true;
-  const [settled, setSettled] = createSignal(false);
+  const [settled, setSettled] = createUnownedSignal(false);
   let disposed = false;
   onCleanup(() => (disposed = true));
   onHydrationEnd(() => {
@@ -469,7 +476,7 @@ export function createHydrationSettled(): Accessor<boolean> {
  * ```
  */
 export function createHydrationEndTracker(): () => void {
-  const [ends, setEnds] = createSignal(0);
+  const [ends, setEnds] = createUnownedSignal(0);
   let registered = false,
     disposed = false;
   tryOnCleanup(() => (disposed = true));

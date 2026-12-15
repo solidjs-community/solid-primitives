@@ -15,6 +15,7 @@ import {
   createSignal,
   isHydrating,
   onCleanup,
+  runWithOwner,
 } from "solid-js";
 import { isServer } from "@solidjs/web";
 import { createHydrationEndTracker, createHydrationSettled } from "@solid-primitives/utils";
@@ -233,7 +234,10 @@ export function createWorkerQuery<T>(fn: () => Promise<T>): Accessor<T | undefin
   // which would leave the reader pending instead of re-running it. A rejection reaches the effect
   // as a compute-phase error, so the `error` arm flips `ready` too: readers then call `query()`,
   // which rethrows to their <Errored>. Handling it here also keeps the effect from logging it.
-  const [ready, setReady] = createSignal(false, { ownedWrite: true });
+  // Unowned: the server stub creates no signal (CONTRIBUTING.md, hydration rule 8).
+  const [ready, setReady] = runWithOwner(null as any, () =>
+    createSignal(false, { ownedWrite: true }),
+  );
   createEffect(
     query,
     { effect: () => void setReady(true), error: () => void setReady(true) },
@@ -241,7 +245,7 @@ export function createWorkerQuery<T>(fn: () => Promise<T>): Accessor<T | undefin
       transparent: true,
     },
   );
-  return () => {
+  const read = () => {
     if (!settled() || isHydrating()) {
       if (isHydrating()) trackHydrationEnd();
       servedServerValue = true;
@@ -251,4 +255,7 @@ export function createWorkerQuery<T>(fn: () => Promise<T>): Accessor<T | undefin
     if (servedServerValue && !ready()) return undefined;
     return query();
   };
+  // Copy the memo accessor's own properties, among them Solid's (unexported) refresh symbol, so
+  // `refresh(result)` and `affects(result)` still reach the query's memo through the gate.
+  return Object.assign(read, query);
 }

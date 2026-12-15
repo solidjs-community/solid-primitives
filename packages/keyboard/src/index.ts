@@ -428,7 +428,7 @@ export function createKeyHold(
   const settled = createHydrationSettled();
   const trackHydrationEnd = createHydrationEndTracker();
   const held = createMemo(() => heldKey() === key, { transparent: true });
-  return () => {
+  const read = () => {
     if (!settled()) return false;
     if (isHydrating()) {
       trackHydrationEnd();
@@ -436,6 +436,9 @@ export function createKeyHold(
     }
     return held();
   };
+  // Copy the source accessor's own properties (Solid's refresh symbol), so `refresh()` and
+  // `affects()` still reach it through the gate.
+  return Object.assign(read, held);
 }
 
 /**

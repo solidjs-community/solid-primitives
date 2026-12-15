@@ -16,7 +16,7 @@ import { createHydrationEndTracker, createHydrationSettled } from "@solid-primit
 const createHydratedList = (list: Accessor<MediaDeviceInfo[]>): Accessor<MediaDeviceInfo[]> => {
   const settled = createHydrationSettled();
   const trackHydrationEnd = createHydrationEndTracker();
-  return () => {
+  const read = () => {
     if (!settled() || isHydrating()) {
       if (isHydrating()) trackHydrationEnd();
       list();
@@ -24,6 +24,9 @@ const createHydratedList = (list: Accessor<MediaDeviceInfo[]>): Accessor<MediaDe
     }
     return list();
   };
+  // Copy the source accessor's own properties (Solid's refresh symbol), so `refresh()` and
+  // `affects()` still reach it through the gate.
+  return Object.assign(read, list);
 };
 
 /** The live device list, client-only. */

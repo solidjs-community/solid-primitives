@@ -328,6 +328,9 @@ export function createDismissableLayer(
     }
     return liveTop();
   };
+  // Copy the source accessor's own properties (Solid's refresh symbol), so `refresh()` and
+  // `affects()` still reach it through the gate.
+  Object.assign(isTop, liveTop);
 
   return { dismiss: (reason, event) => current?.dismiss(reason, event), isTop };
 }
