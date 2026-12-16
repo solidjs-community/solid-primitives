@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { createRoot, createSignal, flush } from "solid-js";
+import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import { render } from "@solidjs/web";
 
 import { createVirtualList, VirtualList } from "../src/index.jsx";
@@ -205,6 +205,27 @@ describe("createVirtualList with a rowHeight function", () => {
       expect(el.scrollTop).toBe(0);
       dispose();
     }));
+
+  test("scrollToIndex can be called from an effect callback without a strict-read warning", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const [items] = createSignal(LIST);
+    const [target, setTarget] = createSignal(0);
+    const el = document.createElement("div");
+    const dispose = createRoot(dispose => {
+      const [, , helpers] = createVirtualList({ items, rootHeight: 50, rowHeight: heightOf });
+      createEffect(target, index => helpers.scrollToIndex(index, el));
+      return dispose;
+    });
+    flush();
+    setTarget(4);
+    flush();
+    expect(el.scrollTop).toBe(80);
+    expect(
+      warn.mock.calls.filter(([message]) => String(message).includes("STRICT_READ_UNTRACKED")),
+    ).toEqual([]);
+    warn.mockRestore();
+    dispose();
+  });
 });
 
 // ---- measured mode ----
