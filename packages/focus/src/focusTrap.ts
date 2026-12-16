@@ -29,7 +29,8 @@ export type CreateFocusTrapProps = {
   enabled?: MaybeAccessor<boolean>;
   /**
    * Watch for DOM mutations inside the container and reload the list of
-   * focusable elements accordingly. Default: `true`
+   * focusable elements accordingly. Without it, an element that is enabled or
+   * shown later does not join the list. Default: `true`
    */
   observeChanges?: MaybeAccessor<boolean>;
   /**
