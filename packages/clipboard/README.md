@@ -41,6 +41,14 @@ const items = await readClipboard();
 
 One-shot async write. Accepts a string or `ClipboardItem[]`.
 
+When the async Clipboard API isn't available (plain `http:` pages, some embedded webviews, older browsers), strings are copied with the legacy `document.execCommand("copy")` through a temporary off-screen `<textarea>`, and focus returns to the element that had it. `ClipboardItem[]` has no fallback and rejects in that case. A `writeText` rejection (for example a denied permission) is passed through as-is, without falling back.
+
+The textarea is mounted in `document.body` by default. Inside a focus-trapped or modal container such as a dialog, pass `container` so the briefly focused textarea stays inside it:
+
+```ts
+await writeClipboard(text, { container: dialogElement });
+```
+
 ```tsx repl
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
@@ -137,6 +145,7 @@ function createCopyToClipboard(options?: {
   resetAfter?: number; // default 2000; 0 or Infinity disables auto-reset
   onCopied?: (data: string | ClipboardItem[]) => void;
   onError?: (error: unknown) => void;
+  container?: MaybeAccessor<HTMLElement | undefined>; // where the execCommand fallback mounts its textarea
 }): {
   copy: (data: string | ClipboardItem[]) => Promise<boolean>; // never rejects
   status: Accessor<"idle" | "copied" | "error">;
