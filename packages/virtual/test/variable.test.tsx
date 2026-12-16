@@ -206,26 +206,37 @@ describe("createVirtualList with a rowHeight function", () => {
       dispose();
     }));
 
-  test("scrollToIndex can be called from an effect callback without a strict-read warning", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const [items] = createSignal(LIST);
-    const [target, setTarget] = createSignal(0);
-    const el = document.createElement("div");
-    const dispose = createRoot(dispose => {
-      const [, , helpers] = createVirtualList({ items, rootHeight: 50, rowHeight: heightOf });
-      createEffect(target, index => helpers.scrollToIndex(index, el));
-      return dispose;
-    });
-    flush();
-    setTarget(4);
-    flush();
-    expect(el.scrollTop).toBe(80);
-    expect(
-      warn.mock.calls.filter(([message]) => String(message).includes("STRICT_READ_UNTRACKED")),
-    ).toEqual([]);
-    warn.mockRestore();
-    dispose();
-  });
+  // Row 4 starts at 80 in every mode.
+  test.each([
+    ["fixed", { rowHeight: 20 }],
+    ["variable", { rowHeight: heightOf }],
+    ["measured", { estimatedRowHeight: 20 }],
+  ])(
+    "scrollToIndex can be called from an effect callback without a strict-read warning (%s heights)",
+    (_mode, heights) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const [items] = createSignal(LIST);
+      const [target, setTarget] = createSignal(0);
+      const el = document.createElement("div");
+      const dispose = createRoot(dispose => {
+        const [, , helpers] = createVirtualList({ items, rootHeight: 50, ...heights });
+        createEffect(target, index => helpers.scrollToIndex(index, el));
+        return dispose;
+      });
+      try {
+        flush();
+        setTarget(4);
+        flush();
+        expect(el.scrollTop).toBe(80);
+        expect(
+          warn.mock.calls.filter(([message]) => String(message).includes("STRICT_READ_UNTRACKED")),
+        ).toEqual([]);
+      } finally {
+        dispose();
+        warn.mockRestore();
+      }
+    },
+  );
 });
 
 // ---- measured mode ----
