@@ -94,10 +94,18 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
   let originalFocusedElement: HTMLElement | null = null;
 
   const loadFocusableElements = (container: HTMLElement) => {
+    // Only state set inside the container counts: changes further out are not observed, and a modal
+    // dialog stays usable inside an inert ancestor.
+    const isInside = (element: Element | null) =>
+      element !== null && element !== container && container.contains(element);
     const sorted = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
       // Disabled and hidden elements are no Tab stops: as the first or last element they would
       // carry the wrap handlers where Tab never arrives, and Tab would leave the trap.
-      .filter(element => !element.matches(":disabled") && !element.closest("[hidden], [inert]"))
+      .filter(
+        element =>
+          !isInside(element.closest("[hidden], [inert]")) &&
+          !(element.matches(":disabled") && isInside(element.closest("[disabled]"))),
+      )
       .map((element, domIndex) => ({ element, domIndex, tabIndex: element.tabIndex }))
       .sort((a, b) =>
         a.tabIndex === b.tabIndex ? a.domIndex - b.domIndex : a.tabIndex - b.tabIndex,

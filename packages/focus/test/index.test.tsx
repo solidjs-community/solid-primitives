@@ -444,6 +444,40 @@ describe("createFocusTrap", () => {
     }
   });
 
+  test.each([
+    ["hidden", "section"],
+    ["inert", "section"],
+    ["disabled", "fieldset"],
+  ])("keeps wrapping when only an ancestor of the trap is %s", (attribute, tag) => {
+    // The trap does not observe its ancestors, so it would miss the change below.
+    const ancestor = document.createElement(tag);
+    ancestor.setAttribute(attribute, "");
+    const container = document.createElement("div");
+    const first = document.createElement("button");
+    const last = document.createElement("button");
+    container.append(first, last);
+    ancestor.append(container);
+    document.body.append(ancestor);
+
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, restoreFocus: false });
+      return dispose;
+    });
+
+    try {
+      settle();
+      ancestor.removeAttribute(attribute);
+      focused = null;
+      last.dispatchEvent(tabKey(false));
+      expect(focused).toBe(first);
+      first.dispatchEvent(tabKey(true));
+      expect(focused).toBe(last);
+    } finally {
+      dispose();
+      ancestor.remove();
+    }
+  });
+
   test("blocks Tab when there are no focusable elements", () => {
     const container = document.createElement("div"); // no children
 
