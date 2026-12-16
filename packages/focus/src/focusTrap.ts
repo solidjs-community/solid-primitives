@@ -95,6 +95,9 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
 
   const loadFocusableElements = (container: HTMLElement) => {
     const sorted = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+      // Disabled and hidden elements are no Tab stops: as the first or last element they would
+      // carry the wrap handlers where Tab never arrives, and Tab would leave the trap.
+      .filter(element => !element.matches(":disabled") && !element.closest("[hidden], [inert]"))
       .map((element, domIndex) => ({ element, domIndex, tabIndex: element.tabIndex }))
       .sort((a, b) =>
         a.tabIndex === b.tabIndex ? a.domIndex - b.domIndex : a.tabIndex - b.tabIndex,
@@ -191,7 +194,7 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
           subtree: true,
           childList: true,
           attributes: true,
-          attributeFilter: ["tabindex"],
+          attributeFilter: ["tabindex", "disabled", "hidden", "inert"],
         });
       }
 
