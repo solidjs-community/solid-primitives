@@ -5,7 +5,6 @@ import {
   type MaybeAccessor,
   access,
   createHydrationEndTracker,
-  createHydrationSettled,
   INTERNAL_OPTIONS,
 } from "@solid-primitives/utils";
 import { makeEventListener } from "@solid-primitives/event-listener";
@@ -86,20 +85,17 @@ export function createFocusSignal(target: MaybeAccessor<Element | FalsyValue>): 
     },
     { transparent: true },
   );
-  // The server rendered `false`. While hydrating, keep reading that (the element may already have
-  // focus); `settled()` is tracked so readers re-run with the live state once hydration ends.
-  // `isHydrating()` covers a signal created outside hydration (e.g. in a module-level root), whose
-  // `settled()` is always true: there the read tracks the hydration end, so readers still re-run
-  // with the live state when it ends.
-  const settled = createHydrationSettled();
+  // The server rendered `false`. A read made while hydrating (a claim of server DOM) serves that
+  // (the element may already have focus) and tracks the hydration end, so a reader created
+  // outside hydration (e.g. in a module-level root) still re-runs with the live state when it
+  // ends. Other reads, like an already-hydrated shell while streamed boundaries are still pending,
+  // get the live state. `isActive()` is read first so a reader served `false` still re-runs when
+  // the focus changes.
   const trackHydrationEnd = createHydrationEndTracker();
   return () => {
     const active = isActive();
-    if (!settled()) return false;
-    if (isHydrating()) {
-      trackHydrationEnd();
-      return false;
-    }
-    return active;
+    if (!isHydrating()) return active;
+    trackHydrationEnd();
+    return false;
   };
 }

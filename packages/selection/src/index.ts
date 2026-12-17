@@ -7,11 +7,7 @@ import {
   type Setter,
 } from "solid-js";
 import { isServer } from "@solidjs/web";
-import {
-  createHydrationEndTracker,
-  createHydrationSettled,
-  INTERNAL_OPTIONS,
-} from "@solid-primitives/utils";
+import { createHydrationEndTracker, INTERNAL_OPTIONS } from "@solid-primitives/utils";
 
 export type HTMLSelection = [node: HTMLElement | null, start: number, end: number];
 
@@ -119,15 +115,15 @@ export const createSelection = (): [Accessor<HTMLSelection>, Setter<HTMLSelectio
   // The server can't know the document's selection and renders [null, NaN, NaN]. A selection made
   // before hydration (an autofocused input, a user clicking into the server-rendered page) must
   // not be read while hydrating, or the claimed DOM keeps the server's text for good (#1181).
-  // `settled()` is tracked, so readers re-run once hydration settles; `isHydrating()` covers a
-  // selection created outside hydration (`settled()` is always true there), whose readers re-run
-  // when hydration ends.
-  const settled = createHydrationSettled();
+  // The live value is read before the branch, so a reader served the server's value also tracks
+  // the selection and re-runs on its next change. `trackHydrationEnd()` re-runs it when hydration
+  // ends even if the selection never changes (e.g. a selection created outside hydration, in a
+  // module-level root).
   const trackHydrationEnd = createHydrationEndTracker();
   const selection: Accessor<HTMLSelection> = () => {
     const value = getSelection();
-    if (settled() && !isHydrating()) return value;
-    if (isHydrating()) trackHydrationEnd();
+    if (!isHydrating()) return value;
+    trackHydrationEnd();
     return [null, NaN, NaN];
   };
   return [selection, setSelected];

@@ -121,7 +121,7 @@ stop();
 
 A reactive primitive tied to the current reactive owner. Returns `{ vibrating, start, stop, supported }`. Cleans up automatically on owner disposal.
 
-`supported` is `false` on the server and while hydrating (matching what the server rendered), then `true` on a supporting device. In a server-rendered app, read it as a property (`v.supported`) in JSX so it updates once hydration settles; a destructured copy keeps the value it had when `createVibrate` ran, so in a component created while hydrating it stays `false` for good, in event handlers and effects too. For checks outside JSX, `isVibrationSupported()` is always accurate on the client. The same goes for `createPulse`.
+`supported` is `false` on the server and to a reader claiming server-rendered DOM (matching what the server rendered), and `true` on a supporting device otherwise: event handlers and effects running after their component hydrated get `true` even while streamed boundaries are still pending. In a server-rendered app, read it as a property (`v.supported`) in JSX so it updates once the page's hydration ends; a destructured copy keeps the value it had when `createVibrate` ran, so in a component created while hydrating it stays `false` for good, in event handlers and effects too. For checks outside JSX, `isVibrationSupported()` is always accurate on the client. The same goes for `createPulse`.
 
 ```tsx repl
 import { render } from "@solidjs/web";

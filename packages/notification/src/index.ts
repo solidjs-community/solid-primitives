@@ -5,6 +5,7 @@ import {
   createSignal,
   isHydrating,
   onCleanup,
+  runWithOwner,
   type Accessor,
 } from "solid-js";
 import { isServer } from "@solidjs/web";
@@ -14,7 +15,7 @@ import {
   noop,
   access,
   createHydrationEndTracker,
-  createHydrationSettled,
+  onClientSettled,
   type MaybeAccessor,
 } from "@solid-primitives/utils";
 import { createPermission } from "@solid-primitives/permission";
@@ -112,7 +113,7 @@ export type NotificationEventHandlers = {
  * @param handlers Optional event callbacks (`onClick`, `onClose`, `onError`).
  * @returns `{ show, close, notification, supported }`. `supported` reads `false` while
  *   hydrating, as on the server; read it as a property (`n.supported`) in JSX or a tracked scope
- *   to pick up the client's value once hydration settles.
+ *   to pick up the client's value once the part of the page that created it has hydrated.
  *
  * @example
  * ```ts
@@ -138,11 +139,22 @@ export function createNotification(
   }
 
   // The server always renders `supported` as `false`, and Solid doesn't patch values that differ
-  // while hydrating, so it has to read `false` until hydration settles (#1181). A getter backed by
-  // a signal keeps the `boolean` type while staying reactive where it is read as `n.supported`
-  // (in JSX or another tracked scope).
-  const settled = createHydrationSettled();
+  // while hydrating, so a read while hydrating returns `false` (#1181). A getter keeps the
+  // `boolean` type while staying reactive where it is read as `n.supported` (in JSX or another
+  // tracked scope).
+  //
+  // Created while hydrating, `live` starts at the server's `false` and flips once this hydration
+  // pass settles (the shell's `hydrate()`, or the streamed boundary that created it), not when the
+  // whole page has: readers that are already interactive switch while other boundaries are still
+  // streaming. A boundary that claims later reads `false` (Solid's snapshot of `live`, and the
+  // `isHydrating()` branch) and re-runs once its claim ends. `isHydrating()` is read outside
+  // `runWithOwner(null)`, where it would always be `false`.
+  // Created outside hydration (e.g. in a module-level root), `live` is `true` from the start: a
+  // read while hydrating still returns `false`, and re-runs when hydration ends.
   const trackHydrationEnd = createHydrationEndTracker();
+  const hydrating = isHydrating();
+  const [live, setLive] = runWithOwner(null, () => createSignal(!hydrating, INTERNAL_OPTIONS));
+  if (hydrating) onClientSettled(() => void setLive(true));
 
   const [notification, setNotification] = createSignal<Notification | null>(null, INTERNAL_OPTIONS);
   let current: Notification | null = null;
@@ -208,14 +220,13 @@ export function createNotification(
     close,
     notification,
     get supported() {
-      // Created outside hydration (e.g. in a module-level root), `settled()` is always true: read
-      // while hydrating, it still returns the server's `false`, and re-runs when hydration ends.
-      if (!settled()) return false;
+      // Read before the branch, so a reader served `false` still re-runs when `live` flips.
+      const value = live();
       if (isHydrating()) {
         trackHydrationEnd();
         return false;
       }
-      return true;
+      return value;
     },
   };
 }

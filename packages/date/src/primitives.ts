@@ -3,7 +3,7 @@ import {
   type MaybeAccessor,
   accessWith,
   noop,
-  createHydrationSettled,
+  onClientSettled,
 } from "@solid-primitives/utils";
 import { isServer } from "@solidjs/web";
 import {
@@ -12,6 +12,8 @@ import {
   createMemo,
   createSignal,
   createStore,
+  isHydrating,
+  onCleanup,
   type Store,
   untrack,
 } from "solid-js";
@@ -108,12 +110,24 @@ function makeDateNow(): [
     );
 
   // The server rendered its own `new Date()`, which the client can't know (Solid doesn't serialize
-  // it), and Solid keeps the server-rendered text while hydrating. So once hydration settles,
-  // refresh `now`; otherwise the page shows the server's time until the next tick, or for good
-  // with updates disabled.
-  const settled = createHydrationSettled();
-  if (!untrack(settled))
-    createEffect(settled, done => void (done && update()), { transparent: true });
+  // it), and Solid keeps the server-rendered text while hydrating. So once the hydration pass that
+  // created it settles (the shell's `hydrate()`, or the streamed boundary that created it), refresh
+  // `now`; otherwise the page shows the server's time until the next tick, or for good with
+  // updates disabled. It doesn't wait for the whole page: readers that are already interactive
+  // switch while other boundaries are still streaming, and a boundary that claims later reads
+  // Solid's snapshot of `now` and replays once its claim ends. The refresh has to produce a later
+  // time than the hydrating client read, or the text rendered from it doesn't change.
+  if (isHydrating()) {
+    const hydratedAt = untrack(now).getTime();
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      timeout = undefined;
+      if (Date.now() > hydratedAt) update();
+      else timeout = setTimeout(refresh, 1);
+    };
+    onClientSettled(refresh);
+    onCleanup(() => timeout !== undefined && clearTimeout(timeout));
+  }
 
   return [now, update, autoUpdate];
 }

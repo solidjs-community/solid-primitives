@@ -216,9 +216,9 @@ export function createFaviconAnimation(
     favicon.dispose();
   });
 
-  // `autoplay` starts the timer during creation, so without this a flush while hydration is still
-  // in progress (e.g. a streamed boundary pending) would show a frame/`playing` the server never
-  // rendered. Until hydration settles, readers get the server's `0`/`false` (#1181).
+  // `autoplay` starts the timer during creation, so without this a reader claiming server DOM
+  // (e.g. a streamed boundary resuming) would show a frame/`playing` the server never rendered.
+  // Readers get the server's `0`/`false` while they claim, then the live state (#1181).
   return {
     frame: createHydratedValue(() => 0, frame),
     playing: createHydratedValue(() => false, playing),

@@ -37,7 +37,7 @@ describe("selection hydration", () => {
 
   // The server can't know the document's selection, so it renders [null, NaN, NaN]. A selection
   // made before hydration (an autofocused input, or the user typing into the server-rendered page)
-  // must not be read while hydrating; it shows up once hydration settles.
+  // must not be read while hydrating; it shows up once hydration ends.
   it("reads the server's value while hydrating, then the document's selection", async () => {
     focusInput(1, 3);
     await expectPrimitiveHydrates(

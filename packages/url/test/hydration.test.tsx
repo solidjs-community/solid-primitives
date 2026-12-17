@@ -19,8 +19,8 @@ const inspect = (container: HTMLElement) => {
   expect(container.querySelector("#v")!.textContent).toBe(CLIENT_TEXT);
 };
 
-// Solid doesn't patch text that differs while hydrating: the client must read the hash-less
-// location until hydration settles, then the live one (#1181).
+// Solid doesn't patch text that differs while hydrating: a read made while hydrating returns the
+// hash-less location, and the reader re-runs with the live one once hydration ends (#1181).
 describe("url hydration: the location's #hash", () => {
   it("createLocationState reads the server's value while hydrating, then the live one", () =>
     expectPrimitiveHydrates(

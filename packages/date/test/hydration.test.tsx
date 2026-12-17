@@ -44,10 +44,11 @@ describe("date hydration", () => {
 });
 
 // The client can't know the server's `new Date()`, and Solid keeps the server-rendered text while
-// hydrating. Once hydration settles, `now` is refreshed so the page shows the client's time, even
-// when automatic updates are disabled. The refresh is written from an effect, so it reaches the DOM
-// in the next flush. A rendered value only changes if the refresh reads a later time than the
-// hydrating client did, so `letTimePass` makes sure of that.
+// hydrating. Once the hydration pass that created it settles, `now` is refreshed so the page shows
+// the client's time, even when automatic updates are disabled. The refresh is written from an
+// effect, so it reaches the DOM in the next flush. A rendered value only changes if the refresh
+// reads a later time than the hydrating client did (the primitive retries a millisecond later
+// otherwise), so `letTimePass` makes sure the refresh is synchronous.
 const letTimePass = `const t = Date.now();
   while (Date.now() - t < 2);`;
 describe("date hydration: values read during render", () => {

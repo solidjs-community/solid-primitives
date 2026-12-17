@@ -70,7 +70,7 @@ export default function App() {
   });
 
   // The server's timer is inert: it rendered "inactive" with the full delay remaining. The client
-  // timer has already started, so until hydration settles it must read the same, then switch.
+  // timer has already started, so while hydrating it must read the same, then switch.
   it("createPausableTimer reads the server's state while hydrating, then its own", () =>
     expectPrimitiveHydrates(
       {
@@ -85,7 +85,7 @@ export default function App() {
           const { timer, hydrating } = (globalThis as any).__timerPausable;
           delete (globalThis as any).__timerPausable;
           expect(hydrating).toEqual([false, false, 5000]);
-          // Hydration has settled: the DOM shows the client's running timer.
+          // Hydration has ended: the DOM shows the client's running timer.
           expect(container.querySelector("#active")!.textContent).toBe("true");
           expect(container.querySelector("#paused")!.textContent).toBe("false");
           expect(Number(container.querySelector("#remaining")!.textContent)).toBeLessThan(5000);
@@ -94,6 +94,38 @@ export default function App() {
           flush();
           expect(container.querySelector("#active")!.textContent).toBe("false");
           expect(container.querySelector("#paused")!.textContent).toBe("true");
+        },
+      },
+      import.meta.dirname,
+    ));
+
+  // A timer created outside hydration (a module-level root runs before hydrate()) is already
+  // running. Reads made while hydrating must still return the server's idle state, and readers
+  // must switch to the live state once hydration ends, even if the timer doesn't change again.
+  it("createPausableTimer created before hydration updates its readers when hydration ends", () =>
+    expectPrimitiveHydrates(
+      {
+        imports: `import { createRoot, flush, untrack } from "solid-js";
+${imports}
+const [shared, disposeShared] = createRoot(dispose => [createPausableTimer(() => {}, 5000), dispose] as const);
+flush();`,
+        setup: `(globalThis as any).__timerShared = {
+    shared,
+    disposeShared,
+    hydrating: untrack(shared.isActive),
+  };`,
+        body: `<b id="active">{String(shared.isActive())}</b>`,
+        inspect: container => {
+          const { shared, disposeShared, hydrating } = (globalThis as any).__timerShared;
+          delete (globalThis as any).__timerShared;
+          try {
+            flush();
+            expect(hydrating).toBe(false);
+            expect(shared.isActive()).toBe(true);
+            expect(container.querySelector("#active")!.textContent).toBe("true");
+          } finally {
+            disposeShared();
+          }
         },
       },
       import.meta.dirname,

@@ -5,7 +5,6 @@ import {
   noop,
   access,
   createHydrationEndTracker,
-  createHydrationSettled,
   type MaybeAccessor,
 } from "@solid-primitives/utils";
 
@@ -105,10 +104,9 @@ export function createVibrate(
   }
 
   // The server always renders `supported` as `false`, and Solid doesn't patch values that differ
-  // while hydrating, so it reads `false` until hydration settles (#1181). The getter below keeps
+  // while hydrating, so a reader claiming server DOM gets `false` (#1181). The getter below keeps
   // the `boolean` type while staying reactive where it is read as a property in JSX or another
   // tracked scope.
-  const settled = createHydrationSettled();
   const trackHydrationEnd = createHydrationEndTracker();
 
   const { interval } = options;
@@ -168,14 +166,12 @@ export function createVibrate(
     start,
     stop,
     get supported() {
-      // Created outside hydration (e.g. in a module-level root), `settled()` is always true: read
-      // while hydrating, it still returns the server's `false`, and re-runs when hydration ends.
-      if (!settled()) return false;
-      if (isHydrating()) {
-        trackHydrationEnd();
-        return false;
-      }
-      return true;
+      // A read made while claiming server DOM returns the server's `false` and re-runs once
+      // hydration ends; any other read (including an interactive reader while streamed
+      // boundaries are still pending) returns `true`.
+      if (!isHydrating()) return true;
+      trackHydrationEnd();
+      return false;
     },
   };
 }
@@ -282,10 +278,9 @@ export function createPulse(
   }
 
   // The server always renders `supported` as `false`, and Solid doesn't patch values that differ
-  // while hydrating, so it reads `false` until hydration settles (#1181). The getter below keeps
+  // while hydrating, so a reader claiming server DOM gets `false` (#1181). The getter below keeps
   // the `boolean` type while staying reactive where it is read as a property in JSX or another
   // tracked scope.
-  const settled = createHydrationSettled();
   const trackHydrationEnd = createHydrationEndTracker();
 
   const { dutyCycle = 0.5 } = options;
@@ -339,14 +334,12 @@ export function createPulse(
     start,
     stop,
     get supported() {
-      // Created outside hydration (e.g. in a module-level root), `settled()` is always true: read
-      // while hydrating, it still returns the server's `false`, and re-runs when hydration ends.
-      if (!settled()) return false;
-      if (isHydrating()) {
-        trackHydrationEnd();
-        return false;
-      }
-      return true;
+      // A read made while claiming server DOM returns the server's `false` and re-runs once
+      // hydration ends; any other read (including an interactive reader while streamed
+      // boundaries are still pending) returns `true`.
+      if (!isHydrating()) return true;
+      trackHydrationEnd();
+      return false;
     },
   };
 }

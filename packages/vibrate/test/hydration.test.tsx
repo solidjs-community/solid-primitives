@@ -33,7 +33,7 @@ describe("vibrate hydration", () => {
 });
 
 // The server can't know whether the device vibrates, so `supported` reads the server's `false`
-// while hydrating and switches to the client's value once hydration settles.
+// while hydrating and switches to the client's value once hydration ends.
 describe("vibrate hydration: supported read during render", () => {
   it.each([
     ["createVibrate", `createVibrate(200)`],

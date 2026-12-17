@@ -5,13 +5,14 @@ import {
   untrack,
   NotReadyError,
   isHydrating,
+  runWithOwner,
 } from "solid-js";
 import type { Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 import {
   access,
   createHydrationEndTracker,
-  createHydrationSettled,
+  onClientSettled,
   type MaybeAccessor,
 } from "@solid-primitives/utils";
 
@@ -297,29 +298,36 @@ export const createSSE = <T = string>(
     ownedWrite: true,
   });
 
-  // Solid doesn't patch text that differs while hydrating, so until hydration settles every read
-  // returns what the server stub rendered (CLOSED, and `initialValue` or pending), even when the
-  // connection has already moved on or a message has arrived. `settled()` is tracked, so readers
-  // re-run with the live values once it flips; `isHydrating()` covers a primitive created outside
-  // hydration (whose `settled()` is always true), whose readers re-run when hydration ends.
-  const settled = createHydrationSettled();
+  // Solid doesn't patch text that differs while hydrating, so a read while hydrating (the shell's
+  // `hydrate()`, or a streamed boundary's claim) returns what the server stub rendered (CLOSED,
+  // and `initialValue` or pending), even when the connection has already moved on or a message
+  // has arrived. It doesn't wait for the whole page: each reader reads the live sources before
+  // the branch, so it re-runs with the live values once its own claim is over (a boundary that
+  // claims later reads Solid's snapshot of them and replays). `readyState` already differs from
+  // the server's CLOSED when nothing has changed yet, so `passSettled` also re-runs its readers
+  // once the hydration pass that created it settles (`isHydrating()` is read outside
+  // `runWithOwner(null)`, where it would always be `false`). Created outside hydration (e.g. in a
+  // module-level root), readers served the server's values re-run when hydration ends.
   const trackHydrationEnd = createHydrationEndTracker();
+  const hydrating = isHydrating();
+  const [passSettled, setPassSettled] = runWithOwner(null, () =>
+    createSignal(!hydrating, { ownedWrite: true }),
+  );
+  if (hydrating) onClientSettled(() => void setPassSettled(true));
   const serveServerValue = () => {
-    if (settled() && !isHydrating()) return false;
-    if (isHydrating()) trackHydrationEnd();
+    if (!isHydrating()) return false;
+    trackHydrationEnd();
     return true;
   };
   const servedReadyState = (): SSEReadyStateValue => {
-    if (serveServerValue()) {
-      readyState();
-      return SSEReadyState.CLOSED;
-    }
-    return readyState();
+    passSettled();
+    const live = readyState();
+    return serveServerValue() ? SSEReadyState.CLOSED : live;
   };
   const servedData = (): T => {
+    rawData();
+    terminalError();
     if (serveServerValue()) {
-      rawData();
-      terminalError();
       if (options.initialValue !== undefined) return options.initialValue;
       throw new NotReadyError("SSE awaiting first message");
     }
@@ -602,16 +610,16 @@ export const createSSEStream = <T = string>(
     { transparent: true },
   );
 
-  // The server rendered the pending state: keep it until hydration settles, even if a message
-  // has already arrived, so a streamed <Loading> boundary claims the fallback it was rendered
-  // with. See `servedData` in createSSE.
-  const settled = createHydrationSettled();
+  // The server rendered the pending state: stay pending while hydrating, even if a message has
+  // already arrived, so a streamed <Loading> boundary claims the fallback it was rendered with.
+  // The sources are read before the branch, so readers re-run once their own claim is over. See
+  // `servedData` in createSSE.
   const trackHydrationEnd = createHydrationEndTracker();
   const servedData = (): T => {
-    if (!settled() || isHydrating()) {
-      if (isHydrating()) trackHydrationEnd();
-      rawData();
-      terminalError();
+    rawData();
+    terminalError();
+    if (isHydrating()) {
+      trackHydrationEnd();
       throw new NotReadyError("SSE stream awaiting first message");
     }
     return data();

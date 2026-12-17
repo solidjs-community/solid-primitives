@@ -117,7 +117,7 @@ render(() => <Demo />, document.getElementById("app")!);
 
 A reactive primitive that tracks the screen orientation. Returns `angle` and `type` signal accessors, initialized to the current orientation and updated on every change. Automatically removes the event listener on cleanup.
 
-On the server, returns static defaults: `angle: 0`, `type: "portrait-primary"`. While hydrating, the client returns the same defaults, so the hydrated page matches the server-rendered one, and switches to the live orientation once hydration settles.
+On the server, returns static defaults: `angle: 0`, `type: "portrait-primary"`. On the client, a read made while hydrating returns the same defaults, so the hydrated page matches the server-rendered one. The reader re-runs with the live orientation as soon as it changes, or once hydration ends; parts of the page that are already interactive don't wait for streamed boundaries still loading.
 
 ```ts
 import { createOrientation } from "@solid-primitives/orientation";

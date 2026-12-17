@@ -112,7 +112,7 @@ const [now, update] = createDateNow(() => false);
 update();
 ```
 
-In a server-rendered app the server and the client each take their own `new Date()`, and Solid keeps the server-rendered text while hydrating. Once hydration settles, `now` is updated, so the page shows the client's time even when autoupdating is disabled. The same applies to `createTimeDifferenceFromNow`, `createTimeAgo` and `createCountdownFromNow`.
+In a server-rendered app the server and the client each take their own `new Date()`, and Solid keeps the server-rendered text while hydrating. Once the part of the page that created it has hydrated (without waiting for other `<Loading>` boundaries still streaming in), `now` is updated, so the page shows the client's time even when autoupdating is disabled. The same applies to `createTimeDifferenceFromNow`, `createTimeAgo` and `createCountdownFromNow`.
 
 ### `createTimeDifference`
 

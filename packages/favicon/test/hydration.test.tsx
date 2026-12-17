@@ -90,8 +90,8 @@ describe("favicon hydration: ids", () => {
 });
 
 // The server can't resolve hrefs against `document.baseURI` or query `prefers-color-scheme`, so
-// it renders the raw href and the light scheme. While hydrating the client must read the same,
-// then switch to its own value once hydration settles.
+// it renders the raw href and the light scheme. While claiming, the client must read the same,
+// then switch to its own value once its claim is over.
 describe("favicon hydration: values read during render", () => {
   it.each([
     ["string", `"/a.svg"`],
@@ -182,10 +182,9 @@ describe("favicon hydration: values read during render", () => {
   );
 });
 
-// A primitive created outside hydration (a module-level root runs before hydrate()) has no
-// hydration to wait for, so its settled state is always true. Reads made while hydrating must
-// still return the server's value, and readers must switch to the client's own value once
-// hydration ends, even when that value never changes afterwards.
+// A primitive created outside hydration (a module-level root runs before hydrate()). Reads made
+// while hydrating must still return the server's value, and readers must switch to the client's
+// own value once hydration ends, even when that value never changes afterwards.
 describe("favicon hydration: created outside hydration", () => {
   it("createFavicon in a module-level root switches to the resolved href", () =>
     expectPrimitiveHydrates(
@@ -223,11 +222,14 @@ const favicon = createRoot(() => createFaviconScheme({ light: "/ml.svg", dark: "
   });
 });
 
-// A streamed <Loading> boundary can still be hydrating after `autoplay` starts the animation.
-// Until hydration settles, reads must keep returning the server's frame and `false`.
-// `holdHydration` keeps hydration in progress, as a pending boundary does.
+// `holdHydration` keeps the page's hydration in progress, as a pending streamed boundary does.
+// The reader claims the server DOM with the server's frame and `false` (covered by "values read
+// during render" above), but once its own claim is over it is interactive: it must show the
+// running animation without waiting for the rest of the page (an earlier version held every read
+// until the whole page settled, so an interactive reader stayed stale while any boundary
+// streamed). Readers still claiming are covered by staged-stream.test.tsx.
 describe("favicon hydration: held hydration", () => {
-  it("createFaviconAnimation keeps the server's frame and playing until hydration settles", async () => {
+  it("createFaviconAnimation goes live once its own claim is over", async () => {
     const result = await renderHydrationRoundTrip(
       `import { sharedConfig } from "solid-js";
 ${imports}
@@ -242,11 +244,15 @@ export default function App() {
       const state = () => result.container.querySelector("#state")!.textContent;
       expect(result.consoleMessages).toEqual([]);
       flush();
-      expect(state()).toBe("0:false");
-      // Let `autoplay`'s interval tick while hydration is still held.
-      await new Promise(resolve => setTimeout(resolve, 30));
-      flush();
-      expect(state()).toBe("0:false");
+      expect(state()).toMatch(/^\d+:true$/);
+      // `autoplay`'s interval advances the frame while hydration is still held.
+      const first = state();
+      for (let waited = 0; state() === first && waited < 500; waited += 5) {
+        await new Promise(resolve => setTimeout(resolve, 5));
+        flush();
+      }
+      expect(state()).not.toBe(first);
+      expect(state()).toMatch(/^[01]:true$/);
       (globalThis as any).__releaseHydration();
       delete (globalThis as any).__releaseHydration;
       flush();

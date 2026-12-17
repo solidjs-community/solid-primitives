@@ -13,7 +13,7 @@ import {
  * @module
  */
 import { isServer } from "@solidjs/web";
-import { createHydrationEndTracker, createHydrationSettled } from "@solid-primitives/utils";
+import { createHydrationEndTracker } from "@solid-primitives/utils";
 
 /** A delay in milliseconds, or an {@link Accessor} of one, `false` to disable the timer. */
 export type TimeoutSource = number | Accessor<number | false>;
@@ -456,20 +456,21 @@ export const createPausableTimer = (
   }
 
   // The server's timer never starts: it rendered "inactive" with the full delay remaining. The
-  // client's starts below, so until hydration settles its accessors return the server's state
-  // (Solid doesn't patch server-rendered text that differs while hydrating).
-  const settled = createHydrationSettled();
+  // client's starts below, so a read made while hydrating returns the server's state (Solid
+  // doesn't patch server-rendered text that differs while hydrating).
   const trackHydrationEnd = createHydrationEndTracker();
   const serverRemaining = timer.remaining();
   const track =
     <T>(f: () => T, serverValue: T): Accessor<T> =>
     () => {
+      // The live state is read before the branch, so a reader served the server's state also
+      // tracks the timer and re-runs on its next start, pause, resume or reset.
       version();
-      // `settled()` is tracked, so readers switch to the live value as soon as hydration settles.
-      // A timer created outside hydration has `settled()` always true: its readers served the
-      // server's value re-run when hydration ends.
-      if (settled() && !isHydrating()) return f();
-      if (isHydrating()) trackHydrationEnd();
+      const live = f();
+      if (!isHydrating()) return live;
+      // Re-runs the reader when hydration ends even if the timer doesn't change again (e.g. a
+      // timer created outside hydration, in a module-level root).
+      trackHydrationEnd();
       return serverValue;
     };
 

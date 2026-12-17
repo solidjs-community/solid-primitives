@@ -331,7 +331,7 @@ function Toast(props: { onDismiss: () => void }) {
 - `pauseWhenHidden` only resumes a pause it caused itself, so a hover pause is never undone by the tab becoming visible, and a timer created in a hidden tab starts paused.
 - Pointer and focus handling is left to the caller via `pause` and `resume`, so the same timer can be driven by any combination of events.
 - On the server the controls are no-ops and nothing is ever scheduled.
-- In a server-rendered app the server renders an idle timer (`isActive()` and `isPaused()` are `false`, `remaining()` is the full delay). While hydrating, the accessors return those values, then switch to the client timer's state once hydration settles.
+- In a server-rendered app the server renders an idle timer (`isActive()` and `isPaused()` are `false`, `remaining()` is the full delay). Read while hydrating, the accessors return those values. Read after that, they return the client timer's state: a reader served the server's values re-runs on the timer's next start, pause, resume or reset, or when hydration ends.
 
 ## Note on Reactive Delays
 

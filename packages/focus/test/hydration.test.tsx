@@ -41,7 +41,7 @@ describe("focus hydration", () => {
 
 describe("focus hydration: values read during render", () => {
   // The server has no active item; while hydrating the client must render the same, then expose
-  // the scope's active item once hydration has settled.
+  // the scope's active item once the claim has finished.
   it("createRovingScope's active reads undefined while hydrating, then the active item", () =>
     expectPrimitiveHydrates(
       {
@@ -69,7 +69,7 @@ describe("focus hydration: values read during render", () => {
     ));
 
   // The server rendered `false`. An input the user focused before hydration must still read
-  // `false` while hydrating, then report its focus once hydration has settled.
+  // `false` while hydrating, then report its focus once the claim has finished.
   it("createFocusSignal reads false while hydrating, then the live focus state", () =>
     expectPrimitiveHydrates(
       {
@@ -95,11 +95,10 @@ describe("focus hydration: values read during render", () => {
     ));
 });
 
-// Primitives created outside hydration (a module-level root runs before hydrate()) have no
-// hydration to wait for, so their `createHydrationSettled()` is always true. Reads made while
-// hydrating must still return the server's value, and readers must switch to the live value once
-// hydration ends, even if nothing else changes. Elements created at module scope stand in for
-// server-rendered ones that existed before hydration.
+// Primitives created outside hydration (a module-level root runs before hydrate()). Reads made
+// while hydrating must still return the server's value, and readers must switch to the live value
+// once hydration ends, even if nothing else changes (the read tracks the hydration end). Elements
+// created at module scope stand in for server-rendered ones that existed before hydration.
 describe("focus hydration: primitives created before hydration", () => {
   it("createRovingScope's active updates its readers when hydration ends", () =>
     expectPrimitiveHydrates(

@@ -60,12 +60,14 @@ const counts = [
   ["createCameras", 1],
 ] as const;
 
-// A streamed <Loading> boundary can still be hydrating, rendered with the server's empty list,
-// after the devices are enumerated. Until hydration settles every read must keep returning the
-// empty list, then switch to the live one. `holdHydration` keeps hydration in progress, as a
-// pending boundary does.
+// `holdHydration` keeps the page's hydration in progress, as a pending streamed boundary does.
+// The reader claims the server DOM with the server's empty list, but once its own claim is over
+// it is interactive: it must pick up the enumerated devices without waiting for the rest of the
+// page (an earlier version held every read until the whole page settled, so an interactive
+// reader stayed stale while any boundary streamed). Readers still claiming are covered by
+// staged-stream.test.tsx.
 describe("devices hydration: held hydration", () => {
-  it.each(counts)("%s reads empty until hydration settles", async (name, count) => {
+  it.each(counts)("%s goes live once its own claim is over", async (name, count) => {
     const result = await renderHydrationRoundTrip(
       `import { sharedConfig } from "solid-js";
 ${imports}
@@ -82,7 +84,7 @@ export default function App() {
       // Let enumerateDevices() resolve while hydration is still held.
       await new Promise(resolve => setTimeout(resolve, 0));
       flush();
-      expect(text()).toBe("0");
+      expect(text()).toBe(String(count));
       (globalThis as any).__releaseHydration();
       delete (globalThis as any).__releaseHydration;
       flush();

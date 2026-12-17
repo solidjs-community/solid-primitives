@@ -1,4 +1,6 @@
-import { describe, it, expect, afterEach, beforeAll, afterAll } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, afterAll, vi } from "vitest";
+import { flush } from "solid-js";
+import { stubAnimationFrames } from "../../../scripts/test-utils/animation-frames.ts";
 import {
   expectPrimitiveHydrates,
   renderHydrationRoundTrip,
@@ -53,7 +55,7 @@ describe("createPagination hydration round trip", () => {
 // createInfiniteScroll defaults to no pages on the server (it has no viewport to fill) and one
 // page in the browser. While hydrating, the client must start from the server's zero pages, or
 // the first page's elements find no server-rendered twin and are created detached (#1181); the
-// first page is requested once hydration settles.
+// first page is requested in the next frame.
 describe("createInfiniteScroll hydration", () => {
   const original = (globalThis as any).IntersectionObserver;
   beforeAll(() => {
@@ -70,41 +72,57 @@ describe("createInfiniteScroll hydration", () => {
     (globalThis as any).IntersectionObserver = original;
   });
 
-  it("starts with the server's page count and requests the first page after hydration", async () => {
+  // The first page is requested in the frame after the pass that hydrated the primitive, not
+  // once the whole page has hydrated: a streamed boundary still pending elsewhere must not hold it
+  // back (see test/staged-stream.test.tsx).
+  it("starts with the server's page count and requests the first page in the next frame", async () => {
     const requested: number[] = [];
     (globalThis as any).__pgRequested = requested;
-    try {
-      await expectPrimitiveHydrates(
-        {
-          imports: `import { For, untrack } from "solid-js";
-import { createInfiniteScroll } from "@solid-primitives/pagination";`,
-          setup: `const [pages, , { pageCount }] = createInfiniteScroll(page => {
+    const frames = stubAnimationFrames();
+    const result = await renderHydrationRoundTrip(
+      `import { For, untrack } from "solid-js";
+import { createInfiniteScroll } from "@solid-primitives/pagination";
+export default function App() {
+  const [pages, , { pageCount }] = createInfiniteScroll(page => {
     (globalThis as any).__pgRequested?.push(page);
     return new Promise<number[]>(() => {});
   });
   (globalThis as any).__pgCount = pageCount;
-  (globalThis as any).__pgAtHydration = untrack(pageCount);`,
-          body: `<b id="count">{pageCount()}</b>
-      <For each={pages()}>{() => <i class="pg">page</i>}</For>`,
-          inspect: container => {
-            const g = globalThis as any;
-            const pageCount = g.__pgCount as () => number;
-            const atHydration = g.__pgAtHydration;
-            delete g.__pgCount;
-            delete g.__pgAtHydration;
-            // The server rendered no pages; the hydrating client read the same.
-            expect(atHydration).toBe(0);
-            // Once hydration has settled, the browser default of one page applies.
-            expect(pageCount()).toBe(1);
-            expect(container.querySelector("#count")!.textContent).toBe("1");
-            expect(container.querySelectorAll(".pg")).toHaveLength(1);
-            expect(requested).toEqual([0]);
-          },
-        },
-        import.meta.dirname,
-      );
+  (globalThis as any).__pgAtHydration = untrack(pageCount);
+  return (
+    <div>
+      <b id="count">{pageCount()}</b>
+      <For each={pages()}>{() => <i class="pg">page</i>}</For>
+      <p id="sib" ref={el => { el.dataset.hydrated = "yes"; }}>after</p>
+    </div>
+  );
+}`,
+      import.meta.dirname,
+    );
+    const g = globalThis as any;
+    try {
+      flush();
+      expect(result.consoleMessages).toEqual([]);
+      expect(result.container.querySelector<HTMLElement>("#sib")!.dataset.hydrated).toBe("yes");
+      const pageCount = g.__pgCount as () => number;
+      // The server rendered no pages; the hydrating client read the same, and requested nothing
+      // during hydration.
+      expect(g.__pgAtHydration).toBe(0);
+      expect(pageCount()).toBe(0);
+      expect(requested).toEqual([]);
+      // In the next frame, the browser default of one page applies.
+      await frames.flush();
+      flush();
+      expect(pageCount()).toBe(1);
+      expect(result.container.querySelector("#count")!.textContent).toBe("1");
+      expect(result.container.querySelectorAll(".pg")).toHaveLength(1);
+      expect(requested).toEqual([0]);
     } finally {
-      delete (globalThis as any).__pgRequested;
+      result.cleanup();
+      vi.unstubAllGlobals();
+      delete g.__pgRequested;
+      delete g.__pgCount;
+      delete g.__pgAtHydration;
     }
   });
 

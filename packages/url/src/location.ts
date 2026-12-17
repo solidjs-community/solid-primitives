@@ -4,7 +4,6 @@ import { createStaticStore } from "@solid-primitives/static-store";
 import {
   accessWith,
   createHydrationEndTracker,
-  createHydrationSettled,
   entries,
   noop,
   tryOnCleanup,
@@ -174,16 +173,16 @@ export function createLocationState(fallback?: LocationFallbackInit): [
   tryOnCleanup(() => historyStateListeners.delete(updateState));
 
   // A request URL never carries the #hash, so the server rendered the location without it. Solid
-  // doesn't patch values that differ while hydrating, so `hash` and `href` read the hash-less
-  // location until hydration settles (#1181). `settled()` is tracked, so readers re-run with the
-  // live value once it flips. Created outside hydration (e.g. in a module-level root), `settled()`
-  // is always true, so `isHydrating()` covers reads made while hydrating, and the hydration-end
-  // tracker re-runs those readers once hydration ends.
-  const settled = createHydrationSettled();
+  // doesn't patch values that differ while hydrating, so a read of `hash` or `href` made while
+  // hydrating returns the hash-less location (#1181). The live value is read first, so the reader
+  // tracks it even when served the server's value: a reader that is already interactive (its own
+  // claim done) re-runs with the live location on the next change, without waiting for the rest
+  // of the page. `isHydrating()` isn't reactive, so the hydration-end tracker also re-runs readers
+  // served the server's value once hydration ends, for a location that never changes again.
   const trackHydrationEnd = createHydrationEndTracker();
   const serveServerValue = (): boolean => {
-    if (settled() && !isHydrating()) return false;
-    if (isHydrating()) trackHydrationEnd();
+    if (!isHydrating()) return false;
+    trackHydrationEnd();
     return true;
   };
   const view = {} as LocationState;
@@ -191,9 +190,10 @@ export function createLocationState(fallback?: LocationFallbackInit): [
     Object.defineProperty(view, key, {
       enumerable: true,
       get: () => {
+        const live = state[key];
         if (key === "hash" && serveServerValue()) return "";
-        if (key === "href" && serveServerValue()) return stripHash(state.href);
-        return state[key];
+        if (key === "href" && serveServerValue()) return stripHash(live);
+        return live;
       },
     });
   }

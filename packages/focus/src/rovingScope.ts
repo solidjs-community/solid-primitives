@@ -3,7 +3,6 @@ import { isServer } from "@solidjs/web";
 import {
   access,
   createHydrationEndTracker,
-  createHydrationSettled,
   INTERNAL_OPTIONS,
   tryOnCleanup,
   type MaybeAccessor,
@@ -457,23 +456,19 @@ export function createRovingScope(
     { defer: true, transparent: true },
   );
 
-  // The server had no active item. While hydrating, `active()` keeps reading `undefined`, as the
-  // server rendered it; `settled()` is tracked so readers re-run with the live item once hydration
-  // ends. `isHydrating()` covers a scope created outside hydration (e.g. in a module-level root),
-  // whose `settled()` is always true: there the read tracks the hydration end, so readers still
-  // re-run with the live item when it ends.
-  const settled = createHydrationSettled();
+  // The server had no active item. A read made while hydrating (a claim of server DOM) serves
+  // `undefined` and tracks the hydration end, so a reader created outside hydration (e.g. in a
+  // module-level root) still re-runs with the live item when it ends. Other reads, like an
+  // already-hydrated shell while streamed boundaries are still pending, get the live item.
+  // `active()` is read first so a reader served `undefined` still re-runs when the item changes.
   const trackHydrationEnd = createHydrationEndTracker();
 
   return {
     active: () => {
       const item = active();
-      if (!settled()) return undefined;
-      if (isHydrating()) {
-        trackHydrationEnd();
-        return undefined;
-      }
-      return item;
+      if (!isHydrating()) return item;
+      trackHydrationEnd();
+      return undefined;
     },
     items: () => instance?.items() ?? [],
     setActive: (item, focus) => instance?.setActive(item, focus) ?? false,

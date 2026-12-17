@@ -1,6 +1,6 @@
 import { createSignal, isHydrating, onCleanup, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { createHydrationEndTracker, createHydrationSettled, noop } from "@solid-primitives/utils";
+import { createHydrationEndTracker, noop } from "@solid-primitives/utils";
 
 export type OrientationType =
   | "landscape-primary"
@@ -79,8 +79,9 @@ export function makeOrientation(onChange: (state: OrientationState) => void): Vo
  *
  * Returns reactive signals for `angle` (degrees: 0, 90, 180, 270) and `type`
  * (e.g. `"portrait-primary"`). On the server, returns static defaults
- * (`angle: 0`, `type: "portrait-primary"`). While hydrating, the client returns the same
- * defaults, then switches to the live orientation once hydration settles.
+ * (`angle: 0`, `type: "portrait-primary"`). On the client, a read made while hydrating returns
+ * the same defaults; the reader re-runs with the live orientation when it changes, or once
+ * hydration ends.
  *
  * @returns object with `angle` and `type` signal accessors
  *
@@ -119,21 +120,27 @@ export function createOrientation(): {
   onCleanup(cleanup);
 
   // The server can't know the orientation and rendered the defaults; Solid doesn't patch values
-  // that differ while hydrating, so read the defaults until hydration settles (#1181).
-  // `settled()` is tracked, so readers re-run with the live value once it flips. A primitive
-  // created outside hydration (e.g. in a module-level root) has a `settled()` that is always
-  // true, so `isHydrating()` covers reads made while hydrating, and the hydration-end tracker
-  // re-runs those readers once hydration ends.
-  const settled = createHydrationSettled();
+  // that differ while hydrating, so a read made while hydrating returns the defaults (#1181).
+  // Each reader reads the live signal first, so it tracks it even when served the defaults: a
+  // reader that is already interactive (its own claim done) re-runs with the live value on the
+  // next change, without waiting for the rest of the page. `isHydrating()` isn't reactive, so the
+  // hydration-end tracker also re-runs readers served the defaults once hydration ends, for a
+  // value that never changes again.
   const trackHydrationEnd = createHydrationEndTracker();
-  const serverValueWhileHydrating = (): boolean => {
-    if (settled() && !isHydrating()) return false;
-    if (isHydrating()) trackHydrationEnd();
+  const serveServerValue = (): boolean => {
+    if (!isHydrating()) return false;
+    trackHydrationEnd();
     return true;
   };
 
   return {
-    angle: () => (serverValueWhileHydrating() ? DEFAULT_STATE.angle : angle()),
-    type: () => (serverValueWhileHydrating() ? DEFAULT_STATE.type : type()),
+    angle: () => {
+      const live = angle();
+      return serveServerValue() ? DEFAULT_STATE.angle : live;
+    },
+    type: () => {
+      const live = type();
+      return serveServerValue() ? DEFAULT_STATE.type : live;
+    },
   };
 }

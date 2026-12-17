@@ -1,28 +1,27 @@
 import { createMemo, createSignal, isHydrating, onCleanup, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { createHydrationEndTracker, createHydrationSettled } from "@solid-primitives/utils";
+import { createHydrationEndTracker } from "@solid-primitives/utils";
 
 /**
- * Serves the server's empty list until hydration settles (#1181). The server can't know the
- * device list, and Solid doesn't patch values that differ while hydrating, so a list read early
- * (e.g. inside a streamed boundary still hydrating after `enumerateDevices()` resolved) would
- * leave the DOM showing what the server never rendered.
+ * Serves the server's empty list to readers claiming server DOM (#1181). The server can't know
+ * the device list, and Solid doesn't patch values that differ while hydrating, so a list read
+ * while claiming (e.g. inside a streamed boundary resuming after `enumerateDevices()` resolved)
+ * would leave the DOM showing what the server never rendered.
  *
- * `settled()` is tracked, so readers switch once hydration settles. `isHydrating()` covers a list
- * created outside hydration (e.g. in a module-level root), whose `settled()` is always `true`:
- * its readers track `list()` and a plain signal (no hydration id) bumped when hydration ends, so
- * they switch even if the devices were enumerated before hydration and never change again.
+ * The gate is the reader's own `isHydrating()`, not the end of the page's hydration: a reader
+ * that is already interactive (or a boundary that finished its claim) sees the live list while
+ * other boundaries are still streaming. The live list is read before the branch, so a reader
+ * served the empty list still re-runs when the devices change; `trackHydrationEnd()` also
+ * re-runs it once hydration ends, for a list enumerated before hydration (e.g. created in a
+ * module-level root) that never changes again.
  */
 const createHydratedList = (list: Accessor<MediaDeviceInfo[]>): Accessor<MediaDeviceInfo[]> => {
-  const settled = createHydrationSettled();
   const trackHydrationEnd = createHydrationEndTracker();
   const read = () => {
-    if (!settled() || isHydrating()) {
-      if (isHydrating()) trackHydrationEnd();
-      list();
-      return [];
-    }
-    return list();
+    const live = list();
+    if (!isHydrating()) return live;
+    trackHydrationEnd();
+    return [];
   };
   // Copy the source accessor's own properties (Solid's refresh symbol), so `refresh()` and
   // `affects()` still reach it through the gate.

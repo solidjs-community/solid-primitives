@@ -423,9 +423,11 @@ export function onClientSettled(fn: () => void | (() => void)): void {
 // A plain signal created under no owner. Solid's deferred hydration (server components) names
 // each plain signal created under an id-bearing owner by its position (`<owner id>~<n>`). The
 // server stubs of client-only primitives create none, so a client-only signal created in the
-// caller's owner would shift the names of every later signal there.
+// caller's owner would shift the names of every later signal there. `ownedWrite`: Solid can run
+// hydration-end callbacks while disposing a computation (a still-pending streamed boundary that
+// is removed), and the write there would otherwise throw REACTIVE_WRITE_IN_OWNED_SCOPE.
 const createUnownedSignal = <T>(value: T) =>
-  runWithOwner(null as any, () => createSignal(value as Exclude<T, Function>));
+  runWithOwner(null as any, () => createSignal(value as Exclude<T, Function>, INTERNAL_OPTIONS));
 
 /**
  * Whether hydration has finished, so a primitive can replace the server-rendered value with the
@@ -438,13 +440,16 @@ const createUnownedSignal = <T>(value: T) =>
  * `true`. Created at any other time it is always `true`, including on the server, so call it
  * on the client path (after an `if (isServer) return` guard).
  *
- * Read it in the computation that chooses between the two values, so readers switch as soon as
- * it flips. It takes no hydration id.
+ * It is page-wide: readers that are already interactive keep the server's value until every
+ * streamed boundary on the page has resolved. Don't use it to choose between a server and a
+ * client value; serve the server's value only while `isHydrating()` (see
+ * {@link createHydrationEndTracker}). It remains for the few cases that need #1199 (a reader that
+ * runs with `isHydrating()` false before its source can be live, as in `isVisible`).
  *
  * ```ts
  * if (isServer) return () => false;
  * const settled = createHydrationSettled();
- * const isMobile = () => (settled() ? matchMedia("(max-width: 600px)").matches : false);
+ * const visible = () => (settled() ? liveVisible() : false);
  * ```
  *
  * @internal Used by `@solid-primitives` packages. Not part of the public API yet: it may change
@@ -462,22 +467,21 @@ export function createHydrationSettled(): Accessor<boolean> {
 }
 
 /**
- * For a primitive that may be created outside hydration (e.g. in a module-level root) but read
- * while hydrating. There, {@link createHydrationSettled} is always `true` and `isHydrating()`
- * isn't reactive, so a reader served the server's value would never re-run if nothing else
- * changes. Call the returned function from the read that serves the server's value: it tracks a
- * plain signal (no hydration id) that changes once hydration ends, registering Solid's
- * `onHydrationEnd` on the first call of each hydration only.
+ * For a read that serves the server's value while `isHydrating()`. `isHydrating()` isn't
+ * reactive, so a reader served the server's value would never re-run if its source doesn't
+ * change. Read the live source first, so a change re-runs the reader as soon as it happens, then
+ * call the returned function from the branch that serves the server's value: it tracks a plain
+ * signal (no hydration id) that changes once hydration ends, registering Solid's
+ * `onHydrationEnd` on the first call of each hydration only. That end is page-wide, so it is
+ * only the fallback for a source that never changes again (#1199).
  *
  * ```ts
- * const settled = createHydrationSettled();
  * const trackHydrationEnd = createHydrationEndTracker();
  * const value = () => {
- *   if (!settled() || isHydrating()) {
- *     if (isHydrating()) trackHydrationEnd();
- *     return serverValue;
- *   }
- *   return liveValue();
+ *   const live = liveValue();
+ *   if (!isHydrating()) return live;
+ *   trackHydrationEnd();
+ *   return serverValue;
  * };
  * ```
  *

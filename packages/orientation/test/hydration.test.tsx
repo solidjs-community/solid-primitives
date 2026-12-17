@@ -21,8 +21,8 @@ describe("orientation hydration", () => {
   it("createOrientation keeps later siblings hydrating", () =>
     expectPrimitiveHydrates({ imports, setup: `createOrientation();` }, import.meta.dirname));
 
-  // Solid doesn't patch text that differs while hydrating: the client must read the server's
-  // defaults until hydration settles, then render the live orientation.
+  // Solid doesn't patch text that differs while hydrating: a read made while hydrating returns the
+  // server's defaults, and the reader re-runs with the live orientation once hydration ends.
   it("createOrientation reads the server's value while hydrating, then the live one", () =>
     expectPrimitiveHydrates(
       {
@@ -40,8 +40,8 @@ describe("orientation hydration", () => {
       import.meta.dirname,
     ));
 
-  // Created outside hydration (a module-level root), `createHydrationSettled()` is always true:
-  // reads made while hydrating must still return the server's value, and re-run afterwards.
+  // Created outside hydration (a module-level root): reads made while hydrating must still return
+  // the server's value, and re-run afterwards.
   it("a module-level createOrientation reads the server's value while hydrating", () =>
     expectPrimitiveHydrates(
       {

@@ -20,7 +20,7 @@ describe("dismissable hydration", () => {
     ));
 
   // The server stub's `isTop` is `false`; while hydrating the client must render the same, then
-  // report the registered layer once hydration has settled.
+  // report the registered layer once it is read after hydration.
   it("createDismissableLayer's isTop reads false while hydrating, then the live value", () =>
     expectPrimitiveHydrates(
       {
@@ -44,10 +44,9 @@ describe("dismissable hydration", () => {
       import.meta.dirname,
     ));
 
-  // A layer created outside hydration (a module-level root runs before hydrate()) has no
-  // hydration to wait for, so its `createHydrationSettled()` is always true. Reads made while
-  // hydrating must still return the server's `false`, and readers must switch to the live value
-  // once hydration ends, even if the layer stack doesn't change again.
+  // A layer created outside hydration (a module-level root runs before hydrate()) is already on
+  // top. Reads made while hydrating must still return the server's `false`, and readers must
+  // switch to the live value once hydration ends, even if the layer stack doesn't change again.
   it("createDismissableLayer created before hydration updates isTop's readers when hydration ends", () =>
     expectPrimitiveHydrates(
       {
