@@ -403,6 +403,81 @@ describe("createFocusTrap", () => {
     dispose();
   });
 
+  test("wraps from the last enabled element when the last element is disabled or hidden", async () => {
+    // Tab from `field` would leave the trap: the disabled or hidden button after it is no Tab stop.
+    const container = document.createElement("div");
+    const first = document.createElement("button");
+    const field = document.createElement("input");
+    const save = document.createElement("button");
+    const help = document.createElement("button");
+    save.disabled = true;
+    help.hidden = true;
+    container.append(first, field, save, help);
+    document.body.append(container);
+
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, restoreFocus: false });
+      return dispose;
+    });
+
+    try {
+      settle();
+      field.dispatchEvent(tabKey(false));
+      expect(focused).toBe(first);
+      focused = null;
+      first.dispatchEvent(tabKey(true));
+      expect(focused).toBe(field);
+
+      // Once enabled, the button is the last element again.
+      save.disabled = false;
+      await Promise.resolve(); // Deliver the MutationObserver callback before advancing timers.
+      vi.runAllTimers();
+      flush(); // Move the wrap handlers to the new last element.
+      focused = null;
+      field.dispatchEvent(tabKey(false));
+      expect(focused).toBeNull();
+      save.dispatchEvent(tabKey(false));
+      expect(focused).toBe(first);
+    } finally {
+      dispose();
+      container.remove();
+    }
+  });
+
+  test.each([
+    ["hidden", "section"],
+    ["inert", "section"],
+    ["disabled", "fieldset"],
+  ])("keeps wrapping when only an ancestor of the trap is %s", (attribute, tag) => {
+    // The trap does not observe its ancestors, so it would miss the change below.
+    const ancestor = document.createElement(tag);
+    ancestor.setAttribute(attribute, "");
+    const container = document.createElement("div");
+    const first = document.createElement("button");
+    const last = document.createElement("button");
+    container.append(first, last);
+    ancestor.append(container);
+    document.body.append(ancestor);
+
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, restoreFocus: false });
+      return dispose;
+    });
+
+    try {
+      settle();
+      ancestor.removeAttribute(attribute);
+      focused = null;
+      last.dispatchEvent(tabKey(false));
+      expect(focused).toBe(first);
+      first.dispatchEvent(tabKey(true));
+      expect(focused).toBe(last);
+    } finally {
+      dispose();
+      ancestor.remove();
+    }
+  });
+
   test("blocks Tab when there are no focusable elements", () => {
     const container = document.createElement("div"); // no children
 
