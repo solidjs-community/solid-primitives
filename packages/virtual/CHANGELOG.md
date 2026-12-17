@@ -1,5 +1,11 @@
 # @solid-primitives/virtual
 
+## 1.1.1
+
+### Patch Changes
+
+- 74e239e: `scrollToIndex` reads the list untracked, so calling it from an effect callback no longer warns `STRICT_READ_UNTRACKED`.
+
 ## 1.1.0
 
 ### Minor Changes

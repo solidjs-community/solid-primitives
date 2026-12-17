@@ -114,8 +114,8 @@ export const createInputMask = <
   const handler = (ev: MaskEvent) => {
     const ref = (ev.currentTarget || ev.target) as HTMLInputElement | HTMLTextAreaElement;
     const [value, selection] = maskFn(ref.value, [
-      ref.selectionStart || ref.value.length,
-      ref.selectionEnd || ref.value.length,
+      ref.selectionStart ?? ref.value.length,
+      ref.selectionEnd ?? ref.value.length,
     ]);
     ref.value = value;
     ref.setSelectionRange(...selection);

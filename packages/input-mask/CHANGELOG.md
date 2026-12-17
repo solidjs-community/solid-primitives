@@ -1,5 +1,11 @@
 # @solid-primitives/input-mask
 
+## 1.0.1
+
+### Patch Changes
+
+- d8eeef1: `createInputMask` keeps the caret at position 0 instead of moving it to the end of the input when the cursor is at the start.
+
 ## 1.0.0
 
 ### Major Changes
