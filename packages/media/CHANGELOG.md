@@ -1,5 +1,20 @@
 # @solid-primitives/media
 
+## 4.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(media): compute `createBreakpoints`' `key` from the fallback state on the server (#1181)
+
+  On the server, `matches.key` always returned the last breakpoint name even when no breakpoint matched in the fallback state. The server now computes `key` the same way as the client (the last matching breakpoint in `fallbackState`, or `undefined`), and `createBreakpoints` no longer mutates the `fallbackState` object passed in. The `Matches` type's `key` is now `keyof T | undefined`.
+
+- Updated dependencies [eb70fe9]
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/event-listener@3.0.1
+  - @solid-primitives/rootless@2.0.1
+  - @solid-primitives/utils@7.1.1
+
 ## 4.0.0
 
 ### Major Changes

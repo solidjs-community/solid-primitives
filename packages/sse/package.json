@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/sse",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "Primitives for Server-Sent Events (SSE) using the browser's EventSource API.",
   "author": "David Di Biase <dave.dibiase@gmail.com>",
   "contributors": [],
@@ -22,7 +22,7 @@
       "makeSSEWorker"
     ],
     "category": "Network",
-    "gzip": 1702
+    "gzip": 1826
   },
   "keywords": [
     "solid",

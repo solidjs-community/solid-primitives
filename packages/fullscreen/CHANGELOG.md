@@ -1,5 +1,18 @@
 # @solid-primitives/fullscreen
 
+## 2.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(fullscreen): keep later siblings hydrating when `createFullscreen` gets an accessor (#1181)
+
+  `createFullscreen(() => ref)` created a client-only effect to follow the element, which took a hydration id the server never handed out, so every element rendered after it in the same component (including the enter/exit buttons) failed to hydrate. The effect is now `transparent` and takes no id.
+
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/event-listener@3.0.1
+  - @solid-primitives/utils@7.1.1
+
 ## 2.0.0
 
 ### Major Changes

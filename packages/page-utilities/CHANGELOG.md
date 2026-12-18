@@ -1,5 +1,20 @@
 # @solid-primitives/page-utilities
 
+## 3.0.2
+
+### Patch Changes
+
+- eb70fe9: fix(page-utilities): keep later siblings hydrating when `createPageLeaveBlocker` gets an accessor (#1181)
+
+  `createPageLeaveBlocker(isDirty)` created an effect on the client that the server never created, so every element rendered after it in the same component failed to hydrate. That effect is now `transparent` and takes no hydration id.
+
+- Updated dependencies [eb70fe9]
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/event-listener@3.0.1
+  - @solid-primitives/rootless@2.0.1
+  - @solid-primitives/utils@7.1.1
+
 ## 3.0.1
 
 ### Patch Changes

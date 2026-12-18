@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/intersection-observer",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Primitives to support using the intersection observer API.",
   "author": "David Di Biase <dave@solidjs.com>",
   "contributors": [
@@ -24,7 +24,7 @@
       "createVisibilityObserver"
     ],
     "category": "Display & Media",
-    "gzip": 1814
+    "gzip": 1832
   },
   "private": false,
   "sideEffects": false,

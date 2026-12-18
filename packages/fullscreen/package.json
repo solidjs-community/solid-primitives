@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/fullscreen",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Primitive that wraps the fullscreen API.",
   "author": "Alex Lohr <alex.lohr@logmein.com>",
   "license": "MIT",
@@ -18,7 +18,7 @@
       "fullscreen"
     ],
     "category": "Browser APIs",
-    "gzip": 675
+    "gzip": 710
   },
   "files": [
     "dist"

@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/orientation",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Primitives to track screen orientation using the Screen Orientation API",
   "author": "David Di Biase <dave@solidjs.com>",
   "contributors": [],
@@ -21,7 +21,7 @@
       "createOrientation"
     ],
     "category": "Sensors",
-    "gzip": 539
+    "gzip": 576
   },
   "keywords": [
     "solid",

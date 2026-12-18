@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/geolocation",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Primitives to query geolocation and observe changes.",
   "author": "David Di Biase <dave@solidjs.com>",
   "license": "MIT",
@@ -21,7 +21,7 @@
       "createWithinRadius"
     ],
     "category": "Browser APIs",
-    "gzip": 1235
+    "gzip": 1405
   },
   "keywords": [
     "geolocation",

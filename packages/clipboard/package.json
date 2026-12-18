@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/clipboard",
-  "version": "2.2.0",
+  "version": "2.2.1",
   "description": "Primitives for reading and writing to clipboard.",
   "author": "David Di Biase <dave@solidjs.com>",
   "contributors": [
@@ -22,7 +22,7 @@
       "createCopyToClipboard"
     ],
     "category": "Browser APIs",
-    "gzip": 1559
+    "gzip": 1589
   },
   "files": [
     "dist"

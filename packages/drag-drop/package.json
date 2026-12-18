@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/drag-drop",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Composable drag-and-drop primitives.",
   "author": "David Di Biase <dave@solidjs.com>",
   "contributors": [],
@@ -31,7 +31,7 @@
       "pointerWithin"
     ],
     "category": "UI Patterns",
-    "gzip": 4033
+    "gzip": 4064
   },
   "keywords": [
     "solid",

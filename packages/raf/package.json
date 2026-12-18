@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/raf",
-  "version": "4.0.0",
+  "version": "4.0.1",
   "description": "Primitive that facilitates RAF functionality",
   "author": "David Di Biase <dave@solidjs.com>",
   "contributors": [
@@ -25,7 +25,7 @@
       "createScheduledLoop"
     ],
     "category": "Animation",
-    "gzip": 1486
+    "gzip": 1512
   },
   "files": [
     "dist"

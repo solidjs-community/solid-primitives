@@ -1,5 +1,16 @@
 # @solid-primitives/idle
 
+## 1.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(idle): stop `createIdleTimer` from shifting hydration ids (#1181)
+
+  `createIdleTimer` created its signals and `onSettled` only on the client, shifting hydration ids of later siblings. They are now created on both sides so server and client ids stay aligned.
+
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 1.0.0
 
 ### Major Changes

@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/upload",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Primitives for uploading files.",
   "author": "Rustam Ashurmatov <rr.ashurmatov.21@gmail.com>",
   "license": "MIT",
@@ -21,7 +21,7 @@
       "fileUploader"
     ],
     "category": "Browser APIs",
-    "gzip": 2307
+    "gzip": 2342
   },
   "keywords": [
     "file",

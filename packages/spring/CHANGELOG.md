@@ -1,5 +1,16 @@
 # @solid-primitives/spring
 
+## 2.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(spring): stop `createDerivedSpring` from shifting hydration ids (#1181)
+
+  `createDerivedSpring` created the effect that follows its target only on the client, so every element rendered after it failed to hydrate. The effect is now `transparent` and takes no hydration id.
+
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 2.0.0
 
 ### Patch Changes

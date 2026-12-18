@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/video",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Primitives to manage HTML video playback.",
   "author": "David Di Biase <dave@solidjs.com>",
   "contributors": [],
@@ -25,7 +25,7 @@
       "createVideoFrameCallback"
     ],
     "category": "Display & Media",
-    "gzip": 1898
+    "gzip": 2022
   },
   "keywords": [
     "solid",
