@@ -1,6 +1,6 @@
-import { createSignal, NotReadyError } from "solid-js";
+import { createSignal } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { INTERNAL_OPTIONS, noop } from "@solid-primitives/utils";
+import { INTERNAL_OPTIONS, noop, readClientOnly } from "@solid-primitives/utils";
 import { createEventListenerMap } from "@solid-primitives/event-listener";
 import { createVideo, makeVideo } from "./createVideo.ts";
 import type {
@@ -120,9 +120,8 @@ export const createVideoPlayer = (
       ended: () => false,
       seeking: () => false,
       error: () => null,
-      duration: () => {
-        throw new NotReadyError("Video duration not available on the server");
-      },
+      // No metadata on the server: stay pending so <Loading> renders its fallback.
+      duration: readClientOnly,
       // These start from the options on the client too, so render the same values here.
       volume: () => options?.volume ?? 1,
       setVolume: noop,

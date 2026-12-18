@@ -1,4 +1,5 @@
-import { NotReadyError } from "solid-js";
+import { createComponent, createMemo, Loading } from "solid-js";
+import { renderToStream, renderToString } from "@solidjs/web";
 import { describe, expect, it } from "vitest";
 import {
   makeVideo,
@@ -8,6 +9,22 @@ import {
   makeVideoFrameCallback,
   createVideoFrameCallback,
 } from "../src/index.js";
+
+// Server stubs used to throw `new NotReadyError("<message>")`. Solid treats that argument as the
+// pending *source* and calls `.then` on it, so a read inside <Loading> crashed SSR. A value that
+// only exists in the browser stays pending instead: <Loading> renders its fallback.
+const renderModes = {
+  renderToString: (app: () => unknown) => renderToString(app as any),
+  renderToStream: (app: () => unknown) => renderToStream(app as any) as unknown as Promise<string>,
+};
+
+const inLoading = (read: () => unknown) =>
+  createComponent(Loading, {
+    fallback: "pending",
+    get children() {
+      return (() => String(read())) as any;
+    },
+  });
 
 describe("API works in SSR", () => {
   it("makeVideo() returns stub player and noop cleanup", () => {
@@ -40,11 +57,6 @@ describe("API works in SSR", () => {
     expect(video.seek).toBeInstanceOf(Function);
   });
 
-  it("createVideo() duration throws NotReadyError on server", () => {
-    const video = createVideo("https://example.com/clip.mp4");
-    expect(() => video.duration()).toThrow(NotReadyError);
-  });
-
   it("createVideoPlayer() returns safe stubs with correct initial values", () => {
     const video = createVideoPlayer("https://example.com/clip.mp4");
     expect(video.playing()).toBe(false);
@@ -67,11 +79,6 @@ describe("API works in SSR", () => {
     expect(video.setLoop).toBeInstanceOf(Function);
   });
 
-  it("createVideoPlayer() duration throws NotReadyError on server", () => {
-    const video = createVideoPlayer("https://example.com/clip.mp4");
-    expect(() => video.duration()).toThrow(NotReadyError);
-  });
-
   it("makeVideoFrameCallback() returns a stopped state and noop start/stop", () => {
     const [running, start, stop] = makeVideoFrameCallback({} as HTMLVideoElement, () => {});
     expect(running()).toBe(false);
@@ -88,4 +95,44 @@ describe("API works in SSR", () => {
     expect(() => start()).not.toThrow();
     expect(() => stop()).not.toThrow();
   });
+});
+
+describe("duration() in SSR", () => {
+  for (const [mode, render] of Object.entries(renderModes)) {
+    it(`createVideo() duration() renders the <Loading> fallback (${mode})`, async () => {
+      const html = await render(() => {
+        const video = createVideo("https://example.com/clip.mp4");
+        return inLoading(() => video.duration());
+      });
+      expect(html).toContain("pending");
+    });
+
+    it(`createVideo() duration() through a component-body memo renders the <Loading> fallback (${mode})`, async () => {
+      const html = await render(() => {
+        const video = createVideo("https://example.com/clip.mp4");
+        const value = createMemo(() => video.duration());
+        return inLoading(value);
+      });
+      expect(html).toContain("pending");
+    });
+  }
+
+  for (const [mode, render] of Object.entries(renderModes)) {
+    it(`createVideoPlayer() duration() renders the <Loading> fallback (${mode})`, async () => {
+      const html = await render(() => {
+        const video = createVideoPlayer("https://example.com/clip.mp4");
+        return inLoading(() => video.duration());
+      });
+      expect(html).toContain("pending");
+    });
+
+    it(`createVideoPlayer() duration() through a component-body memo renders the <Loading> fallback (${mode})`, async () => {
+      const html = await render(() => {
+        const video = createVideoPlayer("https://example.com/clip.mp4");
+        const value = createMemo(() => video.duration());
+        return inLoading(value);
+      });
+      expect(html).toContain("pending");
+    });
+  }
 });

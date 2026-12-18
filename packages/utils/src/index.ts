@@ -1,6 +1,10 @@
 import {
   getOwner,
+  getObserver,
   onCleanup,
+  createMemo,
+  NotReadyError,
+  runWithOwner,
   createSignal,
   type Accessor,
   untrack,
@@ -342,6 +346,51 @@ export function createServerSafeSignal<T>(
   const set = (next?: unknown) =>
     (value = typeof next === "function" ? (next as (prev: T) => T)(value) : (next as T));
   return [get, set] as unknown as ReturnType<typeof createSignal<T>>;
+}
+
+let clientOnlyRead: Accessor<never> | undefined;
+let clientOnlySource: unknown;
+
+/**
+ * @internal Server-side read stub for sibling primitives whose value only exists in the browser
+ * (a GPS fix, media metadata, the first message of a live connection).
+ *
+ * Suspends the way Solid's `ssrSource: "client"` sources do: inside `<Loading>`, the boundary
+ * renders its fallback and hands the position to the client; a memo derived from it stays pending
+ * even when created outside the boundary and only read inside it. Read outside any `<Loading>`
+ * from JSX or a memo, Solid throws `ASYNC_OUTSIDE_LOADING_BOUNDARY`.
+ *
+ * Replaces `throw new NotReadyError("message")`, which crashes Solid's server renderer because
+ * `NotReadyError`'s argument is the pending source, not a message. Creates no owner under the
+ * caller so it consumes no hydration id. Server only.
+ */
+export function readClientOnly(): never {
+  if (!clientOnlyRead) {
+    // Solid's server only lets a client-only read suspend while a <Loading> boundary renders.
+    // A memo computes in the context it was created in, so `createMemo(() => location())` in a
+    // component body would store ASYNC_OUTSIDE_LOADING_BOUNDARY even when the memo itself is only
+    // read inside <Loading>. Capture Solid's own client-only source once, in a loading-phase
+    // context, so reads inside a computation can rethrow it and leave the boundary check to the
+    // computation's own read (which performs it).
+    // The memo is created in that context too, not the current request's: it is a module-level
+    // singleton, and a server memo keeps the context it was created in.
+    const prev = sharedConfig.context;
+    sharedConfig.context = { _loadingPhase: true } as unknown as typeof prev;
+    try {
+      clientOnlyRead = runWithOwner(null, () =>
+        createMemo<never>(() => undefined as never, { ssrSource: "client" }),
+      );
+      clientOnlyRead();
+    } catch (error) {
+      if (error instanceof NotReadyError) clientOnlySource = error.source;
+    } finally {
+      sharedConfig.context = prev;
+    }
+  }
+  // Outside a computation (or if Solid's internals changed), do the plain client-only read so
+  // Solid's boundary check applies.
+  if (clientOnlySource === undefined || !getObserver()) return clientOnlyRead!();
+  throw new NotReadyError(clientOnlySource);
 }
 
 /**

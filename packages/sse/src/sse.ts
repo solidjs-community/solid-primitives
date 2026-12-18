@@ -9,7 +9,7 @@ import {
 } from "solid-js";
 import type { Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, noop, type MaybeAccessor } from "@solid-primitives/utils";
+import { access, noop, readClientOnly, type MaybeAccessor } from "@solid-primitives/utils";
 
 // `transparent` is honoured at runtime by createTrackedEffect, but its option type doesn't
 // declare it.
@@ -246,9 +246,8 @@ export const createSSE = <T = string>(
       data:
         options.initialValue !== undefined
           ? () => options.initialValue!
-          : () => {
-              throw new NotReadyError("SSE awaiting first message");
-            },
+          : // No connection on the server: stay pending so <Loading> renders its fallback.
+            readClientOnly,
       readyState: () => SSEReadyState.CLOSED,
       close: () => void 0,
       reconnect: () => void 0,
@@ -544,9 +543,7 @@ export const createSSEStream = <T = string>(
 ): Accessor<T> => {
   if (isServer) {
     onSettled(noop);
-    return () => {
-      throw new NotReadyError("SSE not available on server");
-    };
+    return readClientOnly;
   }
 
   const hydrating = isHydrating();

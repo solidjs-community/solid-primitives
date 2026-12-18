@@ -1,6 +1,6 @@
 import { isServer } from "@solidjs/web";
 import { type Accessor, createEffect, createSignal, NotReadyError, onCleanup } from "solid-js";
-import { access, noop, type MaybeAccessor } from "@solid-primitives/utils";
+import { access, noop, readClientOnly, type MaybeAccessor } from "@solid-primitives/utils";
 
 export type GeolocationCoord = { latitude: number; longitude: number };
 
@@ -16,8 +16,10 @@ const mergeOptions = (options?: PositionOptions): PositionOptions =>
 // Sentinel for the "not yet observed" pending state.
 const NOT_SET: unique symbol = Symbol();
 
-const seedToCoords = (seed: GeolocationCoord): GeolocationCoordinates =>
-  ({
+// Plain data plus a non-enumerable `toJSON`: a seed read on the server can be serialized
+// into the SSR payload (seroval rejects function-valued properties).
+const seedToCoords = (seed: GeolocationCoord): GeolocationCoordinates => {
+  const coords = {
     latitude: seed.latitude,
     longitude: seed.longitude,
     altitude: null,
@@ -25,10 +27,11 @@ const seedToCoords = (seed: GeolocationCoord): GeolocationCoordinates =>
     altitudeAccuracy: null,
     heading: null,
     speed: null,
-    toJSON() {
-      return this;
-    },
+  };
+  return Object.defineProperty(coords, "toJSON", {
+    value: () => ({ ...coords }),
   }) as GeolocationCoordinates;
+};
 
 /**
  * Performs a single geolocation query. Non-reactive — no Solid owner required.
@@ -112,7 +115,7 @@ export const makeGeolocationWatcher = (
  *
  * @param options - Reactive position options
  * @param initialLocation - Optional seed coordinates (e.g. from IP geolocation on the server).
- *   On the server: resolves immediately with these coords instead of throwing `NotReadyError`.
+ *   On the server: resolves immediately with these coords instead of suspending.
  *   On the client: ignored — GPS is always queried directly.
  * @returns Tuple of `[location, refetch]`
  *
@@ -133,13 +136,13 @@ export const createGeolocation = (
 ): [location: () => Promise<GeolocationCoordinates>, refetch: VoidFunction] => {
   if (isServer) {
     if (initialLocation) {
-      const coords = seedToCoords(initialLocation);
-      return [() => Promise.resolve(coords), noop];
+      // One settled promise: a fresh one per read never lets a <Loading> boundary converge.
+      const coords = Promise.resolve(seedToCoords(initialLocation));
+      return [() => coords, noop];
     }
-    const stub = () => {
-      throw new NotReadyError("Geolocation is not available on the server.");
-    };
-    return [stub as () => Promise<GeolocationCoordinates>, noop];
+    // No position on the server: suspend so <Loading> renders its fallback and the client
+    // queries GPS after hydration.
+    return [readClientOnly, noop];
   }
 
   const [version, bump] = createSignal(0);
@@ -171,7 +174,7 @@ export const createGeolocation = (
  * @param enabled - Whether the watcher should be active
  * @param options - Reactive position options
  * @param initialLocation - Optional seed coordinates (e.g. from IP geolocation on the server).
- *   On the server: `location()` returns these coords instead of throwing `NotReadyError`.
+ *   On the server: `location()` returns these coords instead of suspending.
  *   On the client: used as the initial signal value so `location()` never throws before the
  *   first GPS fix — real coords replace the seed as soon as the watcher fires.
  * @returns `{ location, error }` — both are signal accessors
@@ -201,12 +204,7 @@ export const createGeolocationWatcher = (
       const coords = seedToCoords(initialLocation);
       return { location: () => coords, error: () => null };
     }
-    return {
-      location: () => {
-        throw new NotReadyError("Geolocation is not available on the server.");
-      },
-      error: () => null,
-    };
+    return { location: readClientOnly, error: () => null };
   }
 
   // NOT_SET causes location() to throw NotReadyError until the first fix —
