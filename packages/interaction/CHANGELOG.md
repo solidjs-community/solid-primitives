@@ -1,5 +1,16 @@
 # @solid-primitives/interaction
 
+## 1.2.3
+
+### Patch Changes
+
+- eb70fe9: fix(interaction): keep `createInertOthers` from breaking hydration (#1181)
+
+  `createInertOthers` creates nothing on the server, but its client effect took a hydration id, so every element rendered after it in a server-rendered app missed its server twin and stayed dead (and the inert sweep could then crash on a detached target). The effect is now `transparent`, so it takes no hydration id.
+
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 1.2.2
 
 ### Patch Changes

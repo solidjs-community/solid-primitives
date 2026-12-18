@@ -1,5 +1,18 @@
 # @solid-primitives/raf
 
+## 4.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(raf): keep hydration ids and `added()` aligned between server and client (#1181)
+
+  `targetFPS` with an accessor `fps` (and so `createMs` with one) created a memo only on the client, which took a hydration id and broke hydration of every element rendered after it. It now uses a plain getter. `useGlobalRAF`'s server stub now tracks `add`/`remove` for each registration, so `added()` renders the same value on the server as the hydrating client reads after an `add()` during render.
+
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/rootless@2.0.1
+  - @solid-primitives/utils@7.1.1
+
 ## 4.0.0
 
 ### Major Changes

@@ -1,5 +1,17 @@
 # @solid-primitives/audio
 
+## 3.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(audio): keep later siblings hydrating when `createAudio` gets an accessor source (#1181)
+
+  `createAudio(() => src)` created a client-only effect to follow the source, which took a hydration id the server never handed out, so every element rendered after it in the same component failed to hydrate. The effect is now `transparent` and takes no id.
+
+- 576a214: Fix SSR crashes when a client-only value is read inside `<Loading>`: `createAudio`'s and `createVideo`/`createVideoPlayer`'s `duration()`, and `createSSE`'s `data()` (without `initialValue`) / `createSSEStream()`, threw `new NotReadyError("<message>")` on the server, which Solid's server renderer treats as a thenable source (`error.source?.then is not a function`). They now stay pending like a client-only source, so `<Loading>` renders its fallback and the client renders the value after hydration.
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 3.0.0
 
 ### Major Changes

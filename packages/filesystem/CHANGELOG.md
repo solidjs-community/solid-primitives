@@ -1,5 +1,14 @@
 # @solid-primitives/filesystem
 
+## 3.0.1
+
+### Patch Changes
+
+- 981af17: Stop shipping a copy of `@tauri-apps/api`'s `fs.d.ts` in `dist/node_modules`. `makeTauriFileSystem`'s `options` parameter now uses a structurally identical local type instead of `FsDirOptions` from `@tauri-apps/api` (a devDependency), so the published types no longer reference a bundled dependency.
+- eb70fe9: fix(filesystem): return the adapter's value from the first sync read (#1181)
+
+  `createSyncFileSystem`'s `getType`, `readdir` and `readFile` wrote their signal inside the read and returned it, but a signal write only becomes visible at the next flush, so the first read returned `undefined` on the client while the server rendered the value. Hydrating a `<Show>` keyed on a read built the wrong branch, and a `readdir` read in render re-ran forever while hydrating. A first read now seeds the signal with the adapter's value and returns it, and a refresh returns the fresh value directly.
+
 ## 3.0.0
 
 ### Major Changes

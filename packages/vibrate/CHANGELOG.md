@@ -1,5 +1,16 @@
 # @solid-primitives/vibrate
 
+## 1.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(vibrate): keep later siblings hydrating (#1181)
+
+  On devices with the Vibration API, `createVibrate` and `createPulse` with an accessor created a client-only effect that took a hydration id the server never handed out, so elements rendered after them failed to hydrate. Those effects are now `transparent`.
+
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 1.0.0
 
 ### Major Changes

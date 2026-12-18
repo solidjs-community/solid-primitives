@@ -1,5 +1,19 @@
 # @solid-primitives/favicon
 
+## 1.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(favicon): make the package importable on the server and hydration-safe (#1181)
+
+  `FaviconLink` was shipped as client-compiled JSX, so importing the package on the server threw, and on the client it couldn't claim the server-rendered `<link>`. It now renders through `@solidjs/web`'s `dynamic`, which works on both sides. The client-only effects behind `createFavicon`, `createFaviconScheme`, `createFaviconAnimation`, `createFaviconBadge` and `createFaviconProgress` are now `transparent`, and their reactive state starts at the server's values when hydrating and updates on `onSettled`.
+
+- 32beeda: Fix importing the package on the server. The published build compiled JSX to DOM templates only, so importing it during SSR threw "Client-only API called on the server side". The `node`, `worker` and `deno` export conditions now resolve to a server-compiled build in `dist/server`.
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/event-listener@3.0.1
+  - @solid-primitives/utils@7.1.1
+
 ## 1.0.0
 
 ### Major Changes
