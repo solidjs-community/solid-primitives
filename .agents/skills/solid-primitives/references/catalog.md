@@ -5,7 +5,6 @@ Complete breakdown of packages in `@solid-primitives/*` organized by purpose. Im
 > **Status notes**
 >
 > - All packages below target Solid 2.0 (`solid-js` `^2.0.0`, `@solidjs/web` `^2.0.0`) unless marked `[solid-1]`.
-> - Packages marked `[unreleased]` exist in this monorepo (`0.0.0`) and are not yet published to npm.
 > - Do not use `fetch` or `resource` in Solid 2.0 apps (see **Unmigrated / Internal** at the bottom).
 
 ---
@@ -22,7 +21,7 @@ Complete breakdown of packages in `@solid-primitives/*` organized by purpose. Im
 ## Browser APIs
 
 - **`broadcast-channel`** — Cross-tab / same-origin messaging via Broadcast Channel API (`makeBroadcastChannel`, `createBroadcastChannel`).
-- **`clipboard`** — Read/write system clipboard with fallbacks (`copyClipboard`, `writeClipboard`, `createClipboard`, `createCopyToClipboard`).
+- **`clipboard`** — Read/write system clipboard with fallbacks (`writeClipboard`, `readClipboard`, `copyToClipboard`, `makeClipboard`, `createClipboard`, `createCopyToClipboard`).
 - **`event-listener`** — Declarative and imperative DOM/window/document event listeners (`makeEventListener`, `createEventListener`, `createEventSignal`, `createEventListenerMap`, `WindowEventListener`, `DocumentEventListener`).
 - **`event-props`** — Reactive object of event handlers to spread onto JSX (`createEventProps`).
 - **`favicon`** — Reactive document favicon, frame animations, and badges (`makeFavicon`, `createFavicon`, `createFaviconAnimation`, `createFaviconBadge`).
@@ -81,7 +80,7 @@ Complete breakdown of packages in `@solid-primitives/*` organized by purpose. Im
 - **`connectivity`** — Reactive `navigator.onLine` signal (`createConnectivitySignal`).
 - **`cookies`** — Isomorphic signal-based cookies for client preferences and SSR (`createServerCookie`, `createUserTheme`, `getCookiesString`).
 - **`graphql`** — GraphQL client and mutation/query helpers (`createGraphQLClient`, `createGraphQLMutation`).
-- **`post-message`** `[unreleased]` — Origin- and channel-checked `window`, `iframe`, and `MessagePort` messaging (`makePostMessage`, `createPostMessage`).
+- **`post-message`** — Origin- and channel-checked `window`, `iframe`, and `MessagePort` messaging (`makePostMessage`, `createPostMessage`).
 - **`sse`** — Server-Sent Events (`EventSource`) with optional SharedWorker multiplexing (`makeSSE`, `createSSE`, `makeSSEWorker`, `./worker`, `./worker-handler`).
 - **`websocket`** — WebSocket and auto-reconnecting WebSocket primitives (`makeWS`, `createWS`, `createWSState`, `createWSMessage`, `makeReconnectingWS`, `createReconnectingWS`).
 
@@ -112,19 +111,19 @@ Complete breakdown of packages in `@solid-primitives/*` organized by purpose. Im
 
 ## UI Patterns & Headless Components
 
-- **`dismissable`** `[unreleased]` — Stacked dismissable layers with Escape, outside press, and outside focus handling (`makeDismissableLayer`, `createDismissableLayer`, `useLayerStack`, `isTopLayer`).
+- **`dismissable`** — Stacked dismissable layers with Escape, outside press, and outside focus handling (`makeDismissableLayer`, `createDismissableLayer`, `useLayerStack`, `isTopLayer`).
 - **`drag-drop`** — Composable pointer and native HTML drag-and-drop primitives (`makeDraggable`, `makeDroppable`, `makeNativeDroppable`, `createDraggable`, `createDroppable`, `createNativeDroppable`).
-- **`floating`** `[unreleased]` — Floating UI positioning (`placement`, `offset`, `flip`, `shift`, `size`, `arrow`) with auto-update (`computePosition`, `makeAutoUpdate`, `createFloating`).
+- **`floating`** — Floating UI positioning (`placement`, `offset`, `flip`, `shift`, `size`, `arrow`) with auto-update (`computePosition`, `makeAutoUpdate`, `createFloating`).
 - **`form`** — Per-field reactive form state, sync/async validation, and DOM binding (`createForm`, `toFormData`, `createFormResetListener`).
 - **`marker`** — Highlight matching substrings reactively (`createMarker`).
 - **`masonry`** — Reactive masonry grid layout (`createMasonry`).
 - **`pagination`** — Pagination controls, page segments, and infinite scroll (`createPagination`, `createSegment`, `createInfiniteScroll`).
-- **`virtual`** — Virtualized list primitive and component for large datasets (`createVirutalList`, `VirtualList`).
+- **`virtual`** — Virtualized list primitive and component for large datasets (`createVirtualList`, `VirtualList`).
 
 ## Utilities
 
 - **`analytics`** — Plugin-compatible queued analytics pipeline with SolidStart/TanStack relays (`makeAnalytics`, `createAnalytics`, `AnalyticsProvider`, `useAnalytics`, `./relay`, `./relay/solidstart`, `./relay/tanstack`).
-- **`commerce`** `[unreleased]` — Engine-agnostic storefront primitives for cart, variants, catalog, money, markets, customer, and wishlist with Shopify & Medusa adapters (`createCommerce`, `CommerceProvider`, `createCart`, `createProduct`, `createVariantSelection`, `createCatalog`, `createMarket`, `createCustomer`, `createWishlist`, `makeCommerceHandler`, `makeRemoteAdapter`, `./shopify`, `./medusa`, `./testing`).
+- **`commerce`** — Engine-agnostic storefront primitives for cart, variants, catalog, money, markets, customer, and wishlist with Shopify & Medusa adapters (`createCommerce`, `CommerceProvider`, `createCart`, `createProduct`, `createVariantSelection`, `createCatalog`, `createMarket`, `createCustomer`, `createWishlist`, `makeCommerceHandler`, `makeRemoteAdapter`, `./shopify`, `./medusa`, `./testing`).
 - **`controlled-props`** — Controlled component prop helpers (`createControlledProp`).
 - **`cursor`** — Reactive CSS cursor management for body, elements, or drag states (`makeBodyCursor`, `createBodyCursor`, `createElementCursor`, `createDragCursor`).
 - **`date`** — Reactive dates, relative time ("time ago"), differences, and countdowns (`createDate`, `createDateNow`, `createTimeDifference`, `createTimeAgo`, `createCountdown`).

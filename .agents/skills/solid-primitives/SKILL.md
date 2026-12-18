@@ -33,17 +33,17 @@ pnpm add @solid-primitives/event-listener
 
 ### Naming: `make*`, `create*`, `use*`
 
-| Prefix    | Reactivity       | Lifecycle & typical use                                                                                                                                               |
-| --------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `make*`   | Non-reactive     | Attaches once, auto-cleans via `tryOnCleanup`, often returns a manual clear/stop function. Use when inputs are fixed or inside imperative code.                       |
-| `create*` | Reactive         | Accepts `MaybeAccessor` inputs, re-subscribes when they change, returns a Solid accessor or read-only store.                                                          |
-| `use*`    | Shared singleton | Shares one root/subscription across callers (e.g. `useWindowSize`, `usePrefersDark`, `useSharedLocationState`). Use for global browser state read in many components. |
+| Prefix    | Reactivity       | Lifecycle & typical use                                                                                                                                                                                                                                                                 |
+| --------- | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `make*`   | Non-reactive     | Attaches once, auto-cleans via `tryOnCleanup`, often returns a manual clear/stop function. Use when inputs are fixed or inside imperative code.                                                                                                                                         |
+| `create*` | Reactive         | Accepts `MaybeAccessor` inputs, re-subscribes when they change, returns a Solid accessor or read-only store.                                                                                                                                                                            |
+| `use*`    | Shared singleton | Shares one root/subscription across post-hydration client callers (and creates isolated hydration-safe views or per-call roots during SSR/hydration as needed, e.g. `useWindowSize`, `usePrefersDark`, `useSharedLocationState`). Use for global browser state read in many components. |
 
 ### Key Usage Patterns
 
 - **Pass DOM refs as accessors (`() => el`):** Refs assign during element creation before mount. Pass `() => el`, not `el`, and never write a signal from a `ref` callback.
 - **Trust SSR fallbacks & hydration:** Pass the best default server fallback where supported (e.g. `createMediaQuery('(min-width: 768px)', false)`), handle `null` for element geometry (`createElementSize`, `createElementBounds`), and never wrap primitives in `isHydrating()` guards.
-- **Register cleanup for `makePersisted`:** Always pass an explicit `name`, set `hydrated: true` in SSR apps, and pass the 4th tuple item (`dispose`) to `onCleanup(dispose)`. Use `cookieStorage` when SSR needs to read/write the value via `getRequestEvent()`.
+- **Register cleanup for `makePersisted`:** Always pass an explicit `name` and pass the 4th tuple item (`dispose`) to `onCleanup(dispose)`. For client-only storage (`localStorage`/`sessionStorage`) in SSR apps, set `hydrated: true` so SSR renders the signal default and the stored value applies on the client after hydration (~45 ms). When SSR itself needs to read and emit the stored value via `getRequestEvent()`, use `cookieStorage` without `hydrated: true`.
 - **Core Solid first:** Don't add a package when Solid 2.0 or `@solidjs/router` already covers it:
   - Async data / caching → async `createMemo` or router `query` (`reactivity`, `router-data`).
   - Live server push inside your own app → router `liveQuery` before `sse`/`websocket`.

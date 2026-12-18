@@ -37,7 +37,7 @@ Follow `CONTRIBUTING.md#hydration-safety` strictly:
 - **Mark client-only reactive nodes `{ transparent: true }`:** Every `createEffect`, `createRenderEffect`, `createMemo`, `createSignal(fn)`, `createRoot`, etc. created after `if (isServer) return ...` MUST pass `{ transparent: true }`, and any id-taking node created inside a transparent node must also be transparent.
 - **Hand Solid core a real source:**
   - Component-scoped browser state: initialize a real `createSignal(serverFallback)` and update it in an unconditional `onSettled(...)`, OR use `createMemo` / `createSignal(fn)` with `{ ssrSource: "client", loadingValue }`.
-  - Module-level singletons: use `createHydratableSingletonRoot` from `@solid-primitives/rootless` (or a shared subscription with a per-consumer signal + `onSettled`).
+  - Module-level singletons: when state must remain shared across hydrating consumers (e.g. writable shared state or a single listener), keep one shared subscription with a per-consumer signal + `onSettled` view (see `packages/keyboard`). Use `createHydratableSingletonRoot` from `@solid-primitives/rootless` only when isolated per-call roots during SSR/hydration are acceptable (hydrating callers keep their own root rather than switching to the singleton).
   - Always return the real Solid signal/memo directly so `refresh()` and `affects()` work.
 - **Avoid unnecessary memos:** Prefer a plain getter function (`() => obj().field`) over `createMemo` for cheap field reads.
 - **No cross-request SSR leaks:** Never store request/user state in module-scope variables on the server; read per-request context from `getRequestEvent()` (`@solidjs/web`). Bound any module-level pure caches (e.g. `Intl.NumberFormat`).
