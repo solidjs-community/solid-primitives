@@ -542,14 +542,8 @@ export const createSSEStream = <T = string>(
   options: CreateSSEStreamOptions<T> = {},
 ): Accessor<T> => {
   if (isServer) {
-<<<<<<< HEAD
     onSettled(noop);
-    return () => {
-      throw new NotReadyError("SSE not available on server");
-    };
-=======
     return readClientOnly;
->>>>>>> 7cc00014f (fix(geolocation,audio,video,sse): keep client-only values pending in SSR instead of crashing)
   }
 
   const hydrating = isHydrating();

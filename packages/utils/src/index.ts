@@ -352,25 +352,17 @@ let clientOnlyRead: Accessor<never> | undefined;
 let clientOnlySource: unknown;
 
 /**
- * Server-side read of a value that only exists in the browser (a GPS fix, media metadata, the
- * first message of a live connection). Use it as the server stub of an accessor that suspends
- * on the client until the value arrives:
+ * @internal Server-side read stub for sibling primitives whose value only exists in the browser
+ * (a GPS fix, media metadata, the first message of a live connection).
  *
- * ```ts
- * if (isServer) return { duration: readClientOnly };
- * ```
+ * Suspends the way Solid's `ssrSource: "client"` sources do: inside `<Loading>`, the boundary
+ * renders its fallback and hands the position to the client; a memo derived from it stays pending
+ * even when created outside the boundary and only read inside it. Read outside any `<Loading>`
+ * from JSX or a memo, Solid throws `ASYNC_OUTSIDE_LOADING_BOUNDARY`.
  *
- * It suspends the way Solid's `ssrSource: "client"` sources do. Inside `<Loading>`, the boundary
- * renders its fallback and hands the position to the client, which renders the real value after
- * hydration. A memo derived from it stays pending, even when it's created outside the boundary
- * and only read inside it. Read outside any `<Loading>` from JSX or a memo, Solid throws
- * `ASYNC_OUTSIDE_LOADING_BOUNDARY`. Server effects and memos with a `loadingValue` skip that
- * check, so read it from JSX or a plain memo inside `<Loading>`.
- *
- * Don't throw `new NotReadyError("some message")` on the server instead: the argument is the
- * pending *source*, not a message, and the server renderer calls `.then` on it.
- *
- * It creates no owner under the caller, so it doesn't consume a hydration id. Server only.
+ * Replaces `throw new NotReadyError("message")`, which crashes Solid's server renderer because
+ * `NotReadyError`'s argument is the pending source, not a message. Creates no owner under the
+ * caller so it consumes no hydration id. Server only.
  */
 export function readClientOnly(): never {
   if (!clientOnlyRead) {
