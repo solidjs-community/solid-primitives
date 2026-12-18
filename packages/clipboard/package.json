@@ -22,7 +22,7 @@
       "createCopyToClipboard"
     ],
     "category": "Browser APIs",
-    "gzip": 1547
+    "gzip": 1559
   },
   "files": [
     "dist"

@@ -29,7 +29,7 @@
       "createBattery"
     ],
     "category": "Sensors",
-    "gzip": 1407
+    "gzip": 1006
   },
   "keywords": [
     "accelerometer",

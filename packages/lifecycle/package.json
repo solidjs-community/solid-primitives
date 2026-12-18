@@ -23,7 +23,7 @@
       "createConnectRef"
     ],
     "category": "Reactivity",
-    "gzip": 403
+    "gzip": 443
   },
   "keywords": [
     "solid",
