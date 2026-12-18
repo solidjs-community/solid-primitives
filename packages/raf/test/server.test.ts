@@ -48,14 +48,17 @@ describe("createCallbacksSet", () => {
 });
 
 describe("useGlobalRAF", () => {
-  it("returns a stopped, noop loop on the server", () => {
+  it("returns a stopped loop on the server", () => {
     createRoot(dispose => {
       const [added, add, remove, running, start, stop] = useGlobalRAF()(() => {}, true);
+      expect(added()).toBe(false);
       add();
       start();
-      expect(added()).toBe(false);
+      // `added()` follows add/remove, as the hydrating client reads it (#1181); the loop never runs
+      expect(added()).toBe(true);
       expect(running()).toBe(false);
       remove();
+      expect(added()).toBe(false);
       stop();
       dispose();
     });

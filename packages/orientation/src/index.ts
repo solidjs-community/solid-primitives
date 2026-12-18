@@ -1,4 +1,4 @@
-import { createSignal, onCleanup, type Accessor } from "solid-js";
+import { createSignal, isHydrating, onCleanup, onSettled, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 import { noop } from "@solid-primitives/utils";
 
@@ -99,16 +99,21 @@ export function createOrientation(): {
   angle: Accessor<number>;
   type: Accessor<OrientationType>;
 } {
-  if (isServer) {
-    return {
-      angle: () => DEFAULT_STATE.angle,
-      type: () => DEFAULT_STATE.type,
-    };
-  }
-
-  const initial = readOrientation();
+  const hydrating = !isServer && isHydrating();
+  const initial = isServer || hydrating ? DEFAULT_STATE : readOrientation();
   const [angle, setAngle] = createSignal(initial.angle);
   const [type, setType] = createSignal<OrientationType>(initial.type);
+
+  onSettled(() => {
+    if (!hydrating) return;
+    const live = readOrientation();
+    setAngle(live.angle);
+    setType(live.type);
+  });
+
+  if (isServer) {
+    return { angle, type };
+  }
 
   const cleanup = makeOrientation(state => {
     setAngle(state.angle);

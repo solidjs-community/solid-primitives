@@ -8,7 +8,13 @@
  *
  * @module
  */
-import { type Accessor, createMemo, onCleanup } from "solid-js";
+import {
+  createMemo,
+  isHydrating,
+  type MemoOptions,
+  onCleanup,
+  type SourceAccessor,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
 import type {
   CancellablePromise,
@@ -181,10 +187,12 @@ export function createWorkerPool<T extends Record<string, Function>>(
 /**
  * A reactive async query backed by a worker call. Re-runs whenever reactive
  * inputs inside `fn` change and integrates with `<Loading>` for suspense-aware
- * rendering. Returns `undefined` until the first resolution.
+ * rendering. The first load suspends to the nearest `<Loading>`; on the server, and when created
+ * while hydrating server markup, it reads `undefined` until the first resolution instead.
  *
  * @param fn A function that calls a worker method with reactive inputs.
- * @returns An accessor that holds the latest resolved value, or `undefined` while pending.
+ * @returns The query's memo: the latest resolved value (`undefined` before the first one where
+ * it doesn't suspend).
  *
  * @example
  * ```ts
@@ -197,13 +205,26 @@ export function createWorkerPool<T extends Record<string, Function>>(
  * // </Loading>
  * ```
  */
-export function createWorkerQuery<T>(fn: () => Promise<T>): Accessor<T | undefined> {
-  if (isServer) return () => undefined;
+export function createWorkerQuery<T>(fn: () => Promise<T>): SourceAccessor<T | undefined> {
   let abort: (() => void) | undefined;
-  return createMemo(async () => {
-    abort?.();
-    const p = fn();
-    abort = typeof (p as any).abort === "function" ? (p as any).abort : undefined;
-    return p;
-  }) as Accessor<T | undefined>;
+  // Created on both sides, so the server and the hydrating client take the same hydration id.
+  // `ssrSource: "client"` keeps the worker call off the server and defers the client compute
+  // until hydration completes. Created while claiming server markup (and on the server),
+  // `loadingValue: undefined` makes the memo read `undefined`, as the server rendered, instead of
+  // suspending, for every reader, until the first result lands. Created anywhere else, including
+  // a fresh client-only mount while another root is still hydrating, the first load suspends to
+  // the nearest <Loading>, as before. The memo itself is returned, so `refresh()` and
+  // `affects()` work on it.
+  const served = isServer || isHydrating();
+  return createMemo<T | undefined>(
+    async () => {
+      abort?.();
+      const p = fn();
+      abort = typeof (p as any).abort === "function" ? (p as any).abort : undefined;
+      return p;
+    },
+    (served
+      ? { ssrSource: "client", loadingValue: undefined }
+      : { ssrSource: "client" }) as MemoOptions<T | undefined> & { loadingValue: T | undefined },
+  );
 }

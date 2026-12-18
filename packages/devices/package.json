@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/devices",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Reactive primitives for enumerating and filtering media input/output devices (microphones, speakers, cameras).",
   "author": "Alex Lohr <alex.lohr@logmein.com>",
   "contributors": [
@@ -22,7 +22,7 @@
       "createCameras"
     ],
     "category": "Display & Media",
-    "gzip": 752
+    "gzip": 379
   },
   "files": [
     "dist"
@@ -58,6 +58,7 @@
   ],
   "browser": {},
   "peerDependencies": {
+    "@solidjs/web": "catalog:peer",
     "solid-js": "catalog:peer"
   },
   "typesVersions": {},

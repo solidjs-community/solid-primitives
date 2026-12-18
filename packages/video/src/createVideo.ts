@@ -1,6 +1,6 @@
 import { type Accessor, createEffect, createSignal, NotReadyError, onCleanup } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, INTERNAL_OPTIONS, noop } from "@solid-primitives/utils";
+import { access, INTERNAL_OPTIONS, noop, readClientOnly } from "@solid-primitives/utils";
 import { createEventListenerMap } from "@solid-primitives/event-listener";
 import type { VideoEventHandlers, VideoOptions, VideoReturn, VideoSource } from "./types.ts";
 
@@ -109,9 +109,8 @@ export const createVideo = (
       ended: () => false,
       seeking: () => false,
       error: () => null,
-      duration: () => {
-        throw new NotReadyError("Video duration not available on the server");
-      },
+      // No metadata on the server: stay pending so <Loading> renders its fallback.
+      duration: readClientOnly,
     };
   }
 
@@ -162,11 +161,17 @@ export const createVideo = (
     return val;
   };
 
+  // Client-only (the server stub creates no nodes), so it's transparent: it takes no hydration
+  // id and doesn't shift the ids of whatever renders after it (#1181).
   if (src instanceof Function) {
-    createEffect(src, (newSrc: VideoSource) => {
-      setVideoSrc(player, newSrc);
-      seek(0);
-    });
+    createEffect(
+      src,
+      (newSrc: VideoSource) => {
+        setVideoSrc(player, newSrc);
+        seek(0);
+      },
+      { transparent: true },
+    );
   }
 
   return { player, playing, setPlaying, currentTime, seek, ended, seeking, error, duration };

@@ -1,5 +1,20 @@
 # @solid-primitives/dismissable
 
+## 0.1.1
+
+### Patch Changes
+
+- eb70fe9: fix(dismissable): keep `createDismissableLayer` from breaking hydration (#1181)
+
+  `createDismissableLayer` creates nothing on the server, but on the client its effect and `isTop` memo took hydration ids, so elements after it failed to hydrate. Both nodes are now `transparent` and take no hydration id, returning the real memo directly.
+
+- Updated dependencies [eb70fe9]
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/event-listener@3.0.1
+  - @solid-primitives/interaction@1.2.3
+  - @solid-primitives/utils@7.1.1
+
 ## 0.1.0
 
 ### Minor Changes

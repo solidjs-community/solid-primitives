@@ -19,7 +19,7 @@
       "destructure"
     ],
     "category": "Reactivity",
-    "gzip": 499
+    "gzip": 526
   },
   "private": false,
   "sideEffects": false,

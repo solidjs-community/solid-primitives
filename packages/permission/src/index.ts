@@ -48,6 +48,8 @@ export const createPermission = (
       });
     let removeChangeListener: VoidFunction | undefined;
 
+    // Client-only: it only follows the PermissionStatus, so it is `transparent` and takes no
+    // hydration id the server (which returns above) never took (#1181).
     createEffect(
       () => status(),
       currentStatus => {
@@ -60,6 +62,7 @@ export const createPermission = (
           removeChangeListener = () => currentStatus.removeEventListener("change", listener);
         }
       },
+      { transparent: true },
     );
 
     onCleanup(() => removeChangeListener?.());

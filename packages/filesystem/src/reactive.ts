@@ -17,6 +17,39 @@ import { getItemName, getParentDir } from "./tools.ts";
 
 type SignalMap<T> = Map<string, [Accessor<T>, Setter<T>]>;
 
+/**
+ * Reads `path` through its signal in `map`, creating it on first read.
+ *
+ * A new signal is seeded with the adapter's value, so the first read returns it without writing
+ * the signal inside the read. A write stays pending until the next flush: returning the signal's
+ * value after one made the first read `undefined` on the client, where the server (whose writes
+ * are immediate) had rendered the value — a mismatch while hydrating, and a read in render that
+ * re-ran forever, writing a fresh listing each time (#1181). A refresh (or a read after the entry
+ * was cleared) writes the signal and returns the adapter's value directly, for the same reason.
+ */
+const readSync = <T>(
+  map: SignalMap<T | undefined>,
+  path: string,
+  refresh: boolean | undefined,
+  read: (path: string) => T,
+): T | undefined => {
+  const entry = map.get(path);
+  if (!entry) {
+    const signal = createSignal<T | undefined>(
+      read(path) as Exclude<T, Function>,
+      OWNED_WRITE as SignalOptions<T | undefined>,
+    );
+    map.set(path, signal);
+    return signal[0]();
+  }
+  const [get, set] = entry;
+  const current = get();
+  if (!refresh && current !== undefined) return current;
+  const next = read(path);
+  set(next as Exclude<T, Function>);
+  return next;
+};
+
 type AsyncEntry<T> = {
   read: Accessor<T | undefined>;
   mutate: (val: T | undefined) => void;
@@ -47,42 +80,15 @@ export const createSyncFileSystem = (
   const readdirMap: SignalMap<DirEntries | undefined> = new Map();
   const readFileMap: SignalMap<string | undefined> = new Map();
   const fs: SyncFileSystem = {
-    getType: (path, refresh) => {
-      if (!getTypeMap.has(path)) {
-        getTypeMap.set(path, createSignal<ItemType | undefined>(undefined, OWNED_WRITE));
-      }
-      const [fileType, setFileType] = getTypeMap.get(path)!;
-      if (refresh || fileType() === undefined) {
-        setFileType(adapter.getType(path) as Exclude<ItemType, Function>);
-      }
-      return fileType();
-    },
-    readdir: (path, refresh) => {
-      if (!readdirMap.has(path)) {
-        readdirMap.set(path, createSignal<DirEntries | undefined>(undefined, OWNED_WRITE));
-      }
-      const [files, setFiles] = readdirMap.get(path)!;
-      if (refresh || files() === undefined) {
-        setFiles(adapter.readdir(path) as Exclude<DirEntries, Function>);
-      }
-      return files();
-    },
+    getType: (path, refresh) => readSync(getTypeMap, path, refresh, p => adapter.getType(p)),
+    readdir: (path, refresh) => readSync(readdirMap, path, refresh, p => adapter.readdir(p)),
     mkdir: path => {
       adapter.mkdir(path);
       readdirMap.get(getParentDir(path))?.[1](
         (items = []) => [...items, getItemName(path)] as DirEntries,
       );
     },
-    readFile: (path, refresh) => {
-      if (!readFileMap.has(path)) {
-        readFileMap.set(path, createSignal<string | undefined>(undefined, OWNED_WRITE));
-      }
-      const [data, setData] = readFileMap.get(path)!;
-      if (refresh || data() === undefined) {
-        setData(adapter.readFile(path));
-      }
-      return data();
-    },
+    readFile: (path, refresh) => readSync(readFileMap, path, refresh, p => adapter.readFile(p)),
     writeFile: (path, data) => {
       const newFile = adapter.getType(path) === null;
       adapter.writeFile(path, data);

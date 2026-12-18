@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/transition-group",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Reactive primitives for implementing transition effects",
   "author": "Damian Tarnawski <gthetarnav@gmail.com>",
   "contributors": [],
@@ -21,7 +21,7 @@
       "createListTransition"
     ],
     "category": "Animation",
-    "gzip": 1288
+    "gzip": 980
   },
   "keywords": [
     "solid",
@@ -60,6 +60,7 @@
     "@solid-primitives/utils": "workspace:^"
   },
   "peerDependencies": {
+    "@solidjs/web": "catalog:peer",
     "solid-js": "catalog:peer"
   },
   "devDependencies": {

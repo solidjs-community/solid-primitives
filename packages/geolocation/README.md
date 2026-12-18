@@ -4,7 +4,7 @@
 
 # @solid-primitives/geolocation
 
-[![size](https://img.shields.io/badge/size-1.22_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/geolocation)
+[![size](https://img.shields.io/badge/size-1.41_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/geolocation)
 [![size](https://img.shields.io/npm/v/@solid-primitives/geolocation?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/geolocation)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-3.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -94,7 +94,8 @@ const [location, refetch] = createGeolocation(opts);
 With a server-side seed (e.g. IP geolocation from Cloudflare):
 
 ```ts
-// On the server, location() resolves immediately with the seed instead of throwing NotReadyError.
+// On the server, location() resolves with the seed instead of suspending (it's a promise, so
+// renderToStream renders it; renderToString renders the <Loading> fallback).
 // On the client, the seed is ignored and GPS is queried directly.
 const [location, refetch] = createGeolocation(undefined, {
   latitude: cf.latitude,
@@ -237,7 +238,7 @@ createWithinRadius(
 
 ## SSR / Server-side initial location
 
-By default all reactive primitives throw `NotReadyError` on the server, which integrates with `<Loading>` boundaries to show a fallback during SSR. If you can supply approximate coordinates server-side (for example from Cloudflare's `cf.latitude` / `cf.longitude` request headers, or any other IP geolocation service), you can pass them as `initialLocation` to skip the loading state entirely.
+By default `createGeolocation` and `createGeolocationWatcher` stay pending on the server, the way Solid's client-only (`ssrSource: "client"`) sources do: the nearest `<Loading>` boundary renders its fallback in both `renderToString` and `renderToStream`, and the client renders the position after hydration. Reading them outside any `<Loading>` throws Solid's `ASYNC_OUTSIDE_LOADING_BOUNDARY` error. `createDistance` and `createWithinRadius` return `null`/`false`. If you can supply approximate coordinates server-side (for example from Cloudflare's `cf.latitude` / `cf.longitude` request headers, or any other IP geolocation service), you can pass them as `initialLocation` to skip the loading state entirely.
 
 ```ts
 // SolidStart server loader example
@@ -259,7 +260,7 @@ const { location } = createGeolocationWatcher(true, undefined, data()?.ipCoords)
 
 When a seed is provided:
 
-- **Server** — `location()` / `distance()` / `within()` return values derived from the seed instead of throwing or returning `null`/`false`.
+- **Server** — `location()` / `distance()` / `within()` return values derived from the seed instead of suspending or returning `null`/`false`. The seed is serialized as plain coordinates, so it streams safely.
 - **Client** — the seed is the starting value; the GPS watcher overwrites it as soon as the first fix arrives. No `<Loading>` suspension occurs if the seed is present.
 - Fields beyond `latitude`/`longitude` (`accuracy`, `altitude`, `heading`, `speed`) are `0` or `null` until real GPS data arrives.
 

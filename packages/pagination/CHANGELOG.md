@@ -1,5 +1,16 @@
 # @solid-primitives/pagination
 
+## 1.1.1
+
+### Patch Changes
+
+- eb70fe9: fix(pagination): start `createInfiniteScroll` at the server's page count while hydrating (#1181)
+
+  Without an explicit `initialPageCount`, `createInfiniteScroll` starts at `0` pages while hydrating (matching the server) and requests the first page in `onSettled`. An explicit `initialPageCount` is used as-is on both sides.
+
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 1.1.0
 
 ### Minor Changes

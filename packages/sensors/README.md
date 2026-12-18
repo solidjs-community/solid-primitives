@@ -4,7 +4,7 @@
 
 # @solid-primitives/sensors
 
-[![size](https://img.shields.io/badge/size-1.41_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/sensors)
+[![size](https://img.shields.io/badge/size-1.01_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/sensors)
 [![size](https://img.shields.io/npm/v/@solid-primitives/sensors?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/sensors)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-0.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -82,7 +82,7 @@ function createAccelerometer(
 type AccelerometerReading = DeviceMotionEventAcceleration | null;
 ```
 
-**SSR:** Returns `() => ({ x: 0, y: 0, z: 0 })` on the server — no event listeners are attached.
+**SSR:** Returns `() => undefined` on the server — no event listeners are attached.
 
 ## Gyroscope
 
@@ -373,7 +373,7 @@ function BatteryIndicator() {
 function createBattery(): Accessor<BatteryReading | undefined>;
 ```
 
-**SSR:** Returns `() => ({ charging: false, chargingTime: 0, dischargingTime: 0, level: 1 })`.
+**SSR:** Returns `() => undefined`.
 
 ## Throttling
 

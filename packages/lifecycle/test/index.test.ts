@@ -1,5 +1,12 @@
 import { describe, test, expect } from "vitest";
-import { createMemo, createRoot, flush, onSettled, sharedConfig } from "solid-js";
+import {
+  createMemo,
+  createRoot,
+  createTrackedEffect,
+  flush,
+  onSettled,
+  sharedConfig,
+} from "solid-js";
 import { createIsMounted, isHydrated } from "../src/index.js";
 
 describe("createIsMounted", () => {
@@ -35,6 +42,36 @@ describe("createIsMounted", () => {
     flush();
     expect(readInLaterOnSettled, "sibling onSettled reads the pre-write value").toBe(false);
     expect(isMounted(), "the write is visible once flush() returns").toBe(true);
+    dispose();
+  });
+
+  // Tracked-effect and onSettled callbacks forbid creating effects; `onSettled` falls back to a
+  // one-shot there, so createIsMounted must keep working in them outside hydration.
+  test("works inside a createTrackedEffect callback", () => {
+    let isMounted: (() => boolean) | undefined;
+    const dispose = createRoot(d => {
+      createTrackedEffect(() => {
+        isMounted ??= createIsMounted();
+      });
+      return d;
+    });
+    flush();
+    flush();
+    expect(isMounted!()).toBe(true);
+    dispose();
+  });
+
+  test("works inside an onSettled callback", () => {
+    let isMounted: (() => boolean) | undefined;
+    const dispose = createRoot(d => {
+      onSettled(() => {
+        isMounted = createIsMounted();
+      });
+      return d;
+    });
+    flush();
+    flush();
+    expect(isMounted!()).toBe(true);
     dispose();
   });
 });

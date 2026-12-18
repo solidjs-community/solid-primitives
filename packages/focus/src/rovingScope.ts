@@ -1,4 +1,4 @@
-import { createEffect, createSignal, type Accessor } from "solid-js";
+import { createEffect, createSignal, runWithOwner, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 import {
   access,
@@ -392,52 +392,59 @@ export function createRovingScope(
   container: Accessor<HTMLElement | null | undefined>,
   options: CreateRovingScopeOptions = {},
 ): RovingScopeSignal {
-  const [active, setActive] = createSignal<HTMLElement | undefined>(undefined, INTERNAL_OPTIONS);
+  // The server stub creates no reactive nodes, and both client effects below are transparent, so
+  // neither side takes a hydration id and the elements after the scope keep theirs (#1181).
+  if (isServer) return noopScope;
+
+  // Unowned: the server stub creates no signal, and a plain signal in the caller's owner would
+  // shift the names Solid's deferred hydration gives the plain signals created after it.
+  const [active, setActive] = runWithOwner(null as any, () =>
+    createSignal<HTMLElement | undefined>(undefined, INTERNAL_OPTIONS),
+  );
   let instance: RovingScope | undefined;
 
-  if (!isServer) {
-    createEffect(
-      () => ({
-        el: container(),
-        enabled: access(options.enabled) ?? true,
-        selector: access(options.selector),
-      }),
-      ({ el, enabled, selector }) => {
-        if (!el || !enabled) {
-          instance = undefined;
-          setActive(undefined);
-          return;
-        }
-        const scope = makeRovingScope(el, {
-          selector,
-          // non-structural options are read lazily so changing them keeps the active item
-          get orientation() {
-            return access(options.orientation);
-          },
-          get loop() {
-            return access(options.loop);
-          },
-          get textDirection() {
-            return access(options.textDirection);
-          },
-          get skipDisabled() {
-            return access(options.skipDisabled);
-          },
-          get keyboardNavigation() {
-            return access(options.keyboardNavigation);
-          },
-          initialActive: options.initialActive,
-          onActiveChange: setActive,
-        });
-        instance = scope;
-        setActive(scope.active());
-        return () => {
-          scope.dispose();
-          if (instance === scope) instance = undefined;
-        };
-      },
-    );
-  }
+  createEffect(
+    () => ({
+      el: container(),
+      enabled: access(options.enabled) ?? true,
+      selector: access(options.selector),
+    }),
+    ({ el, enabled, selector }) => {
+      if (!el || !enabled) {
+        instance = undefined;
+        setActive(undefined);
+        return;
+      }
+      const scope = makeRovingScope(el, {
+        selector,
+        // non-structural options are read lazily so changing them keeps the active item
+        get orientation() {
+          return access(options.orientation);
+        },
+        get loop() {
+          return access(options.loop);
+        },
+        get textDirection() {
+          return access(options.textDirection);
+        },
+        get skipDisabled() {
+          return access(options.skipDisabled);
+        },
+        get keyboardNavigation() {
+          return access(options.keyboardNavigation);
+        },
+        initialActive: options.initialActive,
+        onActiveChange: setActive,
+      });
+      instance = scope;
+      setActive(scope.active());
+      return () => {
+        scope.dispose();
+        if (instance === scope) instance = undefined;
+      };
+    },
+    { transparent: true },
+  );
 
   // skipDisabled changes which items are navigable: re-scan without rebuilding the scope
   createEffect(
@@ -445,7 +452,7 @@ export function createRovingScope(
     () => {
       instance?.refresh();
     },
-    { defer: true },
+    { defer: true, transparent: true },
   );
 
   return {

@@ -5,8 +5,17 @@ export type EventNames = [name: HTMLEventName, ...moreNames: HTMLEventName[]];
 export type EventStore<Names extends HTMLEventName[]> = {
   [name in Names[number]]?: HTMLElementEventMap[name];
 };
+/**
+ * Event handler props for the given event names. Solid 2.0 only treats `on` + uppercase letter as
+ * an event handler (lowercase `onclick` is a plain attribute), so each name is capitalized:
+ * `click` → `onClick`, `mousedown` → `onMousedown`.
+ */
 export type EventProps<Names extends EventNames> = {
-  [name in Names[number] as `on${name}`]: (ev: HTMLElementEventMap[name]) => void;
+  // The handler is the store's setter, so it accepts any event. Typing the parameter as `Event`
+  // keeps the props assignable to Solid's JSX handlers when spread, even where those use a
+  // different event type than `HTMLElementEventMap` (e.g. `onClick` gets a `MouseEvent`, while
+  // `HTMLElementEventMap["click"]` is `PointerEvent`).
+  [name in Names[number] as `on${Capitalize<name>}`]: (ev: Event) => void;
 };
 
 /**
@@ -35,7 +44,8 @@ export const createEventProps = <Names extends EventNames>(
   names.forEach(name => {
     const [accessor, setter] = createSignal<HTMLElementEventMap[typeof name]>();
     Object.defineProperty(store, name, { get: accessor, set: setter, enumerable: true });
-    eventProps[`on${name}` as `on${Names[number]}`] = setter;
+    // `on` + uppercase letter is an event handler in Solid 2.0; `onclick` would be an attribute
+    eventProps[`on${name.charAt(0).toUpperCase()}${name.slice(1)}`] = setter;
   });
   return [store, eventProps as unknown as EventProps<Names>];
 };

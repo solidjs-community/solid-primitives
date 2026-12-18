@@ -8369,6 +8369,7 @@
       "packages/event-props": {
         "packageJson": {
           "dependencies": [
+            "npm:@solidjs/web@2.0.5",
             "npm:solid-js@2"
           ]
         }

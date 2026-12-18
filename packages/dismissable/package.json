@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/dismissable",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Dismissable layers with a shared layer stack — Escape, outside press and outside focus handling",
   "author": "David Di Biase <dave@solidjs.com>",
   "contributors": [],
@@ -25,7 +25,7 @@
       "getTopLayer"
     ],
     "category": "UI Patterns",
-    "gzip": 2755
+    "gzip": 2794
   },
   "keywords": [
     "solid",

@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/spring",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Primitive that creates spring physics functions.",
   "author": "Carlo Taleon <carloantonioct@gmail.com>",
   "contributors": [
@@ -23,7 +23,7 @@
       "createDerivedSpring"
     ],
     "category": "Animation",
-    "gzip": 974
+    "gzip": 985
   },
   "keywords": [
     "animate",
@@ -61,7 +61,7 @@
     "test:ssr": "pnpm run vitest --mode ssr"
   },
   "peerDependencies": {
-    "@solid-primitives/utils": "^7.1.0",
+    "@solid-primitives/utils": "^7.1.1",
     "@solidjs/web": "catalog:peer",
     "solid-js": "catalog:peer"
   },

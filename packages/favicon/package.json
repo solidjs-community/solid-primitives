@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/favicon",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Reactive primitives for controlling the document favicon, including animated frame cycling and notification badges.",
   "author": "David Di Biase <dave@solidjs.com>",
   "contributors": [],
@@ -30,7 +30,7 @@
       "FaviconLink"
     ],
     "category": "Browser APIs",
-    "gzip": 2551
+    "gzip": 2814
   },
   "keywords": [
     "solid",
@@ -51,6 +51,10 @@
     "import": {
       "@solid-primitives/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
+      "worker": "./dist/server/index.js",
+      "browser": "./dist/index.js",
+      "deno": "./dist/server/index.js",
+      "node": "./dist/server/index.js",
       "default": "./dist/index.js"
     }
   },

@@ -21,7 +21,7 @@
       "createDerivedStaticStore"
     ],
     "category": "Reactivity",
-    "gzip": 816
+    "gzip": 842
   },
   "keywords": [
     "solid",
