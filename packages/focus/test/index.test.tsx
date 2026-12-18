@@ -145,6 +145,236 @@ describe("createFocusTrap", () => {
     dispose();
   });
 
+  test.each(["Document", "ShadowRoot"])("preserves descendant focus in a %s", root => {
+    const { container, buttons } = makeContainer(2);
+    const host = document.createElement("div");
+    const shadowRoot = root === "ShadowRoot" ? host.attachShadow({ mode: "open" }) : undefined;
+    (shadowRoot ?? host).append(container);
+    const onInitialFocus = vi.fn();
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, onInitialFocus, restoreFocus: false });
+      return dispose;
+    });
+
+    try {
+      document.body.append(host);
+      flush();
+      original_focus.call(buttons[1]!);
+      expect((shadowRoot ?? document).activeElement).toBe(buttons[1]);
+
+      vi.runAllTimers();
+      expect(onInitialFocus).not.toHaveBeenCalled();
+      expect(focused).toBeNull();
+      expect((shadowRoot ?? document).activeElement).toBe(buttons[1]);
+    } finally {
+      dispose();
+      host.remove();
+    }
+  });
+
+  test("moves focus from the container to the initial target on activation", () => {
+    const { container, buttons } = makeContainer(2);
+    container.tabIndex = -1;
+    const onInitialFocus = vi.fn();
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, onInitialFocus, restoreFocus: false });
+      return dispose;
+    });
+
+    try {
+      document.body.append(container);
+      original_focus.call(container);
+      expect(document.activeElement).toBe(container);
+
+      settle();
+      expect(onInitialFocus).toHaveBeenCalledOnce();
+      expect(focused).toBe(buttons[0]);
+    } finally {
+      dispose();
+      container.remove();
+    }
+  });
+
+  test.each([1, 2])("preserves focus set after %i frames of mutation recovery", async frames => {
+    const { container, buttons } = makeContainer(2);
+    const onInitialFocus = vi.fn();
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, onInitialFocus, restoreFocus: false });
+      return dispose;
+    });
+
+    try {
+      document.body.append(container);
+      settle();
+      expect(document.activeElement).toBe(document.body);
+      container.append(document.createElement("button"));
+      await Promise.resolve(); // Deliver the MutationObserver callback before advancing timers.
+      expect(vi.getTimerCount()).toBe(1);
+      for (let frame = 0; frame < frames; frame++) vi.advanceTimersToNextTimer();
+
+      focused = null;
+      onInitialFocus.mockClear();
+      original_focus.call(buttons[1]!);
+      vi.runAllTimers();
+
+      expect(onInitialFocus).not.toHaveBeenCalled();
+      expect(focused).toBeNull();
+      expect(document.activeElement).toBe(buttons[1]);
+    } finally {
+      dispose();
+      container.remove();
+    }
+  });
+
+  test("recovers focus to the new first element in two frames", async () => {
+    const { container } = makeContainer(1);
+    const newFirst = document.createElement("button");
+    const onInitialFocus = vi.fn();
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, onInitialFocus, restoreFocus: false });
+      return dispose;
+    });
+
+    try {
+      settle();
+      expect(document.activeElement).toBe(document.body);
+      focused = null;
+      onInitialFocus.mockClear();
+      container.prepend(newFirst);
+      await Promise.resolve();
+
+      vi.advanceTimersToNextTimer();
+      expect(focused).toBeNull();
+      vi.advanceTimersToNextTimer();
+      expect(onInitialFocus).toHaveBeenCalledOnce();
+      expect(focused).toBe(newFirst);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      dispose();
+    }
+  });
+
+  test("preserves light-DOM focus outside a ShadowRoot trap during mutations", async () => {
+    const { container } = makeContainer(1);
+    const host = document.createElement("div");
+    const shadowRoot = host.attachShadow({ mode: "open" });
+    shadowRoot.append(container);
+    const outsideButton = document.createElement("button");
+    const onInitialFocus = vi.fn();
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, onInitialFocus, restoreFocus: false });
+      return dispose;
+    });
+
+    try {
+      document.body.append(host, outsideButton);
+      settle();
+      focused = null;
+      onInitialFocus.mockClear();
+
+      original_focus.call(outsideButton);
+      expect(document.activeElement).toBe(outsideButton);
+      expect(shadowRoot.activeElement).toBeNull();
+
+      container.append(document.createElement("button"));
+      await Promise.resolve();
+      vi.runAllTimers();
+
+      expect(onInitialFocus).not.toHaveBeenCalled();
+      expect(focused).toBeNull();
+      expect(document.activeElement).toBe(outsideButton);
+    } finally {
+      dispose();
+      host.remove();
+      outsideButton.remove();
+    }
+  });
+
+  test("recovers focus inside a ShadowRoot trap when document focus falls back to body", async () => {
+    const { container } = makeContainer(1);
+    const host = document.createElement("div");
+    const shadowRoot = host.attachShadow({ mode: "open" });
+    shadowRoot.append(container);
+    const newFirst = document.createElement("button");
+    const onInitialFocus = vi.fn();
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, onInitialFocus, restoreFocus: false });
+      return dispose;
+    });
+
+    try {
+      document.body.append(host);
+      settle();
+      expect(document.activeElement).toBe(document.body);
+      focused = null;
+      onInitialFocus.mockClear();
+
+      container.prepend(newFirst);
+      await Promise.resolve();
+      vi.advanceTimersToNextTimer();
+      expect(focused).toBeNull();
+      vi.advanceTimersToNextTimer();
+
+      expect(onInitialFocus).toHaveBeenCalledOnce();
+      expect(focused).toBe(newFirst);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      dispose();
+      host.remove();
+    }
+  });
+
+  test.each([
+    ["activation", "deactivation"],
+    ["activation", "disposal"],
+    ["mutation recovery", "deactivation"],
+    ["mutation recovery", "disposal"],
+  ])("skips pending %s work after trap %s", async (pending, cleanup) => {
+    const { container, buttons } = makeContainer(1);
+    const [enabled, setEnabled] = createSignal(true);
+    const queryFocusable = vi.spyOn(container, "querySelectorAll");
+    const onInitialFocus = vi.fn();
+    let dispose: (() => void) | undefined = createRoot(dispose => {
+      createFocusTrap({
+        element: container,
+        enabled,
+        initialFocusElement: buttons[0],
+        onInitialFocus,
+        restoreFocus: false,
+      });
+      return dispose;
+    });
+
+    try {
+      flush();
+      if (pending === "mutation recovery") {
+        vi.runAllTimers();
+        container.append(document.createElement("button"));
+        await Promise.resolve();
+      }
+      expect(vi.getTimerCount()).toBe(1);
+      vi.advanceTimersToNextTimer();
+      focused = null;
+      onInitialFocus.mockClear();
+      queryFocusable.mockClear();
+
+      if (cleanup === "deactivation") {
+        setEnabled(false);
+      } else {
+        dispose();
+        dispose = undefined;
+      }
+      settle();
+
+      expect(queryFocusable).not.toHaveBeenCalled();
+      expect(onInitialFocus).not.toHaveBeenCalled();
+      expect(focused).toBeNull();
+    } finally {
+      dispose?.();
+      queryFocusable.mockRestore();
+    }
+  });
+
   test("Tab on last element wraps to first", () => {
     const { container, buttons } = makeContainer(3);
 
@@ -171,6 +401,81 @@ describe("createFocusTrap", () => {
     buttons[0]!.dispatchEvent(tabKey(true));
     expect(focused).toBe(buttons[2]);
     dispose();
+  });
+
+  test("wraps from the last enabled element when the last element is disabled or hidden", async () => {
+    // Tab from `field` would leave the trap: the disabled or hidden button after it is no Tab stop.
+    const container = document.createElement("div");
+    const first = document.createElement("button");
+    const field = document.createElement("input");
+    const save = document.createElement("button");
+    const help = document.createElement("button");
+    save.disabled = true;
+    help.hidden = true;
+    container.append(first, field, save, help);
+    document.body.append(container);
+
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, restoreFocus: false });
+      return dispose;
+    });
+
+    try {
+      settle();
+      field.dispatchEvent(tabKey(false));
+      expect(focused).toBe(first);
+      focused = null;
+      first.dispatchEvent(tabKey(true));
+      expect(focused).toBe(field);
+
+      // Once enabled, the button is the last element again.
+      save.disabled = false;
+      await Promise.resolve(); // Deliver the MutationObserver callback before advancing timers.
+      vi.runAllTimers();
+      flush(); // Move the wrap handlers to the new last element.
+      focused = null;
+      field.dispatchEvent(tabKey(false));
+      expect(focused).toBeNull();
+      save.dispatchEvent(tabKey(false));
+      expect(focused).toBe(first);
+    } finally {
+      dispose();
+      container.remove();
+    }
+  });
+
+  test.each([
+    ["hidden", "section"],
+    ["inert", "section"],
+    ["disabled", "fieldset"],
+  ])("keeps wrapping when only an ancestor of the trap is %s", (attribute, tag) => {
+    // The trap does not observe its ancestors, so it would miss the change below.
+    const ancestor = document.createElement(tag);
+    ancestor.setAttribute(attribute, "");
+    const container = document.createElement("div");
+    const first = document.createElement("button");
+    const last = document.createElement("button");
+    container.append(first, last);
+    ancestor.append(container);
+    document.body.append(ancestor);
+
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, restoreFocus: false });
+      return dispose;
+    });
+
+    try {
+      settle();
+      ancestor.removeAttribute(attribute);
+      focused = null;
+      last.dispatchEvent(tabKey(false));
+      expect(focused).toBe(first);
+      first.dispatchEvent(tabKey(true));
+      expect(focused).toBe(last);
+    } finally {
+      dispose();
+      ancestor.remove();
+    }
   });
 
   test("blocks Tab when there are no focusable elements", () => {

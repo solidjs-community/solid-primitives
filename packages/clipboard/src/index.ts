@@ -3,7 +3,18 @@ import { type Accessor, createEffect, createMemo, createSignal, onCleanup } from
 
 import { isServer } from "@solidjs/web";
 
-export type ClipboardSetter = (data: string | ClipboardItem[]) => Promise<void>;
+export type WriteClipboardOptions = {
+  /**
+   * Where to mount the temporary `<textarea>` used by the `execCommand` fallback.
+   * Defaults to `document.body`. Pass an element inside a focus-trapped or modal
+   * container (dialog, popover) so focusing the textarea stays inside it.
+   */
+  container?: HTMLElement;
+};
+export type ClipboardSetter = (
+  data: string | ClipboardItem[],
+  options?: WriteClipboardOptions,
+) => Promise<void>;
 export type NewClipboardItem = (
   type: string,
   data: string | Blob | PromiseLike<string | Blob>,
@@ -23,14 +34,59 @@ export type ClipboardResourceItem = {
 };
 
 /**
- * Async write to the clipboard
- * @param data - Data to write to the clipboard - either a string or ClipboardItem array.
+ * Copies text with the legacy `document.execCommand("copy")` API through a
+ * temporary off-screen `<textarea>`. Restores the previously focused element.
  */
-export const writeClipboard: ClipboardSetter = async data => {
+function execCommandCopy(text: string, container: HTMLElement | undefined): void {
+  const previousFocus = document.activeElement as HTMLElement | null;
+
+  const textarea = document.createElement("textarea");
+  textarea.value = text;
+  textarea.setAttribute("readonly", "");
+  textarea.setAttribute("aria-hidden", "true");
+  textarea.style.position = "fixed";
+  textarea.style.top = "0";
+  textarea.style.left = "-9999px";
+  textarea.style.opacity = "0";
+
+  (container ?? document.body).appendChild(textarea);
+
+  try {
+    // Focus explicitly so `execCommand` behaves consistently (e.g. Safari), and
+    // set the range too since `select()` alone doesn't select on iOS.
+    textarea.focus({ preventScroll: true });
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    if (typeof document.execCommand !== "function" || !document.execCommand("copy")) {
+      throw new Error("Copying to the clipboard failed.");
+    }
+  } finally {
+    textarea.remove();
+    previousFocus?.focus?.({ preventScroll: true });
+  }
+}
+
+/**
+ * Async write to the clipboard.
+ *
+ * When the async Clipboard API is unavailable (insecure `http:` pages, some
+ * embedded webviews, older browsers), text is copied with the legacy
+ * `document.execCommand("copy")` instead. `ClipboardItem` arrays have no
+ * fallback and reject in that case.
+ *
+ * @param data - Data to write to the clipboard - either a string or ClipboardItem array.
+ * @param options - `container`: where to mount the fallback's temporary textarea.
+ */
+export const writeClipboard: ClipboardSetter = async (data, options) => {
   if (isServer) return;
-  typeof data === "string"
-    ? await navigator.clipboard.writeText(data)
-    : await navigator.clipboard.write(data);
+  const clipboard = typeof navigator === "undefined" ? undefined : navigator.clipboard;
+  if (typeof data === "string") {
+    if (clipboard?.writeText) await clipboard.writeText(data);
+    else execCommandCopy(data, options?.container);
+    return;
+  }
+  if (!clipboard?.write) throw new Error("The async Clipboard API is not available.");
+  await clipboard.write(data);
 };
 
 /**
@@ -185,7 +241,7 @@ export const copyToClipboard = (
       // @ts-expect-error — indexing with a computed key
       data = _el[["input", "textarea"].includes(_el.tagName.toLowerCase()) ? "value" : "innerHTML"];
     }
-    const write = opts.setter ?? ((d: any) => navigator.clipboard.writeText(d));
+    const write = opts.setter ?? writeClipboard;
     if (opts.highlight) opts.highlight(_el);
     write(data);
   };
@@ -207,6 +263,11 @@ export type CreateCopyToClipboardOptions = {
   onCopied?: (data: string | ClipboardItem[]) => void;
   /** Called when the write rejects. */
   onError?: (error: unknown) => void;
+  /**
+   * Where to mount the temporary `<textarea>` when falling back to
+   * `execCommand("copy")`. See `writeClipboard`. Defaults to `document.body`.
+   */
+  container?: MaybeAccessor<HTMLElement | undefined>;
 };
 
 export type CopyToClipboardReturn = {
@@ -285,7 +346,7 @@ export function createCopyToClipboard(
     let failure: unknown;
     let ok = true;
     try {
-      await writeClipboard(data);
+      await writeClipboard(data, { container: access(options.container) });
     } catch (e) {
       ok = false;
       failure = e;

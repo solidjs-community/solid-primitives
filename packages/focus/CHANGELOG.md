@@ -1,5 +1,23 @@
 # @solid-primitives/focus
 
+## 1.1.4
+
+### Patch Changes
+
+- e49e8c2: `createFocusTrap` leaves disabled and hidden elements out of its first and last element, so Tab no longer leaves the trap when the last (or first) element is, for example, a disabled button.
+
+## 1.1.3
+
+### Patch Changes
+
+- d378617: `createFocusTrap` preserves focus already inside the trap, skips pending initial focus after deactivation or disposal, and recovers lost focus after DOM changes without an extra delay.
+
+## 1.1.2
+
+### Patch Changes
+
+- c6f6c48: Fix `createPressKeepsFocus` throwing `[CLEANUP_IN_FORBIDDEN_SCOPE]` when used as a JSX ref (`<div ref={createPressKeepsFocus()}>`). The ref callback now only attaches the listeners; their removal is registered once in the factory's owner.
+
 ## 1.1.1
 
 ### Patch Changes

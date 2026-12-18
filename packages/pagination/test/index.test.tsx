@@ -143,6 +143,79 @@ describe("createPagination", () => {
     }
   });
 
+  const getChildren = (options: PaginationOptions) =>
+    createRoot(dispose => {
+      const [paginationProps] = createPagination(options);
+      const items = paginationProps().map(({ children }) => children);
+      dispose();
+      return items;
+    });
+
+  test("createPagination with hideEllipsisWithoutRoom shows no ellipsis if maxPages is below 5", () => {
+    // without the option, a small maxPages keeps the ellipsis
+    expect(getChildren({ pages: 10, maxPages: 4, initialPage: 2, showEllipsis: true })).toEqual([
+      "<",
+      "1",
+      "2",
+      "...",
+      "10",
+      ">",
+    ]);
+    const hideEllipsis = { showEllipsis: true, hideEllipsisWithoutRoom: true };
+    expect(getChildren({ pages: 10, maxPages: 4, initialPage: 2, ...hideEllipsis })).toEqual([
+      "|<",
+      "<",
+      "1",
+      "2",
+      "3",
+      "4",
+      ">",
+      ">|",
+    ]);
+    expect(getChildren({ pages: 10, maxPages: 4, initialPage: 7, ...hideEllipsis })).toEqual([
+      "|<",
+      "<",
+      "5",
+      "6",
+      "7",
+      "8",
+      ">",
+      ">|",
+    ]);
+    for (const [pages, maxPages] of [
+      [10, 4],
+      [10, 3],
+      [10, 2],
+      [10, 1],
+      [5, 4],
+    ] as const) {
+      for (let page = 1; page <= pages; page++) {
+        const options = { pages, maxPages, initialPage: page };
+        // the same items as without showEllipsis
+        expect(
+          getChildren({ ...options, ...hideEllipsis }),
+          `page ${page} of ${pages}, maxPages ${maxPages}`,
+        ).toEqual(getChildren(options));
+      }
+    }
+  });
+
+  test("createPagination with hideEllipsisWithoutRoom keeps the ellipsis if maxPages is 5 or more", () => {
+    for (const [pages, maxPages] of [
+      [10, 5],
+      [20, 7],
+      [100, 10],
+    ] as const) {
+      for (let page = 1; page <= pages; page++) {
+        const options = { pages, maxPages, initialPage: page, showEllipsis: true };
+        expect(
+          getChildren({ ...options, hideEllipsisWithoutRoom: true }),
+          `page ${page} of ${pages}, maxPages ${maxPages}`,
+        ).toEqual(getChildren(options));
+      }
+    }
+  });
+
   test("createPagination applies default aria-labels", () => {
     const { paginationProps, dispose } = createRoot(dispose => {
       const [paginationProps] = createPagination({ pages: 100 });

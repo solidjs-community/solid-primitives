@@ -236,12 +236,17 @@ export const createPreventScroll = (props: CreatePreventScrollProps = {}): void 
       const properties: { key: string; value: string }[] = [];
 
       if (preventScrollbarShift && scrollbarWidth > 0) {
-        if (preventScrollbarShiftMode === "padding") {
-          style.paddingRight = `calc(${window.getComputedStyle(documentElement).paddingRight} + ${scrollbarWidth}px)`;
-        } else {
-          style.marginRight = `calc(${window.getComputedStyle(documentElement).marginRight} + ${scrollbarWidth}px)`;
+        const computedStyle = window.getComputedStyle(documentElement);
+        const hasStableGutter = computedStyle.scrollbarGutter?.includes("stable") ?? false;
+
+        if (!hasStableGutter) {
+          if (preventScrollbarShiftMode === "padding") {
+            style.paddingRight = `calc(${computedStyle.paddingRight} + ${scrollbarWidth}px)`;
+          } else {
+            style.marginRight = `calc(${computedStyle.marginRight} + ${scrollbarWidth}px)`;
+          }
+          properties.push({ key: "--scrollbar-width", value: `${scrollbarWidth}px` });
         }
-        properties.push({ key: "--scrollbar-width", value: `${scrollbarWidth}px` });
       }
 
       const restoreStyle = applyDocumentStyle("prevent-scroll", documentElement, style, properties);
