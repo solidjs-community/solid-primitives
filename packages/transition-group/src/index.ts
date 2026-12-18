@@ -16,6 +16,11 @@ const noopTransition = (_el: any, done: () => void) => done();
 
 const VERSION_SIGNAL_OPTS = { equals: false, ownedWrite: true } as const;
 
+// The server returns before creating any reactive node, so the client's nodes must take no
+// hydration id, or every element rendered after a transition misses its server-rendered twin
+// (#1181).
+const CLIENT_ONLY = { transparent: true } as const;
+
 /**
  * Create an element transition interface for switching between single elements.
  * It can be used to implement own transition effect, or a custom `<Transition>`-like component.
@@ -121,6 +126,7 @@ export function createSwitchTransition<T>(
         triggerTransitions(prev);
       }
     },
+    CLIENT_ONLY,
   );
 
   // Call listVersion() only to set up reactive subscriptions; always return
@@ -203,6 +209,8 @@ export function createListTransition<T extends object>(
   // createMemo is pull-based: it recomputes synchronously when read and its deps
   // are stale, so user effects that read this memo see the latest list immediately
   // after a flush without requiring an additional flush cycle.
+  // Client-only (see CLIENT_ONLY): its first value is the source list, as on the server (`appear`
+  // included), so it hydrates the server-rendered elements.
   return createMemo((prev: T[] = options.appear ? [] : initSource.slice()) => {
     removeVersion(); // track version for finishRemoved-driven recomputation
     const sourceList = source();
@@ -250,5 +258,5 @@ export function createListTransition<T extends object>(
       prevSet = nextSet;
       return next;
     });
-  });
+  }, CLIENT_ONLY);
 }

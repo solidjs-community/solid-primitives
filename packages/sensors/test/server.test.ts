@@ -9,7 +9,7 @@ import {
 
 describe("API doesn't break in SSR", () => {
   test("createAccelerometer() - SSR", () => {
-    expect(createAccelerometer()()).toEqual({ x: 0, y: 0, z: 0 });
+    expect(createAccelerometer()()).toBeUndefined();
   });
 
   test("createGyroscope() - SSR", () => {
@@ -31,12 +31,7 @@ describe("API doesn't break in SSR", () => {
     expect(createCompass()).toEqual({ x: 0, y: 0, z: 0 });
   });
 
-  test("createBattery() - SSR returns default reading", () => {
-    expect(createBattery()()).toEqual({
-      charging: false,
-      chargingTime: 0,
-      dischargingTime: 0,
-      level: 1,
-    });
+  test("createBattery() - SSR returns undefined accessor", () => {
+    expect(createBattery()()).toBeUndefined();
   });
 });

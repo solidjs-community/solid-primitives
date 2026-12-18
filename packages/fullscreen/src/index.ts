@@ -87,6 +87,8 @@ export const createFullscreen = (
     setActive(document.fullscreenElement === access(ref)),
   );
 
+  // Client-only (the server returns above), so it is `transparent`: it takes no hydration id the
+  // server never took, which would break hydration of everything rendered after it (#1181).
   if (typeof ref === "function") {
     createEffect(
       () => ref(),
@@ -94,6 +96,7 @@ export const createFullscreen = (
         bound = node ? makeFullscreen(node, nativeOptions) : null;
         setActive(document.fullscreenElement === node);
       },
+      { transparent: true },
     );
   }
 

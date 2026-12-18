@@ -235,6 +235,8 @@ export const createGeolocationWatcher = (
     }
   };
 
+  // Client-only (the server returns above), so it is `transparent`: it takes no hydration id the
+  // server never took, which would break hydration of everything rendered after the caller (#1181).
   createEffect(
     // Track both enabled and options. When enabled is false, options is not
     // evaluated (short-circuit) — so option changes only re-run when active.
@@ -254,6 +256,7 @@ export const createGeolocationWatcher = (
         );
       }
     },
+    { transparent: true },
   );
 
   onCleanup(clearWatch);

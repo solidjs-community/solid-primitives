@@ -1,6 +1,14 @@
-import { type Accessor, createEffect, createMemo, onCleanup, untrack } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createSignal,
+  isHydrating,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, type MaybeAccessor, noop } from "@solid-primitives/utils";
+import { access, INTERNAL_OPTIONS, type MaybeAccessor, noop } from "@solid-primitives/utils";
 import {
   bindFaviconLink,
   resolveFaviconHref,
@@ -42,6 +50,12 @@ export function createFavicon(
   href: MaybeAccessor<string>,
   options: FaviconOptions = {},
 ): Accessor<string> {
+  const hydrating = !isServer && isHydrating();
+  const [resolved, setResolved] = createSignal(!isServer && !hydrating, INTERNAL_OPTIONS);
+  onSettled(() => {
+    if (hydrating) setResolved(true);
+  });
+
   if (isServer) {
     return () => access(href);
   }
@@ -54,21 +68,19 @@ export function createFavicon(
     options,
   );
   // Derived from `href`, not mirrored out of the <link> after the effect writes it: a consumer
-  // reading this together with whatever changed `href` sees both in the same flush. A memo (not
-  // `() => favicon.href`) so JSX/effects that read it track changes.
-  const current =
-    typeof href === "function"
-      ? createMemo(() => resolveFaviconHref(href()))
-      : () => resolveFaviconHref(href);
+  // reading this together with whatever changed `href` sees both in the same flush, and JSX/effects
+  // that read it track `href`.
+  const current = () => (resolved() ? resolveFaviconHref(access(href)) : access(href));
 
   if (typeof href === "function") {
     // `defer: true` — the initial value was already applied synchronously above via `makeFavicon`.
+    // `transparent` — client-only (the server returns above), so it must take no hydration id.
     createEffect(
       () => href(),
       value => {
         favicon.setHref(value);
       },
-      { defer: true },
+      { defer: true, transparent: true },
     );
   }
 

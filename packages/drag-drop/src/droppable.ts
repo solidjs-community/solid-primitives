@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, DEV } from "solid-js";
+import { createEffect, createSignal, DEV } from "solid-js";
 import { isServer } from "@solidjs/web";
 import { access, INTERNAL_OPTIONS, noop } from "@solid-primitives/utils";
 import { useDragContext } from "./context.tsx";
@@ -104,9 +104,9 @@ export function createDroppable<T = unknown>(
   // droppable's `isOver` stale on each hover change, unlike `ctx.over()?.id === id`.
   const isOver: () => boolean = ctx ? () => ctx._isOver(id) : () => false;
 
-  const active: () => DragItem | null = ctx
-    ? createMemo((): DragItem | null => (isOver() ? ctx.active() : null))
-    : () => null;
+  // A plain getter, not a memo: the server creates no node here, so a memo would take a
+  // hydration id the server never took (#1181). It's cheap to recompute.
+  const active: () => DragItem | null = ctx ? () => (isOver() ? ctx.active() : null) : () => null;
 
   // Single effect tracks both element and disabled — avoids stale element reads.
   if (ctx) {
@@ -120,6 +120,8 @@ export function createDroppable<T = unknown>(
         ctx._registerDroppable(id, el, data, options.accept);
         return () => ctx._unregisterDroppable(id);
       },
+      // Client-only: the server creates no nodes, so this must take no hydration id (#1181).
+      { transparent: true },
     );
   }
 
@@ -136,6 +138,7 @@ export function createDroppable<T = unknown>(
         removeClass(el, options.overClass);
       }
     },
+    { transparent: true },
   );
 
   const ref = (el: HTMLElement) => {
@@ -312,6 +315,8 @@ export function createNativeDroppable(
         el.removeEventListener("drop", onDrop);
       };
     },
+    // Client-only: the server creates no nodes, so this must take no hydration id (#1181).
+    { transparent: true },
   );
 
   const ref = (el: HTMLElement) => {

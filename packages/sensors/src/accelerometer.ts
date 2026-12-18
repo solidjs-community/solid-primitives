@@ -35,7 +35,7 @@ export const makeAccelerometer = (
 
 /**
  * Creates a reactive accessor for device acceleration data.
- * Starts as `undefined` until the first motion event arrives.
+ * Starts as `undefined` until the first motion event arrives, and is always `undefined` on the server.
  * Registers cleanup with `onCleanup` when inside a reactive owner.
  *
  * @param includeGravity Use `accelerationIncludingGravity` instead of `acceleration` (default false)
@@ -46,7 +46,9 @@ export const createAccelerometer = (
   includeGravity = false,
   interval = 100,
 ): Accessor<AccelerometerReading | undefined> => {
-  if (isServer) return () => ({ x: 0, y: 0, z: 0 });
+  // The server has no motion data: it renders the same `undefined` the client starts with, so a
+  // value read while hydrating matches the server-rendered HTML (#1181).
+  if (isServer) return () => undefined;
   const [acceleration, setAcceleration] = createSignal<AccelerometerReading | undefined>(
     undefined,
     OWNED_WRITE as SignalOptions<AccelerometerReading | undefined>,

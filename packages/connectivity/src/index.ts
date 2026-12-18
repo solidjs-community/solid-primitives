@@ -1,7 +1,7 @@
 import { makeEventListener } from "@solid-primitives/event-listener";
 import { createHydratableSingletonRoot } from "@solid-primitives/rootless";
 import { createHydratableSignal, trueFn, noop } from "@solid-primitives/utils";
-import { createSignal, type Accessor } from "solid-js";
+import { createSignal, isHydrating, onSettled, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 
 // --- Types ---
@@ -155,16 +155,6 @@ export function createConnectivitySignal(): Accessor<boolean> {
 
 // --- createNetworkInformation ---
 
-const SERVER_NETWORK: NetworkInformationReturn = {
-  online: trueFn,
-  downlink: () => undefined,
-  downlinkMax: () => undefined,
-  effectiveType: () => undefined,
-  rtt: () => undefined,
-  saveData: () => undefined,
-  type: () => undefined,
-};
-
 /**
  * Reactive signals for the full network state: `navigator.onLine` combined with
  * `navigator.connection` quality metrics (effective type, downlink, RTT, etc.).
@@ -180,11 +170,20 @@ const SERVER_NETWORK: NetworkInformationReturn = {
  * const quality = () => effectiveType() === "4g" && !saveData() ? "high" : "low";
  */
 export function createNetworkInformation(): NetworkInformationReturn {
-  if (isServer) {
-    return SERVER_NETWORK;
-  }
   const opts = { ownedWrite: true };
-  const initial = readNetworkState();
+  const hydrating = !isServer && isHydrating();
+  const initial: NetworkState =
+    isServer || hydrating
+      ? {
+          online: true,
+          downlink: undefined,
+          downlinkMax: undefined,
+          effectiveType: undefined,
+          rtt: undefined,
+          saveData: undefined,
+          type: undefined,
+        }
+      : readNetworkState();
 
   const [online, setOnline] = createSignal(initial.online, opts);
   const [downlink, setDownlink] = createSignal<number | undefined>(initial.downlink, opts);
@@ -197,7 +196,7 @@ export function createNetworkInformation(): NetworkInformationReturn {
   const [saveData, setSaveData] = createSignal<boolean | undefined>(initial.saveData, opts);
   const [type, setType] = createSignal<ConnectionType | undefined>(initial.type, opts);
 
-  makeNetworkInformation(state => {
+  const apply = (state: NetworkState) => {
     setOnline(state.online);
     setDownlink(state.downlink);
     setDownlinkMax(state.downlinkMax);
@@ -205,7 +204,17 @@ export function createNetworkInformation(): NetworkInformationReturn {
     setRtt(state.rtt);
     setSaveData(state.saveData);
     setType(state.type);
+  };
+
+  onSettled(() => {
+    if (hydrating) apply(readNetworkState());
   });
+
+  if (isServer) {
+    return { online, downlink, downlinkMax, effectiveType, rtt, saveData, type };
+  }
+
+  makeNetworkInformation(apply);
 
   return { online, downlink, downlinkMax, effectiveType, rtt, saveData, type };
 }

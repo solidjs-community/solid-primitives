@@ -1,5 +1,4 @@
 import { type Accessor, createEffect, createSignal, untrack } from "solid-js";
-import { createOwner } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
 import {
   type FalsyValue,
@@ -50,11 +49,9 @@ export function makeFocusListener(
  * isFocused() // T: boolean
  */
 export function createFocusSignal(target: MaybeAccessor<Element | FalsyValue>): Accessor<boolean> {
-  if (isServer) {
-    // Match the one effect owner the client creates, keeping hydration ids aligned.
-    createOwner();
-    return () => false;
-  }
+  // The server stub creates no reactive nodes, and the client effect is transparent, so neither
+  // side takes a hydration id (#1181).
+  if (isServer) return () => false;
   const [isActive, setIsActive] = createSignal(false, INTERNAL_OPTIONS);
   // Bumped to re-run compute once a plain ref has been assigned (see below).
   const [refreshed, refresh] = createSignal(0, INTERNAL_OPTIONS);
@@ -85,6 +82,7 @@ export function createFocusSignal(target: MaybeAccessor<Element | FalsyValue>): 
         el.removeEventListener("blur", onBlur, true);
       };
     },
+    { transparent: true },
   );
   return isActive;
 }

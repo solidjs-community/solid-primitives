@@ -1,7 +1,19 @@
-import { onCleanup, createSignal, createTrackedEffect, untrack, NotReadyError } from "solid-js";
+import {
+  onCleanup,
+  onSettled,
+  createSignal,
+  createTrackedEffect,
+  untrack,
+  NotReadyError,
+  isHydrating,
+} from "solid-js";
 import type { Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, type MaybeAccessor } from "@solid-primitives/utils";
+import { access, noop, type MaybeAccessor } from "@solid-primitives/utils";
+
+// `transparent` is honoured at runtime by createTrackedEffect, but its option type doesn't
+// declare it.
+type TrackedEffectOptions = Parameters<typeof createTrackedEffect>[1];
 
 /**
  * Named constants for the SSE connection state, mirroring the `EventSource`
@@ -228,6 +240,7 @@ export const createSSE = <T = string>(
   options: CreateSSEOptions<T> = {},
 ): SSEReturn<T> => {
   if (isServer) {
+    onSettled(noop);
     return {
       source: () => undefined,
       data:
@@ -263,17 +276,25 @@ export const createSSE = <T = string>(
 
   // Computed data signal: throws terminal error (→ Errored boundary) or
   // NotReadyError (→ Loading boundary) when not ready.
-  const [data] = createSignal<T>(() => {
-    const err = terminalError();
-    if (err !== undefined) throw err;
-    const val = rawData();
-    if (val === NOT_SET) throw new NotReadyError("SSE awaiting first message");
-    return val;
-  });
+  // Everything after the isServer guard is client-only (the server stub creates no nodes), so it
+  // is transparent: it takes no hydration id and doesn't shift the ids of whatever renders after
+  // it (#1181).
+  const [data] = createSignal<T>(
+    () => {
+      const err = terminalError();
+      if (err !== undefined) throw err;
+      const val = rawData();
+      if (val === NOT_SET) throw new NotReadyError("SSE awaiting first message");
+      return val;
+    },
+    { transparent: true },
+  );
 
-  const [readyState, setReadyState] = createSignal<SSEReadyStateValue>(SSEReadyState.CONNECTING, {
-    ownedWrite: true,
-  });
+  const hydrating = isHydrating();
+  const [readyState, setReadyState] = createSignal<SSEReadyStateValue>(
+    hydrating ? SSEReadyState.CLOSED : SSEReadyState.CONNECTING,
+    { ownedWrite: true },
+  );
 
   const reconnectConfig: SSEReconnectOptions =
     options.reconnect === true
@@ -364,26 +385,32 @@ export const createSSE = <T = string>(
     connect(currentUrl);
   };
 
-  connect(untrack(() => access(url)));
+  if (!hydrating) connect(untrack(() => access(url)));
+  onSettled(() => {
+    if (hydrating) connect(untrack(() => access(url)));
+  });
 
   // createTrackedEffect runs synchronously so the reactive subscription
   // to `url` is established immediately. The prevUrl guard prevents a
   // redundant reconnect on the first pass.
   if (typeof url === "function") {
     let prevUrl = untrack(url);
-    createTrackedEffect(() => {
-      const resolvedUrl = url();
-      if (resolvedUrl !== prevUrl) {
-        prevUrl = resolvedUrl;
-        untrack(() => {
-          currentCleanup?.();
-          currentCleanup = undefined;
-          setRawData(NOT_SET);
-          setTerminalError(undefined);
-          connect(resolvedUrl);
-        });
-      }
-    });
+    createTrackedEffect(
+      () => {
+        const resolvedUrl = url();
+        if (resolvedUrl !== prevUrl) {
+          prevUrl = resolvedUrl;
+          untrack(() => {
+            currentCleanup?.();
+            currentCleanup = undefined;
+            setRawData(NOT_SET);
+            setTerminalError(undefined);
+            connect(resolvedUrl);
+          });
+        }
+      },
+      { transparent: true } as TrackedEffectOptions,
+    );
   }
 
   onCleanup(() => {
@@ -516,23 +543,29 @@ export const createSSEStream = <T = string>(
   options: CreateSSEStreamOptions<T> = {},
 ): Accessor<T> => {
   if (isServer) {
+    onSettled(noop);
     return () => {
       throw new NotReadyError("SSE not available on server");
     };
   }
 
+  const hydrating = isHydrating();
   const [rawData, setRawData] = createSignal<T | NotSet>(NOT_SET, { ownedWrite: true });
   const [terminalError, setTerminalError] = createSignal<Event | undefined>(undefined, {
     ownedWrite: true,
   });
 
-  const [data] = createSignal<T>(() => {
-    const err = terminalError();
-    if (err !== undefined) throw err;
-    const val = rawData();
-    if (val === NOT_SET) throw new NotReadyError("SSE stream awaiting first message");
-    return val;
-  });
+  // Client-only (the server stub creates no nodes), so transparent: no hydration id (#1181).
+  const [data] = createSignal<T>(
+    () => {
+      const err = terminalError();
+      if (err !== undefined) throw err;
+      const val = rawData();
+      if (val === NOT_SET) throw new NotReadyError("SSE stream awaiting first message");
+      return val;
+    },
+    { transparent: true },
+  );
 
   let currentReturn: (() => void) | undefined;
 
@@ -556,23 +589,29 @@ export const createSSEStream = <T = string>(
     void consume();
   };
 
-  startStream(untrack(() => access(url)));
+  if (!hydrating) startStream(untrack(() => access(url)));
+  onSettled(() => {
+    if (hydrating) startStream(untrack(() => access(url)));
+  });
 
   if (typeof url === "function") {
     let prevUrl = untrack(url);
-    createTrackedEffect(() => {
-      const resolvedUrl = url();
-      if (resolvedUrl !== prevUrl) {
-        prevUrl = resolvedUrl;
-        untrack(() => {
-          currentReturn?.();
-          currentReturn = undefined;
-          setRawData(NOT_SET);
-          setTerminalError(undefined);
-          startStream(resolvedUrl);
-        });
-      }
-    });
+    createTrackedEffect(
+      () => {
+        const resolvedUrl = url();
+        if (resolvedUrl !== prevUrl) {
+          prevUrl = resolvedUrl;
+          untrack(() => {
+            currentReturn?.();
+            currentReturn = undefined;
+            setRawData(NOT_SET);
+            setTerminalError(undefined);
+            startStream(resolvedUrl);
+          });
+        }
+      },
+      { transparent: true } as TrackedEffectOptions,
+    );
   }
 
   onCleanup(() => {

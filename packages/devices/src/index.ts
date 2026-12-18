@@ -24,6 +24,8 @@ export const createDevices = (): Accessor<MediaDeviceInfo[]> => {
   return devices;
 };
 
+// Client-only filter memos (the server returns before creating them), so they are `transparent`
+// and take no hydration id (#1181).
 const equalDeviceLists = (prev: MediaDeviceInfo[], next: MediaDeviceInfo[]) =>
   prev.length === next.length && prev.every(device => next.includes(device));
 
@@ -44,6 +46,7 @@ export const createMicrophones = (): Accessor<MediaDeviceInfo[]> => {
   return createMemo(() => devices().filter(device => device.kind === "audioinput"), {
     name: "microphones",
     equals: equalDeviceLists,
+    transparent: true,
   });
 };
 
@@ -64,6 +67,7 @@ export const createSpeakers = (): Accessor<MediaDeviceInfo[]> => {
   return createMemo(() => devices().filter(device => device.kind === "audiooutput"), {
     name: "speakers",
     equals: equalDeviceLists,
+    transparent: true,
   });
 };
 
@@ -84,5 +88,6 @@ export const createCameras = (): Accessor<MediaDeviceInfo[]> => {
   return createMemo(() => devices().filter(device => device.kind === "videoinput"), {
     name: "cameras",
     equals: equalDeviceLists,
+    transparent: true,
   });
 };

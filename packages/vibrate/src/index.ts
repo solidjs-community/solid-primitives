@@ -126,6 +126,7 @@ export function createVibrate(
   // When a reactive pattern changes while vibrating, restart with the new value.
   // Skip the initial apply (the first run establishes the baseline; only changes matter).
   // Use the apply's `newPattern` argument directly to avoid a reactive read inside the callback.
+  // Client-only (the server returns above), so it is `transparent`: it takes no hydration id (#1181).
   if (typeof pattern === "function") {
     let initialized = false;
     createEffect(
@@ -143,6 +144,7 @@ export function createVibrate(
           }
         }
       },
+      { transparent: true },
     );
   }
 
@@ -281,6 +283,7 @@ export function createPulse(
 
   // When hz changes while pulsing, restart at the new frequency.
   // Skip the initial apply; use the apply argument to avoid reactive reads in the callback.
+  // Client-only (the server returns above), so it is `transparent`: it takes no hydration id (#1181).
   if (typeof hz === "function") {
     let initialized = false;
     createEffect(
@@ -292,6 +295,7 @@ export function createPulse(
         }
         if (isPulsing) applyPulse(newHz);
       },
+      { transparent: true },
     );
   }
 

@@ -162,11 +162,17 @@ export const createVideo = (
     return val;
   };
 
+  // Client-only (the server stub creates no nodes), so it's transparent: it takes no hydration
+  // id and doesn't shift the ids of whatever renders after it (#1181).
   if (src instanceof Function) {
-    createEffect(src, (newSrc: VideoSource) => {
-      setVideoSrc(player, newSrc);
-      seek(0);
-    });
+    createEffect(
+      src,
+      (newSrc: VideoSource) => {
+        setVideoSrc(player, newSrc);
+        seek(0);
+      },
+      { transparent: true },
+    );
   }
 
   return { player, playing, setPlaying, currentTime, seek, ended, seeking, error, duration };

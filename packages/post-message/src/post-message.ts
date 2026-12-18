@@ -267,6 +267,9 @@ export function createPostMessage<TIn = unknown, TOut = unknown>(
         if (current === handle) current = undefined;
       };
     },
+    // Client-only: the server stub creates no nodes, so this effect takes no hydration id and
+    // doesn't shift the ids of elements rendered after the caller (#1181).
+    { transparent: true },
   );
 
   return {

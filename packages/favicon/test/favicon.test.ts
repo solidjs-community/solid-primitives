@@ -184,7 +184,9 @@ describe("createFavicon consistency", () => {
     dispose();
   });
 
-  test("a <base href> change: static href follows it, a reactive href's memo does not until its source changes", () => {
+  // Both resolve on read, like the <link> element's `href` property (the reactive one used to be a
+  // memo, which kept the old base until its source changed).
+  test("a <base href> change: static and reactive hrefs both follow it", () => {
     const [src, setSrc] = createSignal("a.png");
     const { fixed, reactive, dispose } = createRoot(dispose => ({
       fixed: createFavicon("s.png"),
@@ -197,7 +199,7 @@ describe("createFavicon consistency", () => {
     document.head.appendChild(base);
     flush();
     expect(fixed()).toBe("https://base.test/dir/s.png");
-    expect(reactive()).toBe(new URL("a.png", location.href).href);
+    expect(reactive()).toBe("https://base.test/dir/a.png");
     setSrc("c.png");
     flush();
     expect(reactive()).toBe("https://base.test/dir/c.png");

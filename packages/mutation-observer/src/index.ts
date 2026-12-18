@@ -1,7 +1,8 @@
-// @ts-expect-error createOwner is exported at runtime but missing from the solid-js 2.0.0 types
-import { createOwner, onCleanup, onSettled } from "solid-js";
+import { createTrackedEffect, getOwner, onCleanup, onSettled, untrack } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, asArray, type MaybeAccessor } from "@solid-primitives/utils";
+import { access, asArray, noop, type MaybeAccessor } from "@solid-primitives/utils";
+
+type TrackedEffectOptions = Parameters<typeof createTrackedEffect>[1];
 
 export type MutationObserverAdd = (
   target: Node,
@@ -13,6 +14,7 @@ export type MutationObserverReturn = [
   rest: {
     start: VoidFunction;
     stop: VoidFunction;
+    /** `undefined` on the server. */
     instance: MutationObserver;
     isSupported: boolean;
   },
@@ -67,8 +69,19 @@ export function createMutationObserver(
   b: MutationObserverInit | MutationCallback,
   c?: MutationCallback,
 ): MutationObserverReturn {
+  if (isServer) {
+    return [
+      noop,
+      {
+        start: noop,
+        stop: noop,
+        instance: undefined as unknown as MutationObserver,
+        isSupported: false,
+      },
+    ];
+  }
+
   let defaultOptions: MutationObserverInit, callback: MutationCallback;
-  const isSupported = !isServer;
   if (typeof b === "function") {
     defaultOptions = {};
     callback = b;
@@ -76,34 +89,24 @@ export function createMutationObserver(
     defaultOptions = b;
     callback = c as MutationCallback;
   }
-  const instance = isSupported ? new MutationObserver(callback) : undefined;
+  const instance = new MutationObserver(callback);
   const add: MutationObserverAdd = (el, options) =>
-    instance?.observe(el, access(options) ?? defaultOptions);
+    instance.observe(el, access(options) ?? defaultOptions);
   const start = () => {
-    if (!isSupported) return;
     asArray(access(initial)).forEach(item => {
       item instanceof Node ? add(item, defaultOptions) : add(item[0], item[1]);
     });
   };
-  const stop = () => instance?.disconnect();
+  const stop = () => instance.disconnect();
 
-  if (isSupported) {
-    onSettled(start);
-    onCleanup(stop);
+  if (getOwner()) {
+    createTrackedEffect(() => untrack(start), { transparent: true } as TrackedEffectOptions);
   } else {
-    // Match the client's onSettled owner so later siblings keep the same hydration ids.
-    createOwner();
+    onSettled(start);
   }
+  onCleanup(stop);
 
-  return [
-    add,
-    {
-      start,
-      stop,
-      instance: instance as MutationObserver,
-      isSupported,
-    },
-  ];
+  return [add, { start, stop, instance, isSupported: true }];
 }
 
 /**
