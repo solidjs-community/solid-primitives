@@ -153,7 +153,8 @@ export function cookieCartRefStorage(o: CookieCartRefStorageOptions = {}): CartR
           }
         } else {
           fallback.delete(k);
-          cookieStorage.removeItem(k, opts);
+          // Override `maxAge` to 0: per RFC 6265, Max-Age takes precedence over Expires.
+          cookieStorage.removeItem(k, { ...opts, maxAge: 0 });
         }
       } catch {
         if (ref) fallback.set(k, ref);

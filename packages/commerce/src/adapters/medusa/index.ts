@@ -225,6 +225,7 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
       body?: unknown;
       ctx?: Partial<OpContext>;
       token?: string | null;
+      redirect?: RequestRedirect;
       label?: string;
     } = {},
   ): Promise<T> => {
@@ -238,6 +239,7 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
       headers,
       body: init.body,
       signal: init.ctx?.signal,
+      redirect: init.redirect,
       label: init.label ?? "medusa",
     });
     return data;
@@ -475,6 +477,7 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
       body: { email, password },
       ctx,
       token: null,
+      redirect: "error",
       label: "medusa:auth",
     });
     if (res.token) return res.token;
@@ -802,6 +805,7 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
             body: { email: req.email, password: req.password },
             ctx,
             token: null,
+            redirect: "error",
             label: "medusa:auth",
           });
           regToken = res.token;

@@ -193,10 +193,22 @@ export function makeCommerceHandler(
     let managedInputRef: CartRef | null = null;
     const managed = o.cartRef;
 
-    const exposeRef = (result: CartResult, scopeMarket: Market = targetMarket): CartResult => {
+    const exposeRef = (
+      result: CartResult,
+      scopeMarket: Market = targetMarket,
+      onlyIfUnchanged = false,
+    ): CartResult => {
       if (!managed || !result || typeof result !== "object" || !("ref" in result)) return result;
       // Without a session there is nowhere to keep the ref; never fall back to sending it.
-      if (session) managed.set(session, result.ref, scopeMarket);
+      if (session) {
+        if (!onlyIfUnchanged) {
+          managed.set(session, result.ref, scopeMarket);
+        } else {
+          const current = managed.get(session, scopeMarket);
+          if (sameRef(current, managedInputRef) && !sameRef(current, result.ref))
+            managed.set(session, result.ref, scopeMarket);
+        }
+      }
       return { ...result, ref: result.ref ? serverCartRef(adapter.name) : null };
     };
 
@@ -270,13 +282,14 @@ export function makeCommerceHandler(
       const result = await fn(...args, ctx);
       if (!returnsCartResult(op)) return result;
 
-      const exposed = exposeRef(result as CartResult, targetMarket);
+      const exposed = exposeRef(result as CartResult, targetMarket, op === "cart.get");
       // After a cross-market in-place move succeeds, clear the source market's managed ref.
       if (
         managed &&
         session &&
         op === "cart.setMarket" &&
-        marketScope(market) !== marketScope(targetMarket)
+        marketScope(market) !== marketScope(targetMarket) &&
+        sameRef(managed.get(session, market), managedInputRef)
       ) {
         managed.set(session, null, market);
       }

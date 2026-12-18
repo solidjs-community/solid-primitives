@@ -78,11 +78,23 @@ export function replLocalPackages(): Plugin {
         write: false,
         logLevel: "silent",
       });
-      const files = new Map(
-        result.outputFiles.map(f => [path.relative("/out", f.path).replaceAll("\\", "/"), f]),
-      );
-      outputs.set(name, files);
-      return files;
+      const nextFiles = new Map<string, OutputFile>();
+      // Retain previously served content-addressed chunks across rebuilds so in-flight entry loads succeed.
+      const prev = outputs.get(name);
+      if (prev) {
+        let kept = 0;
+        for (const [k, v] of prev) {
+          if (k.startsWith("chunks/") && kept < 64) {
+            nextFiles.set(k, v);
+            kept++;
+          }
+        }
+      }
+      for (const f of result.outputFiles) {
+        nextFiles.set(path.relative("/out", f.path).replaceAll("\\", "/"), f);
+      }
+      outputs.set(name, nextFiles);
+      return nextFiles;
     })().finally(() => {
       if (inflight.get(name) === p) inflight.delete(name);
     });
@@ -102,7 +114,15 @@ export function replLocalPackages(): Plugin {
         if (!name || !file || !PKG_NAME_RE.test(name)) return next();
         const pkgDir = path.resolve(packagesDir, name);
         if (!pkgDir.startsWith(`${packagesDir}${path.sep}`)) return next();
-        if (!fs.existsSync(path.join(pkgDir, "package.json"))) return next();
+        const manifestPath = path.join(pkgDir, "package.json");
+        if (!fs.existsSync(manifestPath)) return next();
+        // Only serve unreleased workspace packages (matching generate.ts's 0.0.0 check).
+        try {
+          const pkg = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+          if (pkg.version !== "0.0.0") return next();
+        } catch {
+          return next();
+        }
         try {
           // Rebuild on every entry request so edits show up on reload; chunks come from that build.
           const files =

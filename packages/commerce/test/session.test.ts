@@ -806,6 +806,7 @@ describe("cart ref storage", () => {
     expect(s.get("c=CA")).toBeNull();
     s.set("c=US", null);
     expect(s.get("c=US")).toBeNull();
+    expect(document.cookie).not.toContain(`commerce_cart_${scopeHash("c=US")}=`);
   });
 
   it("cookieCartRefStorage keeps refs in memory where cookies are blocked", () => {

@@ -12,6 +12,8 @@ export interface RequestJsonInit {
   headers?: Record<string, string>;
   body?: unknown;
   signal?: AbortSignal;
+  /** Redirect handling (e.g. `"error"` on credential-bearing auth requests). */
+  redirect?: RequestRedirect;
   /** Safe operation label for error messages (never exposes raw credential-bearing URLs). */
   label?: string;
 }
@@ -144,6 +146,7 @@ export async function requestJson<T>(
       headers,
       body,
       signal: init.signal,
+      ...(init.redirect ? { redirect: init.redirect } : {}),
     });
     text = await response.text();
   } catch (cause) {

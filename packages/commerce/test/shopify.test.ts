@@ -94,7 +94,7 @@ function tape(name: string) {
     return new Response(JSON.stringify(e.response), { status: e.status ?? 200 });
   };
   const save = () => {
-    if (RECORD) writeFileSync(path, JSON.stringify(entries, null, 1) + "\n");
+    if (RECORD && entries.length > 0) writeFileSync(path, JSON.stringify(entries, null, 1) + "\n");
   };
   return { fetch, calls, save };
 }
