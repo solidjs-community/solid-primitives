@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/commerce",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Engine-agnostic storefront primitives (cart, variants, catalog, money, markets, customer, wishlist) with Shopify and Medusa adapters.",
   "license": "MIT",
   "homepage": "https://primitives.solidjs.community/package/commerce",
