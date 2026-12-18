@@ -1,4 +1,5 @@
-import { onCleanup, type Accessor } from "solid-js";
+import { onCleanup, onSettled, type Accessor } from "solid-js";
+import { isServer } from "@solidjs/web";
 import {
   createLocationState,
   type LocationSetter,
@@ -86,6 +87,8 @@ export function plainContext(market: Market, session: SessionStore | undefined):
   return session ? { market, session } : { market };
 }
 
+const noop = () => {};
+
 /**
  * @internal The browser location as a reactive store, or `undefined` where it cannot be read
  * (server render without a request event or `setLocationFallback`).
@@ -95,6 +98,8 @@ export function tryLocationState():
   try {
     return createLocationState();
   } catch {
+    // Keep hydration ids aligned with the client's `createLocationState` (`onSettled`).
+    if (isServer) onSettled(noop);
     return undefined;
   }
 }

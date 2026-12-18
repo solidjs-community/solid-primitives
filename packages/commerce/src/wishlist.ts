@@ -221,18 +221,20 @@ export function createWishlist(o: CreateWishlistOptions = {}): WishlistApi {
 
   // ---- local list: writable derived signal, client-only after hydration -------------
   let localGen = 0;
+  let latestLocal: WishlistItem[] = [];
   const [localItems, setLocalItems] = createSignal<WishlistItem[]>(
-    () => {
+    (): Promise<WishlistItem[]> => {
       const gen = localGen;
       return local.list(ctx()).then(
-        list => (gen === localGen ? list : untrack(localItems)),
-        () => untrack(localItems),
+        list => (gen === localGen ? (latestLocal = list) : latestLocal),
+        () => latestLocal,
       );
     },
     { ssrSource: "client", loadingValue: [], name: "commerce.wishlist.local" },
   );
   const setLocal = (list: WishlistItem[]) => {
     localGen++;
+    latestLocal = list;
     setLocalItems(list);
   };
 

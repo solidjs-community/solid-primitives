@@ -423,7 +423,9 @@ function line(l: SLine | SLineBase, o: MapOptions, parentLineId?: string): CartL
       total: money(l.cost.totalAmount),
     },
   };
-  const cmp = usefulCompareAt(moneyOpt(l.cost.compareAtAmountPerQuantity), out.cost!.unit);
+  const cmp = out.cost?.unit
+    ? usefulCompareAt(moneyOpt(l.cost.compareAtAmountPerQuantity), out.cost.unit)
+    : undefined;
   if (cmp) out.cost!.compareAtUnit = cmp;
   if (m.product?.id) out.productId = m.product.id;
   if (m.title && m.title !== DEFAULT_TITLE) out.variantTitle = m.title;

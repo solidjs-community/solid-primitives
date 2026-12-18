@@ -325,7 +325,9 @@ export function createCart(o: CreateCartOptions): CartApi {
   ) {
     affects(cart);
     if (overlay) {
-      setLines(d => applyPendingLineOp(d, op, caps));
+      setLines(d => {
+        applyPendingLineOp(d, op, caps);
+      });
       addPending([id]);
     }
     let realId: ID | undefined = id;
