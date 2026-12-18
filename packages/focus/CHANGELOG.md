@@ -1,5 +1,11 @@
 # @solid-primitives/focus
 
+## 1.1.6
+
+### Patch Changes
+
+- df72ff0: `createPressKeepsFocus` attaches its listeners once per element when the same element is passed to the ref again. The docs now say that listeners are removed only when the factory's owner is disposed, so an element that can unmount and remount should get its own factory inside that branch.
+
 ## 1.1.5
 
 ### Patch Changes
