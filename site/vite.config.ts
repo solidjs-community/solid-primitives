@@ -6,6 +6,7 @@ import { defineConfig } from "vite";
 import { SITE_URL } from "./src/config";
 import { sidebar } from "./src/generated/sidebar";
 import { ogVersion } from "./scripts/og-version";
+import { replLocalPackages } from "./scripts/repl-local";
 
 const solidBase = createSolidBase(defaultTheme);
 
@@ -38,6 +39,8 @@ export default defineConfig({
     ],
   },
   plugins: [
+    // Dev only: README REPLs of packages not yet on npm load a local bundle instead of esm.sh.
+    replLocalPackages(),
     // Compiles <DynamicImage> (src/components/OpenGraph.tsx) into GET server functions that
     // render the OG card PNGs on request. `enforce: "pre"`, but listed first to make that explicit.
     ogp(),

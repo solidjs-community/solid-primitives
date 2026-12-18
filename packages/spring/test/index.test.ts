@@ -28,6 +28,7 @@ const _now = performance.now;
 performance.now = () => _time;
 afterAll(() => {
   performance.now = _now;
+  vi.unstubAllGlobals();
 });
 
 vi.stubGlobal("requestAnimationFrame", function (callback: FrameRequestCallback): number {

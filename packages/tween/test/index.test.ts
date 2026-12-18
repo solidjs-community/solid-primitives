@@ -1,5 +1,5 @@
 import { createRoot, createSignal, flush } from "solid-js";
-import { describe, expect, it, vi, afterEach } from "vitest";
+import { describe, expect, it, vi, afterAll, afterEach } from "vitest";
 import { createTween } from "../src/index.js";
 
 let _last_id = 0;
@@ -31,6 +31,10 @@ afterEach(() => {
   _raf_callbacks_old.clear();
   _raf_callbacks_new.clear();
   _last_id = 0;
+});
+
+afterAll(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("animation", () => {

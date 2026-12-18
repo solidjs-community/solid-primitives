@@ -1,0 +1,125 @@
+{
+  "name": "@solid-primitives/commerce",
+  "version": "0.0.0",
+  "description": "Engine-agnostic storefront primitives (cart, variants, catalog, money, markets, customer, wishlist) with Shopify and Medusa adapters.",
+  "license": "MIT",
+  "homepage": "https://primitives.solidjs.community/package/commerce",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/solidjs-community/solid-primitives.git"
+  },
+  "bugs": {
+    "url": "https://github.com/solidjs-community/solid-primitives/issues"
+  },
+  "primitive": {
+    "name": "commerce",
+    "stage": 0,
+    "list": [
+      "createCommerce",
+      "CommerceProvider",
+      "useCommerce",
+      "createCart",
+      "makeCartSession",
+      "createProduct",
+      "createVariantSelection",
+      "createCatalog",
+      "createCatalogPages",
+      "createPredictiveSearch",
+      "createMarket",
+      "createMoneyFormat",
+      "formatMoney",
+      "toMoney",
+      "createCustomer",
+      "createWishlist",
+      "defineAdapter",
+      "makeCommerceHandler",
+      "makeRemoteAdapter"
+    ],
+    "category": "Utilities"
+  },
+  "keywords": [
+    "solid",
+    "primitives",
+    "commerce",
+    "ecommerce",
+    "cart",
+    "storefront",
+    "shopify",
+    "medusa",
+    "headless"
+  ],
+  "private": false,
+  "sideEffects": false,
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "testing": [
+        "./dist/testing/index.d.ts"
+      ],
+      "shopify": [
+        "./dist/adapters/shopify/index.d.ts"
+      ],
+      "medusa": [
+        "./dist/adapters/medusa/index.d.ts"
+      ]
+    }
+  },
+  "exports": {
+    ".": {
+      "import": {
+        "@solid-primitives/source": "./src/index.ts",
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./testing": {
+      "import": {
+        "@solid-primitives/source": "./src/testing/index.ts",
+        "types": "./dist/testing/index.d.ts",
+        "default": "./dist/testing/index.js"
+      }
+    },
+    "./shopify": {
+      "import": {
+        "@solid-primitives/source": "./src/adapters/shopify/index.ts",
+        "types": "./dist/adapters/shopify/index.d.ts",
+        "default": "./dist/adapters/shopify/index.js"
+      }
+    },
+    "./medusa": {
+      "import": {
+        "@solid-primitives/source": "./src/adapters/medusa/index.ts",
+        "types": "./dist/adapters/medusa/index.d.ts",
+        "default": "./dist/adapters/medusa/index.js"
+      }
+    }
+  },
+  "tsdown": {
+    "entry": "src/**/*.{ts,tsx}",
+    "outDir": "dist"
+  },
+  "scripts": {
+    "build": "pnpm -w build",
+    "vitest": "vitest -c ../../configs/vitest.config.ts",
+    "test": "pnpm run vitest",
+    "test:ssr": "pnpm run vitest --mode ssr"
+  },
+  "peerDependencies": {
+    "@solidjs/web": "catalog:peer",
+    "solid-js": "catalog:peer"
+  },
+  "dependencies": {
+    "@solid-primitives/storage": "workspace:^",
+    "@solid-primitives/url": "workspace:^",
+    "@solid-primitives/utils": "workspace:^"
+  },
+  "devDependencies": {
+    "@solidjs/web": "catalog:",
+    "solid-js": "catalog:"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@solid-primitives/commerce",
+  "version": "0.0.0",
+  "description": "Engine-agnostic storefront primitives (cart, variants, catalog, money, markets, customer, wishlist) with Shopify and Medusa adapters.",
+  "license": "MIT",
+  "exports": {
+    ".": "./src/index.ts",
+    "./testing": "./src/testing/index.ts",
+    "./shopify": "./src/adapters/shopify/index.ts",
+    "./medusa": "./src/adapters/medusa/index.ts"
+  },
+  "publish": {
+    "include": ["README.md", "LICENSE", "src/**/*.ts", "package.json"],
+    "exclude": ["dist", "test", "node_modules", "tsconfig.json"]
+  }
+}

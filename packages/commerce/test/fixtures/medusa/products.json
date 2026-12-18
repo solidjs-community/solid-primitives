@@ -1,0 +1,466 @@
+{
+  "products": [
+    {
+      "id": "prod_01JC8XR0TSHIRT00000000000",
+      "title": "Medusa T-Shirt",
+      "subtitle": null,
+      "description": "Reimagine the feeling of a classic T-shirt. With our cotton T-shirts, everyday essentials no longer have to be ordinary.",
+      "handle": "t-shirt",
+      "is_giftcard": false,
+      "discountable": true,
+      "thumbnail": "https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-black-front.png",
+      "collection_id": "pcol_01JC8XQ3H2J4K6L8M0N2P4Q6RS",
+      "type_id": null,
+      "weight": "400",
+      "length": null,
+      "height": null,
+      "width": null,
+      "hs_code": null,
+      "origin_country": null,
+      "mid_code": null,
+      "material": null,
+      "created_at": "2025-01-14T10:30:00.000Z",
+      "updated_at": "2025-01-14T10:30:00.000Z",
+      "type": null,
+      "collection": {
+        "id": "pcol_01JC8XQ3H2J4K6L8M0N2P4Q6RS",
+        "title": "Summer",
+        "handle": "summer"
+      },
+      "tags": [],
+      "images": [
+        {
+          "id": "img_01JC8XR0TEE1",
+          "url": "https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-black-front.png",
+          "rank": 0
+        },
+        {
+          "id": "img_01JC8XR0TEE2",
+          "url": "https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-white-front.png",
+          "rank": 1
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_01JC8XR0SIZE000000000000",
+          "title": "Size",
+          "product_id": "prod_01JC8XR0TSHIRT00000000000",
+          "values": [
+            {
+              "id": "optval_01JC8XR0S",
+              "value": "S",
+              "rank": 0
+            },
+            {
+              "id": "optval_01JC8XR0M",
+              "value": "M",
+              "rank": 1
+            },
+            {
+              "id": "optval_01JC8XR0L",
+              "value": "L",
+              "rank": 2
+            }
+          ]
+        },
+        {
+          "id": "opt_01JC8XR0COLOR00000000000",
+          "title": "Color",
+          "product_id": "prod_01JC8XR0TSHIRT00000000000",
+          "values": [
+            {
+              "id": "optval_01JC8XR0BLK",
+              "value": "Black",
+              "rank": 0
+            },
+            {
+              "id": "optval_01JC8XR0WHT",
+              "value": "White",
+              "rank": 1
+            }
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "variant_01JC8XR1TSHIRTSBLK000000001",
+          "title": "S / Black",
+          "sku": "SHIRT-S-BLACK",
+          "barcode": null,
+          "ean": null,
+          "upc": null,
+          "allow_backorder": false,
+          "manage_inventory": true,
+          "inventory_quantity": 25,
+          "variant_rank": 0,
+          "product_id": "prod_01JC8XR0TSHIRT00000000000",
+          "options": [
+            {
+              "id": "optval_01JC8XR0S",
+              "value": "S",
+              "option_id": "opt_01JC8XR0SIZE000000000000"
+            },
+            {
+              "id": "optval_01JC8XR0BLK",
+              "value": "Black",
+              "option_id": "opt_01JC8XR0COLOR00000000000"
+            }
+          ],
+          "calculated_price": {
+            "id": "pset_01JC8XR1A",
+            "is_calculated_price_price_list": true,
+            "is_calculated_price_tax_inclusive": false,
+            "calculated_amount": 15,
+            "is_original_price_price_list": false,
+            "is_original_price_tax_inclusive": false,
+            "original_amount": 20,
+            "currency_code": "usd",
+            "calculated_price": {
+              "id": "price_01JC8XR1SALE",
+              "price_list_id": "plist_01JC8XSALE",
+              "price_list_type": "sale",
+              "min_quantity": null,
+              "max_quantity": null
+            },
+            "original_price": {
+              "id": "price_01JC8XR1BASE",
+              "price_list_id": null,
+              "price_list_type": null,
+              "min_quantity": null,
+              "max_quantity": null
+            }
+          }
+        },
+        {
+          "id": "variant_01JC8XR1TSHIRTMBLK000000002",
+          "title": "M / Black",
+          "sku": "SHIRT-M-BLACK",
+          "barcode": null,
+          "ean": null,
+          "upc": null,
+          "allow_backorder": false,
+          "manage_inventory": true,
+          "inventory_quantity": 0,
+          "variant_rank": 1,
+          "product_id": "prod_01JC8XR0TSHIRT00000000000",
+          "options": [
+            {
+              "id": "optval_01JC8XR0M",
+              "value": "M",
+              "option_id": "opt_01JC8XR0SIZE000000000000"
+            },
+            {
+              "id": "optval_01JC8XR0BLK",
+              "value": "Black",
+              "option_id": "opt_01JC8XR0COLOR00000000000"
+            }
+          ],
+          "calculated_price": {
+            "id": "pset_01JC8XR1B",
+            "is_calculated_price_price_list": false,
+            "is_calculated_price_tax_inclusive": false,
+            "calculated_amount": 15,
+            "is_original_price_price_list": false,
+            "is_original_price_tax_inclusive": false,
+            "original_amount": 15,
+            "currency_code": "usd",
+            "calculated_price": {
+              "id": "price_01JC8XR1B",
+              "price_list_id": null,
+              "price_list_type": null,
+              "min_quantity": null,
+              "max_quantity": null
+            },
+            "original_price": {
+              "id": "price_01JC8XR1B",
+              "price_list_id": null,
+              "price_list_type": null,
+              "min_quantity": null,
+              "max_quantity": null
+            }
+          }
+        },
+        {
+          "id": "variant_01JC8XR1TSHIRTLWHT000000003",
+          "title": "L / White",
+          "sku": "SHIRT-L-WHITE",
+          "barcode": null,
+          "ean": null,
+          "upc": null,
+          "allow_backorder": true,
+          "manage_inventory": true,
+          "inventory_quantity": 0,
+          "variant_rank": 2,
+          "product_id": "prod_01JC8XR0TSHIRT00000000000",
+          "options": [
+            {
+              "id": "optval_01JC8XR0L",
+              "value": "L",
+              "option_id": "opt_01JC8XR0SIZE000000000000"
+            },
+            {
+              "id": "optval_01JC8XR0WHT",
+              "value": "White",
+              "option_id": "opt_01JC8XR0COLOR00000000000"
+            }
+          ],
+          "calculated_price": {
+            "id": "pset_01JC8XR1C",
+            "is_calculated_price_price_list": false,
+            "is_calculated_price_tax_inclusive": false,
+            "calculated_amount": 15,
+            "is_original_price_price_list": false,
+            "is_original_price_tax_inclusive": false,
+            "original_amount": 15,
+            "currency_code": "usd",
+            "calculated_price": {
+              "id": "price_01JC8XR1C",
+              "price_list_id": null,
+              "price_list_type": null,
+              "min_quantity": null,
+              "max_quantity": null
+            },
+            "original_price": {
+              "id": "price_01JC8XR1C",
+              "price_list_id": null,
+              "price_list_type": null,
+              "min_quantity": null,
+              "max_quantity": null
+            }
+          }
+        },
+        {
+          "id": "variant_01JC8XR1TSHIRTSWHT000000004",
+          "title": "S / White",
+          "sku": "SHIRT-S-WHITE",
+          "barcode": null,
+          "ean": null,
+          "upc": null,
+          "allow_backorder": false,
+          "manage_inventory": false,
+          "inventory_quantity": 0,
+          "variant_rank": 3,
+          "product_id": "prod_01JC8XR0TSHIRT00000000000",
+          "options": [
+            {
+              "id": "optval_01JC8XR0S",
+              "value": "S",
+              "option_id": "opt_01JC8XR0SIZE000000000000"
+            },
+            {
+              "id": "optval_01JC8XR0WHT",
+              "value": "White",
+              "option_id": "opt_01JC8XR0COLOR00000000000"
+            }
+          ],
+          "calculated_price": {
+            "id": "pset_01JC8XR1D",
+            "is_calculated_price_price_list": false,
+            "is_calculated_price_tax_inclusive": false,
+            "calculated_amount": 17.99,
+            "is_original_price_price_list": false,
+            "is_original_price_tax_inclusive": false,
+            "original_amount": 17.99,
+            "currency_code": "usd",
+            "calculated_price": {
+              "id": "price_01JC8XR1D",
+              "price_list_id": null,
+              "price_list_type": null,
+              "min_quantity": null,
+              "max_quantity": null
+            },
+            "original_price": {
+              "id": "price_01JC8XR1D",
+              "price_list_id": null,
+              "price_list_type": null,
+              "min_quantity": null,
+              "max_quantity": null
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "id": "pcat_01JC8XP0A7M2Q4K9T1V5W3Y6ZB"
+        }
+      ]
+    },
+    {
+      "id": "prod_01JC8XR0SWEATSHIRT0000000",
+      "title": "Medusa Sweatshirt",
+      "subtitle": null,
+      "description": "Reimagine the feeling of a classic sweatshirt.",
+      "handle": "sweatshirt",
+      "is_giftcard": false,
+      "discountable": true,
+      "thumbnail": "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatshirt-vintage-front.png",
+      "collection_id": null,
+      "created_at": "2025-01-14T10:31:00.000Z",
+      "updated_at": "2025-01-14T10:31:00.000Z",
+      "images": [
+        {
+          "id": "img_01JC8XR0SW1",
+          "url": "https://medusa-public-images.s3.eu-west-1.amazonaws.com/sweatshirt-vintage-front.png",
+          "rank": 0
+        }
+      ],
+      "options": [
+        {
+          "id": "opt_01JC8XR0SWSIZE0000000000",
+          "title": "Size",
+          "product_id": "prod_01JC8XR0SWEATSHIRT0000000",
+          "values": [
+            {
+              "id": "optval_01JC8XR0SWS",
+              "value": "S",
+              "rank": 0
+            },
+            {
+              "id": "optval_01JC8XR0SWM",
+              "value": "M",
+              "rank": 1
+            }
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "variant_01JC8XR2SWEATSHIRTS00000005",
+          "title": "S",
+          "sku": "SWEATSHIRT-S",
+          "allow_backorder": false,
+          "manage_inventory": false,
+          "inventory_quantity": 0,
+          "variant_rank": 0,
+          "product_id": "prod_01JC8XR0SWEATSHIRT0000000",
+          "options": [
+            {
+              "id": "optval_01JC8XR0SWS",
+              "value": "S",
+              "option_id": "opt_01JC8XR0SWSIZE0000000000"
+            }
+          ],
+          "calculated_price": {
+            "id": "pset_01JC8XR2A",
+            "calculated_amount": 39.99,
+            "original_amount": 39.99,
+            "currency_code": "usd",
+            "is_calculated_price_tax_inclusive": false,
+            "calculated_price": {
+              "id": "price_01JC8XR2A",
+              "price_list_id": null,
+              "price_list_type": null,
+              "min_quantity": null,
+              "max_quantity": null
+            }
+          }
+        },
+        {
+          "id": "variant_01JC8XR2SWEATSHIRTM00000006",
+          "title": "M",
+          "sku": "SWEATSHIRT-M",
+          "allow_backorder": false,
+          "manage_inventory": false,
+          "inventory_quantity": 0,
+          "variant_rank": 1,
+          "product_id": "prod_01JC8XR0SWEATSHIRT0000000",
+          "options": [
+            {
+              "id": "optval_01JC8XR0SWM",
+              "value": "M",
+              "option_id": "opt_01JC8XR0SWSIZE0000000000"
+            }
+          ],
+          "calculated_price": {
+            "id": "pset_01JC8XR2B",
+            "calculated_amount": 39.99,
+            "original_amount": 39.99,
+            "currency_code": "usd",
+            "is_calculated_price_tax_inclusive": false,
+            "calculated_price": {
+              "id": "price_01JC8XR2B",
+              "price_list_id": null,
+              "price_list_type": null,
+              "min_quantity": null,
+              "max_quantity": null
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "id": "pcat_01JC8XP0A7M2Q4K9T1V5W3Y6ZB"
+        }
+      ]
+    },
+    {
+      "id": "prod_01JC8XR0SHORTS000000000",
+      "title": "Medusa Shorts",
+      "subtitle": null,
+      "description": null,
+      "handle": "shorts",
+      "is_giftcard": false,
+      "discountable": true,
+      "thumbnail": null,
+      "collection_id": "pcol_01JC8XQ3H2J4K6L8M0N2P4Q6RS",
+      "created_at": "2025-01-14T10:32:00.000Z",
+      "updated_at": "2025-01-14T10:32:00.000Z",
+      "images": [],
+      "options": [
+        {
+          "id": "opt_01JC8XR0SHSIZE0000000000",
+          "title": "Size",
+          "product_id": "prod_01JC8XR0SHORTS000000000",
+          "values": [
+            {
+              "id": "optval_01JC8XR0SHOS",
+              "value": "One Size",
+              "rank": 0
+            }
+          ]
+        }
+      ],
+      "variants": [
+        {
+          "id": "variant_01JC8XR3SHORTSONESIZE000007",
+          "title": "One Size",
+          "sku": "SHORTS-OS",
+          "allow_backorder": false,
+          "manage_inventory": true,
+          "inventory_quantity": 100,
+          "variant_rank": 0,
+          "product_id": "prod_01JC8XR0SHORTS000000000",
+          "options": [
+            {
+              "id": "optval_01JC8XR0SHOS",
+              "value": "One Size",
+              "option_id": "opt_01JC8XR0SHSIZE0000000000"
+            }
+          ],
+          "calculated_price": {
+            "id": "pset_01JC8XR3A",
+            "calculated_amount": 10.5,
+            "original_amount": 10.5,
+            "currency_code": "usd",
+            "is_calculated_price_tax_inclusive": false,
+            "calculated_price": {
+              "id": "price_01JC8XR3A",
+              "price_list_id": null,
+              "price_list_type": null,
+              "min_quantity": null,
+              "max_quantity": null
+            }
+          }
+        }
+      ],
+      "categories": [
+        {
+          "id": "pcat_01JC8XP0B9N4S6M1X3Z5A7C9EF"
+        }
+      ]
+    }
+  ],
+  "count": 3,
+  "offset": 0,
+  "limit": 50
+}

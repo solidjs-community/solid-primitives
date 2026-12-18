@@ -1,0 +1,30 @@
+{
+  "variant_01JC8XR1TSHIRTSBLK000000001": {
+    "usd": { "calculated": 15, "original": 20, "price_list_type": "sale" },
+    "eur": { "calculated": 13.5, "original": 13.5 }
+  },
+  "variant_01JC8XR1TSHIRTMBLK000000002": {
+    "usd": { "calculated": 15, "original": 15 },
+    "eur": { "calculated": 13.5, "original": 13.5 }
+  },
+  "variant_01JC8XR1TSHIRTLWHT000000003": {
+    "usd": { "calculated": 15, "original": 15 },
+    "eur": { "calculated": 13.5, "original": 13.5 }
+  },
+  "variant_01JC8XR1TSHIRTSWHT000000004": {
+    "usd": { "calculated": 17.99, "original": 17.99 },
+    "eur": { "calculated": 16, "original": 16 }
+  },
+  "variant_01JC8XR2SWEATSHIRTS00000005": {
+    "usd": { "calculated": 39.99, "original": 39.99 },
+    "eur": { "calculated": 36.5, "original": 36.5 }
+  },
+  "variant_01JC8XR2SWEATSHIRTM00000006": {
+    "usd": { "calculated": 39.99, "original": 39.99 },
+    "eur": { "calculated": 36.5, "original": 36.5 }
+  },
+  "variant_01JC8XR3SHORTSONESIZE000007": {
+    "usd": { "calculated": 10.5, "original": 10.5 },
+    "eur": { "calculated": 9.95, "original": 9.95 }
+  }
+}
