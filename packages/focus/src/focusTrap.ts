@@ -29,7 +29,8 @@ export type CreateFocusTrapProps = {
   enabled?: MaybeAccessor<boolean>;
   /**
    * Watch for DOM mutations inside the container and reload the list of
-   * focusable elements accordingly. Default: `true`
+   * focusable elements accordingly. Without it, an element that is enabled or
+   * shown later does not join the list. Default: `true`
    */
   observeChanges?: MaybeAccessor<boolean>;
   /**
@@ -94,7 +95,18 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
   let originalFocusedElement: HTMLElement | null = null;
 
   const loadFocusableElements = (container: HTMLElement) => {
+    // Only state set inside the container counts: changes further out are not observed, and a modal
+    // dialog stays usable inside an inert ancestor.
+    const isInside = (element: Element | null) =>
+      element !== null && element !== container && container.contains(element);
     const sorted = Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+      // Disabled and hidden elements are no Tab stops: as the first or last element they would
+      // carry the wrap handlers where Tab never arrives, and Tab would leave the trap.
+      .filter(
+        element =>
+          !isInside(element.closest("[hidden], [inert]")) &&
+          !(element.matches(":disabled") && isInside(element.closest("[disabled]"))),
+      )
       .map((element, domIndex) => ({ element, domIndex, tabIndex: element.tabIndex }))
       .sort((a, b) =>
         a.tabIndex === b.tabIndex ? a.domIndex - b.domIndex : a.tabIndex - b.tabIndex,
@@ -191,7 +203,7 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
           subtree: true,
           childList: true,
           attributes: true,
-          attributeFilter: ["tabindex"],
+          attributeFilter: ["tabindex", "disabled", "hidden", "inert"],
         });
       }
 

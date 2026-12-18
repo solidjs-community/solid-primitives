@@ -22,7 +22,7 @@
       "createInertOthers"
     ],
     "category": "Browser APIs",
-    "gzip": 4165
+    "gzip": 4167
   },
   "private": false,
   "sideEffects": false,

@@ -4,6 +4,7 @@ import { createStaticStore } from "@solid-primitives/static-store";
 import { accessWith, entries, noop, tryOnCleanup } from "@solid-primitives/utils";
 import { pick } from "@solid-primitives/utils/immutable";
 import { getRequestEvent, isServer } from "@solidjs/web";
+import { isHydrating, onSettled } from "solid-js";
 import type { SetterValue } from "./common.ts";
 
 export type LocationState = {
@@ -68,6 +69,12 @@ function patchHistoryState(): void {
     replaceState(...args);
     notify();
   };
+}
+
+/** `href` without its `#fragment`. Uses `indexOf` rather than a regex to avoid backtracking on long input. */
+function stripHash(href: string): string {
+  const i = href.indexOf("#");
+  return i < 0 ? href : href.slice(0, i);
 }
 
 function getLocationStateFromFallback(fallback: LocationFallbackInit): LocationState {
@@ -147,11 +154,20 @@ export function createLocationState(fallback?: LocationFallbackInit): [
           "run inside a request context that provides one via getRequestEvent.",
       );
     }
+    onSettled(noop);
     return [state, { push: noop, replace: noop, navigate: noop }];
   }
 
-  const [state, setState] = createStaticStore<LocationState>(pick(location, ...LOCATION_FIELDS));
+  const hydrating = isHydrating();
+  const initial = pick(location, ...LOCATION_FIELDS);
+  const [state, setState] = createStaticStore<LocationState>(
+    hydrating ? { ...initial, hash: "", href: stripHash(initial.href) } : initial,
+  );
   const updateState = () => setState(pick(location, ...LOCATION_FIELDS));
+
+  onSettled(() => {
+    if (hydrating) updateState();
+  });
 
   makeEventListener(window, "popstate", updateState);
   makeEventListener(window, "hashchange", updateState);

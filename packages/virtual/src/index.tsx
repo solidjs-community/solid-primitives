@@ -1,4 +1,4 @@
-import { For, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
+import { For, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
 import type { Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
@@ -238,10 +238,13 @@ export function createVirtualList<T extends readonly any[]>({
     scroller = null;
   });
 
+  // A command, often called from an effect callback: it reads the current list once, untracked.
   const scrollToIndex: VirtualListHelpers["scrollToIndex"] = (index, el = scroller) => {
-    const n = getItems().length;
-    if (n === 0) return;
-    const top = getRowOffset(Math.min(Math.max(0, index), n - 1));
+    const top = untrack(() => {
+      const n = getItems().length;
+      return n === 0 ? undefined : getRowOffset(Math.min(Math.max(0, index), n - 1));
+    });
+    if (top === undefined) return;
     if (el) el.scrollTop = top;
     setOffset(top);
   };

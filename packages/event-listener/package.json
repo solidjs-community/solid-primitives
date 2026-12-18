@@ -23,7 +23,7 @@
       "DocumentEventListener"
     ],
     "category": "Browser APIs",
-    "gzip": 978
+    "gzip": 976
   },
   "private": false,
   "sideEffects": false,

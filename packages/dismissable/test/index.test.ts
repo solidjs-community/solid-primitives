@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRoot, createSignal, flush } from "solid-js";
+import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import {
   createDismissableLayer,
   getLayerStack,
@@ -590,6 +590,30 @@ describe("createDismissableLayer", () => {
     expect(getLayerStack()).toHaveLength(0);
     escape();
     expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+
+  it("isTop readers don't re-run when other layers change without affecting it", () => {
+    const [ref] = createSignal<Element>(mount("a"));
+    const log: boolean[] = [];
+    const dispose = createRoot(d => {
+      const ctl = createDismissableLayer({ ref, onDismiss: () => {} });
+      createEffect(ctl.isTop, v => void log.push(v));
+      return d;
+    });
+    flush();
+    expect(log.at(-1)).toBe(true);
+    const before = log.length;
+    const lb = layerAt(mount("b"));
+    flush();
+    const lc = layerAt(mount("c"));
+    flush();
+    lc.cleanup();
+    flush();
+    lb.cleanup();
+    flush();
+    // Only the two real changes (covered by b, then top again), not one per stack change.
+    expect(log.slice(before)).toEqual([false, true]);
+    dispose();
   });
 
   it("re-registers when the element changes", () => {

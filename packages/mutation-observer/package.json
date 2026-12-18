@@ -16,7 +16,7 @@
       "createMutationObserver"
     ],
     "category": "Browser APIs",
-    "gzip": 465
+    "gzip": 515
   },
   "keywords": [
     "mutationObserver",

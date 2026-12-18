@@ -50,7 +50,7 @@ describe("createPagination", () => {
   });
 
   test("createPagination with ellipsis returns correct props", () => {
-    const { paginationProps, page, setPage, dispose } = createRoot(dispose => {
+    const { paginationProps, dispose } = createRoot(dispose => {
       const [paginationProps, page, setPage] = createPagination({ pages: 100, showEllipsis: true });
       return { paginationProps, page, setPage, dispose };
     });

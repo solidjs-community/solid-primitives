@@ -10,7 +10,6 @@ import {
   mapArray,
 } from "solid-js";
 import type { JSX } from "@solidjs/web";
-import { isServer } from "@solidjs/web";
 import { INTERNAL_OPTIONS } from "@solid-primitives/utils";
 
 const FALLBACK = Symbol("fallback");
@@ -34,22 +33,10 @@ export function keyArray<T, U, K>(
   mapFn: (v: Accessor<T>, i: Accessor<number>) => U,
   options: { fallback?: Accessor<U> } = {},
 ): Accessor<U[]> {
-  // SERVER NOOP
-  if (isServer) {
-    const itemsRef = items();
-    let s: U[] = [];
-    if (itemsRef && itemsRef.length) {
-      for (let i = 0, len = itemsRef.length; i < len; i++)
-        s.push(
-          mapFn(
-            () => itemsRef[i]!,
-            () => i,
-          ),
-        );
-    } else if (options.fallback) s = [options.fallback()];
-    return () => s;
-  }
-
+  // No server branch: the server runs the same code, so it builds the same owner tree as the
+  // hydrating client (the mapping runs lazily inside the caller's memo, with a root per item and
+  // for the fallback). A server shortcut that mapped eagerly without those roots handed out
+  // different hydration ids, leaving every row and each element after the list dead (#1181).
   type Save = { setItem: Setter<T>; setIndex?: Setter<number>; mapped: U; dispose: () => void };
 
   const prev = new Map<K | typeof FALLBACK, Save>();

@@ -1,9 +1,10 @@
 import {
   type Accessor,
   createEffect,
-  createMemo,
   createSignal,
+  isHydrating,
   onCleanup,
+  onSettled,
   untrack,
 } from "solid-js";
 import { isServer } from "@solidjs/web";
@@ -88,39 +89,51 @@ export function createFaviconScheme(
   icons: MaybeAccessor<FaviconSchemeIcons>,
   options: FaviconOptions = {},
 ): { href: Accessor<string>; scheme: Accessor<FaviconColorScheme> } {
+  const hydrating = !isServer && isHydrating();
+  const [resolved, setResolved] = createSignal(!isServer && !hydrating, INTERNAL_OPTIONS);
+  const mql = isServer ? undefined : window.matchMedia("(prefers-color-scheme: dark)");
+  const [scheme, setScheme] = createSignal<FaviconColorScheme>(
+    isServer || hydrating ? SERVER_SCHEME : mql!.matches ? "dark" : "light",
+    INTERNAL_OPTIONS,
+  );
+
+  onSettled(() => {
+    if (!hydrating || !mql) return;
+    setScheme(mql.matches ? "dark" : "light");
+    setResolved(true);
+  });
+
   if (isServer) {
     // Lazy, like `createFavicon`'s `() => access(href)` — re-reads `icons` on every call rather
     // than capturing a stale snapshot, in case it's a reactive accessor.
-    return { href: () => access(icons)[SERVER_SCHEME], scheme: () => SERVER_SCHEME };
+    return { href: () => access(icons)[SERVER_SCHEME], scheme };
   }
-
-  const mql = window.matchMedia("(prefers-color-scheme: dark)");
-  const [scheme, setScheme] = createSignal<FaviconColorScheme>(
-    mql.matches ? "dark" : "light",
-    INTERNAL_OPTIONS,
-  );
 
   // `untrack` — this initial read must not happen as a top-level tracked read (it isn't inside
   // JSX, a memo, or an effect's compute phase), or Solid's dev-mode diagnostics flag it as
   // `STRICT_READ_UNTRACKED`.
   const initialIcons = untrack(() => access(icons));
   const favicon = makeFavicon(initialIcons[untrack(scheme)], options);
-  // Derived, not mirrored: the applied href is a pure function of `icons` and `scheme`, so it is
-  // a memo and lands in the same flush as `scheme` (a mirror written from the effect would show
-  // the new scheme next to the previous href for one flush).
-  const href = createMemo(() => resolveFaviconHref(access(icons)[scheme()]));
+  // Derived, not mirrored: the applied href is a pure function of `icons` and `scheme`, so it
+  // lands in the same flush as `scheme` (a mirror written from the effect would show the new
+  // scheme next to the previous href for one flush).
+  const href = () => {
+    const raw = access(icons)[scheme()];
+    return resolved() ? resolveFaviconHref(raw) : raw;
+  };
 
-  makeEventListener<{ change: MediaQueryListEvent }>(mql, "change", event => {
+  makeEventListener<{ change: MediaQueryListEvent }>(mql!, "change", event => {
     setScheme(event.matches ? "dark" : "light");
   });
 
   // `defer: true` — the initial value was already applied synchronously above.
+  // `transparent` — client-only (the server returns above), so it must take no hydration id.
   createEffect(
     () => [access(icons), scheme()] as const,
     ([currentIcons, currentScheme]) => {
       favicon.setHref(currentIcons[currentScheme]);
     },
-    { defer: true },
+    { defer: true, transparent: true },
   );
 
   onCleanup(favicon.dispose);

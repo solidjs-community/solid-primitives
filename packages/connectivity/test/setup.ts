@@ -11,6 +11,7 @@ export const setOnline = (value: boolean) => {
 
 Object.defineProperty(navigator, "onLine", {
   get: () => online,
+  configurable: true,
 });
 
 // --- Network Information API mock ---

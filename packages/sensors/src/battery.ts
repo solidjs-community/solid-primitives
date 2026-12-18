@@ -62,14 +62,15 @@ export const makeBattery = (onChange: (reading: BatteryReading) => void): VoidFu
 /**
  * Creates a reactive accessor for battery status.
  * Starts as `undefined` until the Battery Status API resolves (async).
- * Returns a static `() => ({ charging: false, chargingTime: 0, dischargingTime: 0, level: 1 })`
- * on the server.
+ * Returns a static `() => undefined` on the server.
  * Registers cleanup with `onCleanup` when inside a reactive owner.
  *
  * @returns Accessor yielding the current BatteryReading, or `undefined` before the API resolves
  */
 export const createBattery = (): Accessor<BatteryReading | undefined> => {
-  if (isServer) return () => ({ charging: false, chargingTime: 0, dischargingTime: 0, level: 1 });
+  // The server can't read the battery: it renders the same `undefined` the client starts with, so
+  // a value read while hydrating matches the server-rendered HTML (#1181).
+  if (isServer) return () => undefined;
   const [reading, setReading] = createSignal<BatteryReading | undefined>(
     undefined,
     OWNED_WRITE as SignalOptions<BatteryReading | undefined>,

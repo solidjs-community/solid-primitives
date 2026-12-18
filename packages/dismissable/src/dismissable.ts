@@ -254,6 +254,9 @@ export interface CreateDismissableLayerReturn {
 export function createDismissableLayer(
   options: CreateDismissableLayerOptions,
 ): CreateDismissableLayerReturn {
+  // The server stub creates no reactive nodes. Every node created below is client-only and takes
+  // no hydration id (a transparent effect, a plain getter), so the ids of the elements rendered
+  // after this layer stay aligned with the server's (#1181).
   if (isServer) return { dismiss: noop, isTop: () => false };
 
   let current: DismissableLayerControls | undefined;
@@ -291,12 +294,18 @@ export function createDismissableLayer(
         if (current === controls) current = undefined;
       };
     },
+    { transparent: true },
   );
 
-  const isTop = createMemo(() => {
-    stack();
-    return !!current && getTopLayer() === current.layer;
-  });
+  // Client-only (the server returned above), so transparent: takes no hydration id (#1181).
+  // Starts at `false` (`current` is unset until the effect runs after commit), matching the server.
+  const isTop = createMemo(
+    () => {
+      stack();
+      return !!current && getTopLayer() === current.layer;
+    },
+    { transparent: true },
+  );
 
   return { dismiss: (reason, event) => current?.dismiss(reason, event), isTop };
 }

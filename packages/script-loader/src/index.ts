@@ -60,6 +60,8 @@ export function createScriptLoader(props: ScriptProps): HTMLScriptElement | unde
     });
   }
 
+  // Client-only: the server creates no nodes, so this effect is `transparent` to take no
+  // hydration id and keep the ids of elements rendered after the caller aligned (#1181).
   createRenderEffect(
     () => (typeof srcProp === "string" ? srcProp : srcProp()),
     (src: string) => {
@@ -69,6 +71,7 @@ export function createScriptLoader(props: ScriptProps): HTMLScriptElement | unde
         document.head.appendChild(script);
       }
     },
+    { transparent: true },
   );
 
   onCleanup(() => document.head.contains(script) && document.head.removeChild(script));

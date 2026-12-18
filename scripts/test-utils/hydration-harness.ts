@@ -226,3 +226,57 @@ export function renderHydrationRoundTrip(
   );
   return run;
 }
+
+export type PrimitiveHydrationFixture = {
+  /** Import lines for the fixture module, e.g. `import { createX } from "@solid-primitives/x";`. */
+  imports: string;
+  /** Statements run in the component body before anything is rendered: the primitive call(s). */
+  setup: string;
+  /** Optional JSX rendered before the sibling probe, e.g. `<b id="v">{String(value())}</b>`. */
+  body?: string;
+  /** Inspect the hydrated container (e.g. that a value read in `body` updated) before cleanup. */
+  inspect?: (container: HTMLElement) => void;
+  options?: HydrationRoundTripOptions;
+};
+
+/**
+ * Asserts that a primitive hydrates without shifting anyone else's hydration ids: renders
+ * `setup` in a component body followed by a sibling element, round-trips it through
+ * {@link renderHydrationRoundTrip}, and checks that hydration logged nothing (no "Hydration key
+ * miss", no "unclaimed server-rendered node") and that the sibling's `ref` ran on the
+ * server-rendered element.
+ *
+ * Comparing `createUniqueId()` text is not enough: when a client-only owner shifts the ids, the
+ * id text often still matches while every later element misses its key.
+ *
+ * @param cwd the consuming package's test directory (`import.meta.dirname`)
+ */
+export async function expectPrimitiveHydrates(
+  fixture: PrimitiveHydrationFixture,
+  cwd: string,
+): Promise<void> {
+  const [{ expect }, { flush }] = await Promise.all([import("vitest"), import("solid-js")]);
+  const source = `
+${fixture.imports}
+export default function App() {
+  ${fixture.setup}
+  return (
+    <div>
+      ${fixture.body ?? ""}
+      <p id="hydration-sibling" ref={el => { el.dataset.hydrated = "yes"; }}>after</p>
+    </div>
+  );
+}
+`;
+  const result = await renderHydrationRoundTrip(source, cwd, fixture.options);
+  try {
+    flush();
+    expect(result.consoleMessages).toEqual([]);
+    const sibling = result.container.querySelector<HTMLElement>("#hydration-sibling");
+    expect(sibling, "the sibling should be the server-rendered element").not.toBeNull();
+    expect(sibling!.dataset.hydrated).toBe("yes");
+    fixture.inspect?.(result.container);
+  } finally {
+    result.cleanup();
+  }
+}

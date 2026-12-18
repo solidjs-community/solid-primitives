@@ -1,6 +1,17 @@
-import { type Accessor, createSignal, getObserver, getOwner, onCleanup, onSettled } from "solid-js";
+import {
+  type Accessor,
+  createSignal,
+  createTrackedEffect,
+  getObserver,
+  getOwner,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "solid-js";
 import { sharedConfig } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
+
+type TrackedEffectOptions = Parameters<typeof createTrackedEffect>[1];
 
 /**
  * @returns a signal accessor that will return a `false` initially,
@@ -15,13 +26,22 @@ import { isServer } from "@solidjs/web";
  * @see https://github.com/solidjs-community/solid-primitives/tree/main/packages/lifecycle#createIsMounted
  */
 export function createIsMounted(): Accessor<boolean> {
-  if (isServer) return () => false;
   const [isMounted, setIsMounted] = createSignal(false);
   onSettled(() => {
     setIsMounted(true);
   });
   return isMounted;
 }
+
+const createHydrationMount = (): Accessor<boolean> => {
+  const [mounted, setMounted] = createSignal(false);
+  // Client-only inside isHydrated() (the server short-circuits on `!isServer`), so transparent:
+  // takes no hydration id and doesn't shift siblings created in the same memo (#1181).
+  createTrackedEffect(() => untrack(() => void setMounted(true)), {
+    transparent: true,
+  } as TrackedEffectOptions);
+  return mounted;
+};
 
 /**
  * @returns a `boolean` value representing if the hydration process of the current owner is complete.
@@ -35,7 +55,7 @@ export function createIsMounted(): Accessor<boolean> {
  * @see https://github.com/solidjs-community/solid-primitives/tree/main/packages/lifecycle#isHydrated
  */
 export const isHydrated = (): boolean =>
-  !isServer && (!sharedConfig.hydrating || (!!getObserver() && createIsMounted()()));
+  !isServer && (!sharedConfig.hydrating || (!!getObserver() && createHydrationMount()()));
 
 /**
  * Calls the {@link fn} callback when the {@link el} is connected to the DOM.

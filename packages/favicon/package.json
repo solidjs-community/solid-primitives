@@ -30,7 +30,7 @@
       "FaviconLink"
     ],
     "category": "Browser APIs",
-    "gzip": 2551
+    "gzip": 2779
   },
   "keywords": [
     "solid",
@@ -51,6 +51,10 @@
     "import": {
       "@solid-primitives/source": "./src/index.ts",
       "types": "./dist/index.d.ts",
+      "worker": "./dist/server/index.js",
+      "browser": "./dist/index.js",
+      "deno": "./dist/server/index.js",
+      "node": "./dist/server/index.js",
       "default": "./dist/index.js"
     }
   },

@@ -16,7 +16,7 @@
       "createPermission"
     ],
     "category": "Browser APIs",
-    "gzip": 483
+    "gzip": 492
   },
   "files": [
     "dist"

@@ -59,7 +59,13 @@ export function createMarker<T>(
 ): (string: string, regex: RegExp) => (string | T)[] {
   const { cacheSize = 100 } = options ?? {},
     toReuse: { el: T; set(test: string): void; dispose(): void }[] = [],
-    owner = getOwner(),
+    // Per-match roots are created under this scope rather than the caller's owner, so they survive
+    // the caller's re-runs and can be reused. It is a root of its own, made now: running them
+    // under an ancestor of the caller (the creation owner) would number their hydration ids by
+    // when `highlight` runs, which differs between the server and the client. Under a dedicated
+    // scope they take its ids in call order, the same on both sides, so the marks hydrate (#1181).
+    // The scope is disposed with the creation owner.
+    scope = createRoot(() => getOwner()),
     limitCache = () =>
       toReuse.length > cacheSize && disposeAll(toReuse.splice(0, toReuse.length - cacheSize));
 
@@ -87,8 +93,8 @@ export function createMarker<T>(
         reusable.set(matchText);
       } else {
         // In Solid 2.0 createRoot's second param changed from `owner` to `options`.
-        // runWithOwner parents the new root to the marker's creation-time owner.
-        runWithOwner(owner, () => {
+        // runWithOwner parents the new root to the marker's scope.
+        runWithOwner(scope, () => {
           createRoot(dispose => {
             // ownedWrite: true so set() can be called from reactive contexts
             // (createRoot callbacks, component bodies, effect compute phases).

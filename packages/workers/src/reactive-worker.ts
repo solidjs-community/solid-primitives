@@ -66,12 +66,14 @@ export function createReactiveWorker<
 
     // Per-key deep tracking: `deep(inputs[key])` subscribes to nested changes and
     // returns a serializable snapshot. defer:true skips the first run since init covers it.
+    // Client-only (the server creates none), so transparent: they take no hydration id and
+    // don't shift the ids of whatever renders after them (#1181).
     for (const key of Object.keys(schema.inputs)) {
       createEffect(
         () => deep((inputs as any)[key]),
         (value: unknown) =>
           worker.postMessage({ type: "input", key, value } satisfies BridgeMessage),
-        { defer: true } as any,
+        { defer: true, transparent: true } as any,
       );
     }
 

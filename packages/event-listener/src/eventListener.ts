@@ -5,13 +5,7 @@ import {
   asArray,
   tryOnCleanup,
 } from "@solid-primitives/utils";
-import {
-  type Accessor,
-  createEffect,
-  createOwner,
-  createRenderEffect,
-  createSignal,
-} from "solid-js";
+import { type Accessor, createEffect, createRenderEffect, createSignal } from "solid-js";
 import { isServer } from "@solidjs/web";
 import type {
   EventListenerDirectiveProps,
@@ -113,14 +107,9 @@ export function createEventListener(
   handler: (event: Event) => void,
   options?: EventListenerOptions,
 ): void {
-  if (isServer) {
-    // The client mints one tracked-effect owner (createEffect/createRenderEffect
-    // below). Mint a matching owner on the server so the parent's hydration-id
-    // child counter stays aligned; otherwise every sibling after this listener
-    // shifts its hydration id by one (Solid 2 rc strict id alignment).
-    createOwner();
-    return;
-  }
+  // Client-only (see CONTRIBUTING.md "Hydration Safety"): the server creates nothing, and the
+  // effect below is `transparent`, so it takes no hydration id and later siblings keep theirs.
+  if (isServer) return;
 
   type State = { els: EventTarget[]; types: string[] };
 
@@ -141,9 +130,9 @@ export function createEventListener(
 
   // if the target is an accessor the listeners will be added on the first effect (after mount)
   // so that when passed a jsx ref it will be available
-  if (typeof targets === "function") createEffect(compute, apply);
+  if (typeof targets === "function") createEffect(compute, apply, { transparent: true });
   // if the target prop is NOT an accessor, the event listeners can be added right away
-  else createRenderEffect(compute, apply);
+  else createRenderEffect(compute, apply, { transparent: true });
 }
 
 // Possible targets prop shapes:
@@ -237,11 +226,18 @@ export function eventListener(
   b?: Accessor<EventListenerDirectiveProps>,
 ): ((target: EventTarget) => void) | void {
   if (b !== undefined) {
+    // Client-only, like every path below: the server creates no effect (it would take a
+    // hydration id the transparent client effect doesn't).
+    if (isServer) return;
     const target = a as EventTarget;
-    createEffect(b, ([type, handler, options]) => {
-      target.addEventListener(type, handler, options);
-      return () => target.removeEventListener(type, handler, options);
-    });
+    createEffect(
+      b,
+      ([type, handler, options]) => {
+        target.addEventListener(type, handler, options);
+        return () => target.removeEventListener(type, handler, options);
+      },
+      { transparent: true },
+    );
     return;
   }
   if (isServer) return () => {};

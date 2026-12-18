@@ -1,5 +1,4 @@
-// @ts-expect-error createOwner is exported at runtime but missing from the solid-js 2.0.0 types
-import { type Accessor, createEffect, createOwner, createSignal } from "solid-js";
+import { type Accessor, createEffect, createSignal } from "solid-js";
 import { isServer } from "@solidjs/web";
 import { access, noop, type FalsyValue, type MaybeAccessor } from "@solid-primitives/utils";
 import { type CursorProperty } from "./types.ts";
@@ -94,7 +93,8 @@ export function createElementCursor(
     };
   };
 
-  createEffect(compute, apply);
+  // Client-only: the server creates no nodes, so this effect must take no hydration id (#1181).
+  createEffect(compute, apply, { transparent: true });
 }
 
 /**
@@ -115,17 +115,22 @@ export function createElementCursor(
 export function createBodyCursor(cursor: Accessor<CursorProperty | FalsyValue>): void {
   if (isServer) return;
 
-  createEffect(cursor, cursorValue => {
-    if (!cursorValue) return;
-    const prevValue = document.body.style.getPropertyValue("cursor");
-    const prevPriority = document.body.style.getPropertyPriority("cursor");
-    document.body.style.setProperty("cursor", cursorValue, "important");
-    return () => {
-      prevValue
-        ? document.body.style.setProperty("cursor", prevValue, prevPriority)
-        : document.body.style.removeProperty("cursor");
-    };
-  });
+  createEffect(
+    cursor,
+    cursorValue => {
+      if (!cursorValue) return;
+      const prevValue = document.body.style.getPropertyValue("cursor");
+      const prevPriority = document.body.style.getPropertyPriority("cursor");
+      document.body.style.setProperty("cursor", cursorValue, "important");
+      return () => {
+        prevValue
+          ? document.body.style.setProperty("cursor", prevValue, prevPriority)
+          : document.body.style.removeProperty("cursor");
+      };
+    },
+    // Client-only: the server creates no nodes, so this effect must take no hydration id (#1181).
+    { transparent: true },
+  );
 }
 
 /**
@@ -156,6 +161,7 @@ export function createDragCursor(
   const grabbing = options?.grabbing ?? "grabbing";
   const [dragging, setDragging] = createSignal(false);
 
+  // Both create only transparent client nodes, so they are safe after the guard.
   // During drag, "grabbing" is set on body so it shows globally.
   // "grab" is cleared from the element so the body cursor can inherit through —
   // element inline styles (even without !important) would otherwise win over body.
@@ -183,6 +189,8 @@ export function createDragCursor(
         document.removeEventListener("pointercancel", onUp);
       };
     },
+    // Client-only: the server creates no nodes, so this effect must take no hydration id (#1181).
+    { transparent: true },
   );
 }
 
@@ -206,11 +214,9 @@ export function createDragCursor(
 export function cursorRef(
   cursor: MaybeAccessor<CursorProperty>,
 ): (el: HTMLElement) => VoidFunction {
-  if (isServer) {
-    // Match the client's effect owner so later siblings keep the same hydration ids.
-    createOwner();
-    return () => noop;
-  }
+  // The server creates no nodes; the client's effect is transparent, so neither side takes a
+  // hydration id (#1181).
+  if (isServer) return () => noop;
 
   // The ref callback can't create primitives, so the effect lives here and the callback only edits this list.
   const [els, setEls] = createSignal<HTMLElement[]>([], { ownedWrite: true });
@@ -221,6 +227,7 @@ export function cursorRef(
       const restores = list.map(el => makeElementCursor(el, cursorValue));
       return () => restores.reverse().forEach(restore => restore());
     },
+    { transparent: true },
   );
 
   return el => {

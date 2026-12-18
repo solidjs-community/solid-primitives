@@ -15,7 +15,9 @@ import {
   mapArray,
   flush,
   onCleanup,
+  onSettled,
   untrack,
+  isHydrating,
 } from "solid-js";
 import { isServer, type JSX } from "@solidjs/web";
 
@@ -462,10 +464,16 @@ export function createInfiniteScroll<T>(
   },
 ] {
   const initialPageCount = options?.initialPageCount ?? (isServer ? 0 : 1);
+  // Without an explicit initialPageCount, the server rendered no pages. A client created while
+  // hydrating starts from 0 and bumps to 1 once its hydration pass settles (#1181).
+  const startsAtServerCount = !isServer && options?.initialPageCount === undefined && isHydrating();
   // ownedWrite allows setters to be called from reactive scopes and event handlers.
   // createServerSafeSignal: pages requested up front on the server settle their fetch state
   // there too, and a setter must not run during a server render (`SERVER_WRITE`).
-  const [pageCount, setPageCount] = createServerSafeSignal(initialPageCount, { ownedWrite: true });
+  const [pageCount, setPageCount] = createServerSafeSignal(
+    startsAtServerCount ? 0 : initialPageCount,
+    { ownedWrite: true },
+  );
   const [end, setEnd] = createServerSafeSignal(false, { ownedWrite: true });
   // Bumped by reset() so every page key changes shape — a page index alone
   // wouldn't work as a mapArray key here, since going from e.g. 5 pages
@@ -564,6 +572,10 @@ export function createInfiniteScroll<T>(
     setGeneration(g => g + 1);
     setPageCount(initialPageCount);
   }
+
+  onSettled(() => {
+    if (startsAtServerCount) setPageCount(p => Math.max(p, initialPageCount));
+  });
 
   let add: (el: Element) => void | (() => void) = noop;
   if (!isServer) {
