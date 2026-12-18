@@ -78,7 +78,9 @@ function attachPressKeepsFocus(
 /**
  * Ref callback factory version of {@link makePressKeepsFocus}. Create it in the component body
  * (so the listeners are cleaned up with the owner) and pass it to `ref`. Works with several
- * elements: each one gets its own listeners.
+ * elements: each one gets its own listeners. Listeners are only removed when that owner is
+ * disposed, so for an element that can unmount and remount (inside `<Show>` or `<For>`), create
+ * the factory inside that branch, e.g. inline as `ref={createPressKeepsFocus()}`.
  *
  * @example
  * ```tsx
@@ -92,15 +94,16 @@ export function createPressKeepsFocus(
 ): (element: HTMLElement) => void {
   if (isServer) return () => {};
 
-  const clears = new Set<VoidFunction>();
+  const clears = new Map<HTMLElement, VoidFunction>();
   onCleanup(() => {
     clears.forEach(clear => clear());
     clears.clear();
   });
 
   // The ref callback runs where `onCleanup` is forbidden, so it only attaches; the cleanup
-  // registered above (in the factory's owner) removes every listener it added.
+  // registered above (in the factory's owner) removes every listener it added. Solid doesn't
+  // tell a ref when its element unmounts, so listeners stay until that owner is disposed.
   return (element: HTMLElement): void => {
-    clears.add(attachPressKeepsFocus(element, options));
+    if (!clears.has(element)) clears.set(element, attachPressKeepsFocus(element, options));
   };
 }

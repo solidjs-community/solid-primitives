@@ -483,7 +483,7 @@ const clear = makePressKeepsFocus(toolbarEl);
 
 - Text inputs, `<textarea>`, `<select>` and `contenteditable` hosts always keep the native behavior so they can still be focused, as does anything matched by `ignore`.
 - With nothing focused (`document.activeElement` is `<body>`), presses behave natively, so buttons can still take focus. Pass `onlyWhenFocused: false` to always prevent.
-- `createPressKeepsFocus` registers cleanup with the current owner; one factory can be passed to several elements.
+- `createPressKeepsFocus` registers cleanup with the current owner; one factory can be passed to several elements. Listeners are removed only when that owner is disposed, so for an element that can unmount and remount (inside `<Show>` or `<For>`), create the factory inside that branch (e.g. inline `ref={createPressKeepsFocus()}`) rather than sharing one from a long-lived parent.
 
 ## `makeFocusListener`
 
