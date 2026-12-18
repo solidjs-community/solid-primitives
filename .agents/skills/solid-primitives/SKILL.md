@@ -97,7 +97,8 @@ When creating or modifying packages inside `solid-primitives`, follow `AGENTS.md
 1. **Scaffold:** `pnpm new-package <name>` (update template `peerDependencies` to `"catalog:peer"` for `solid-js` and `@solidjs/web`, `devDependencies` to `"catalog:"`, add `deno.jsonc`, and sync `deno.lock`).
 2. **Exports:** Include `"@solid-primitives/source": "./src/..."`, `"sideEffects": false`, `"type": "module"`, explicit `.ts`/`.tsx` relative imports for JSR, and `typesVersions` for subpaths. If JSX compiles to DOM `template(...)`, point `worker`/`deno`/`node` export conditions at `./dist/server/*` so `tsdown.config.ts` builds the SSR target.
 3. **Tests:** Write client tests, `server.test.ts(x)`, and `hydration.test.tsx` (using `scripts/test-utils/hydration-harness.ts`). Always restore globals/cookies/storage/history in `afterEach`/`afterAll` because Vitest runs with `isolate: false`.
-4. **Verify (always build before hydration tests):**
+4. **Update this skill & catalog:** Whenever adding, removing, publishing, migrating, or changing major exports/conventions of a package, update `.agents/skills/solid-primitives/SKILL.md` and `.agents/skills/solid-primitives/references/catalog.md` in the same PR so agent guidance stays current.
+5. **Verify (always build before hydration tests):**
    ```sh
    pnpm build
    pnpm lint

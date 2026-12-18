@@ -75,6 +75,7 @@ packages/<name>/
 - **Scaffolding:** `pnpm new-package <name>` copies `template/`. Immediately update `peerDependencies` to `"solid-js": "catalog:peer"` and `"@solidjs/web": "catalog:peer"` (if used), `devDependencies` to `"catalog:"`, add `deno.jsonc`, and register the package in `deno.lock` (`deno install` followed by `pnpm i`).
 - **Exports & types:** Always include `"@solid-primitives/source": "./src/..."` in `exports` for workspace dev/tests, `"sideEffects": false`, `"type": "module"`, and `typesVersions` for any subpath exports. Keep public exports explicitly typed so both `tsdown` (`dts: true`) and JSR (`deno publish --dry-run --check`) pass cleanly.
 - **JSX packages with DOM templates:** If a package compiles JSX into `template(...)` calls, point `"worker"`, `"deno"`, and `"node"` export conditions to `./dist/server/*`. `tsdown.config.ts` auto-detects those packages and builds their SSR output into `dist/server/`.
+- **Keep the skill file & catalog updated:** Whenever adding, removing, publishing, migrating (Solid 1.x → 2.0), or significantly changing a package's public API or repo conventions, update [`.agents/skills/solid-primitives/SKILL.md`](.agents/skills/solid-primitives/SKILL.md) (quick finder / authoring rules) and [`.agents/skills/solid-primitives/references/catalog.md`](.agents/skills/solid-primitives/references/catalog.md) in the same PR.
 
 ## Testing & Verification Commands
 
