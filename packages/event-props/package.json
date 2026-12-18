@@ -16,7 +16,7 @@
       "createEventProps"
     ],
     "category": "Browser APIs",
-    "gzip": 172
+    "gzip": 199
   },
   "files": [
     "dist"
