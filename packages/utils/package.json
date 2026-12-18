@@ -141,7 +141,7 @@
       "COLOR_INTL_TRANSLATIONS"
     ],
     "category": "Utilities",
-    "gzip": 1730
+    "gzip": 1909
   },
   "peerDependencies": {
     "@solidjs/web": "catalog:peer",
