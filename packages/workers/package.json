@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/workers",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Primitives that support creating Web Workers.",
   "author": "David Di Biase <dave@solidjs.com>",
   "license": "MIT",
@@ -20,7 +20,7 @@
       "workerScope"
     ],
     "category": "Browser APIs",
-    "gzip": 1401
+    "gzip": 1454
   },
   "files": [
     "dist"

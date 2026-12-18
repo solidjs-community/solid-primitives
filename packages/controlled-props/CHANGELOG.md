@@ -1,5 +1,16 @@
 # @solid-primitives/controlled-props
 
+## 1.0.1
+
+### Patch Changes
+
+- 32beeda: Fix importing the package on the server. The published build compiled JSX to DOM templates only, so importing it during SSR threw "Client-only API called on the server side". The `node`, `worker` and `deno` export conditions now resolve to a server-compiled build in `dist/server`. This covers the npm package (Node, workers, and Deno `npm:` imports). The JSR package has no export conditions and still serves the DOM build.
+
+  Also removes the `solid` export condition, which pointed at a `dist/index.jsx` that was never built and broke every bundler that resolves it (for example vite-plugin-solid).
+
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 1.0.0
 
 ### Major Changes

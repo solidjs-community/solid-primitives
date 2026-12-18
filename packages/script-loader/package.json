@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/script-loader",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "Primitive to load scripts dynamically",
   "author": "Alex Lohr <alex.lohr@logmein.com>",
   "contributors": [
@@ -19,7 +19,7 @@
       "createScriptLoader"
     ],
     "category": "Utilities",
-    "gzip": 545
+    "gzip": 555
   },
   "files": [
     "dist"

@@ -1,5 +1,16 @@
 # @solid-primitives/jsx-tokenizer
 
+## 3.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(jsx-tokenizer): document how to render token fallbacks so they hydrate (#1181)
+
+  Inserting the tokens returned by `resolveTokens` straight into JSX renders each fallback under a different owner on the server than on the hydrating client, so the fallbacks miss their server-rendered elements and stay inert. The README now resolves them with Solid's `children()` first, which renders them in the same place on both sides. Rendering from `token.data` was already safe.
+
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 3.0.0
 
 ### Major Changes

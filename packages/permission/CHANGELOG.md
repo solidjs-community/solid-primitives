@@ -1,5 +1,13 @@
 # @solid-primitives/permission
 
+## 2.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(permission): keep later siblings hydrating (#1181)
+
+  `createPermission` created a client-only effect to follow the `PermissionStatus`, which took a hydration id the server never handed out, so elements rendered after it failed to hydrate. The effect is now `transparent` and takes no id. This also fixes `createNotificationPermission` from `@solid-primitives/notification`.
+
 ## 2.0.0
 
 ### Major Changes

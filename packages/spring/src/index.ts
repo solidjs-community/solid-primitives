@@ -359,15 +359,16 @@ export function createDerivedSpring<T extends SpringTarget>(
 ): Accessor<WidenSpringTarget<T>> {
   const [springValue, setSpringValue] = createSpring(target(), options);
 
-  if (!isServer) {
-    createEffect(
-      () => target(),
-      (value: T) => {
-        setSpringValue(value as WidenSpringTarget<T>);
-      },
-      { defer: true },
-    );
-  }
+  if (isServer) return springValue;
+
+  createEffect(
+    () => target(),
+    (value: T) => {
+      setSpringValue(value as WidenSpringTarget<T>);
+    },
+    // Client-only (the server returned above): takes no hydration id (#1181).
+    { defer: true, transparent: true },
+  );
 
   return springValue;
 }

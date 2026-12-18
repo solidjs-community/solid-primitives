@@ -1,5 +1,20 @@
 # @solid-primitives/url
 
+## 0.2.1
+
+### Patch Changes
+
+- eb70fe9: fix(url): start without `#hash` while hydrating and sync in `onSettled` (#1181)
+
+  The server never sees a URL's `#hash`, so `createLocationState` now starts with `hash: ""` and a hash-less `href` when created during hydration and syncs the full `window.location` in `onSettled`, returning the real store directly.
+
+- Updated dependencies [eb70fe9]
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/event-listener@3.0.1
+  - @solid-primitives/rootless@2.0.1
+  - @solid-primitives/utils@7.1.1
+
 ## 0.2.0
 
 ### Minor Changes

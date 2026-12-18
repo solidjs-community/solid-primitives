@@ -1,8 +1,10 @@
 import {
   createSignal,
   onCleanup,
+  onSettled,
   createEffect,
   untrack,
+  isHydrating,
   type Accessor,
   type SignalOptions,
 } from "solid-js";
@@ -118,6 +120,8 @@ export const createTimer = (
       const id = timer(callHandler, currDelay);
       return () => clearInterval(id);
     },
+    // Client-only (the server returned above): takes no hydration id (#1181).
+    { transparent: true },
   );
 };
 
@@ -152,6 +156,8 @@ export const createTimeoutLoop = (handler: VoidFunction, timeout: TimeoutSource)
       }, currTimeout);
       return () => clearInterval(id);
     },
+    // Client-only (the server returned above): takes no hydration id (#1181).
+    { transparent: true },
   );
 };
 
@@ -202,11 +208,17 @@ export function createPolled<T>(
   // directly: mirroring it into a second signal from an effect would deliver every value one
   // flush late. Reading it after the owner is disposed returns the last value (the timer is
   // cleaned up with the owner, so nothing can invalidate it again).
+  // Client-only (the server computed `fn(value)` once above), so it is transparent and takes no
+  // hydration id (#1181). While hydrating it computes `fn(value)` again, which reads the server's
+  // value as long as `fn` is deterministic.
   const [tick, setTick] = createSignal(0);
-  const [polled] = createSignal<T>((prev: T | undefined) => {
-    tick();
-    return fn(prev !== undefined ? (prev as T) : value);
-  }, options);
+  const [polled] = createSignal<T>(
+    (prev: T | undefined) => {
+      tick();
+      return fn(prev !== undefined ? (prev as T) : value);
+    },
+    { ...options, transparent: true },
+  );
   createTimer(() => setTick(t => t + 1), timeout, setInterval);
   return polled;
 }
@@ -402,12 +414,14 @@ export const createPausableTimer = (
   options: PausableTimerOptions = {},
 ): ReactivePausableTimer => {
   const read = typeof delay === "function" ? delay : () => delay;
+  const hydrating = !isServer && isHydrating();
   const [version, setVersion] = createSignal(0, { ownedWrite: true });
   const bump = () => void setVersion(v => v + 1);
   const timer = makePausableTimer(() => {
     untrack(fn);
     bump();
   }, untrack(read));
+  const initialRemaining = timer.remaining();
 
   const wrap =
     <A extends unknown[]>(f: (...args: A) => void) =>
@@ -415,10 +429,6 @@ export const createPausableTimer = (
       f(...args);
       bump();
     };
-  const track =
-    <T>(f: () => T): Accessor<T> =>
-    () => (version(), f());
-
   let hiddenPaused = false;
   const pause = wrap(() => {
     hiddenPaused = false; // a manual pause is never auto-resumed
@@ -434,6 +444,7 @@ export const createPausableTimer = (
   });
 
   if (isServer) {
+    onSettled(noop);
     return {
       start: noop,
       pause: noop,
@@ -441,7 +452,7 @@ export const createPausableTimer = (
       stop: noop,
       clear: noop,
       reset: noop,
-      remaining: () => timer.remaining(),
+      remaining: () => initialRemaining,
       isActive: () => false,
       isPaused: () => false,
     };
@@ -455,10 +466,12 @@ export const createPausableTimer = (
         timer.setDelay(d);
         bump();
       },
-      { defer: true },
+      // Client-only (the server returned above): takes no hydration id (#1181).
+      { defer: true, transparent: true },
     );
   }
 
+  let startAuto: VoidFunction | undefined;
   if (options.pauseWhenHidden && typeof document !== "undefined") {
     const sync = () => {
       if (document.visibilityState === "hidden") {
@@ -476,12 +489,33 @@ export const createPausableTimer = (
     document.addEventListener("visibilitychange", sync);
     onCleanup(() => document.removeEventListener("visibilitychange", sync));
     if (options.autoStart !== false) {
-      timer.start();
-      sync();
+      startAuto = () => {
+        timer.start();
+        sync();
+      };
     }
   } else if (options.autoStart !== false) {
-    timer.start();
+    startAuto = () => {
+      timer.start();
+    };
   }
+
+  // Outside hydration, start synchronously so immediate reads see the live state.
+  // While hydrating, keep the timer idle until onSettled so claiming readers match the server
+  // (and late streamed boundaries see Solid's version === 0 snapshot until they replay).
+  if (!hydrating) startAuto?.();
+  onSettled(() => {
+    if (!hydrating || !startAuto) return;
+    startAuto();
+    bump();
+  });
+
+  const track =
+    <T>(f: () => T, serverValue: T): Accessor<T> =>
+    () => {
+      const v = version();
+      return hydrating && v === 0 ? serverValue : f();
+    };
 
   return {
     start,
@@ -490,8 +524,8 @@ export const createPausableTimer = (
     stop,
     clear: stop,
     reset: wrap(timer.reset),
-    remaining: track(timer.remaining),
-    isActive: track(timer.isActive),
-    isPaused: track(timer.isPaused),
+    remaining: track(timer.remaining, initialRemaining),
+    isActive: track(timer.isActive, false),
+    isPaused: track(timer.isPaused, false),
   };
 };

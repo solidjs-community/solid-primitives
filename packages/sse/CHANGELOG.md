@@ -1,5 +1,17 @@
 # @solid-primitives/sse
 
+## 1.0.2
+
+### Patch Changes
+
+- eb70fe9: fix(sse): keep later siblings hydrating and start at server state while hydrating (#1181)
+
+  `createSSE` and `createSSEStream`'s client-only computations and effects are now `transparent`, taking no hydration ids. When created during hydration, they start at the server's state (`readyState` `CLOSED`, `data` pending or `initialValue`) and open the connection in `onSettled`, returning the real signals directly.
+
+- 576a214: Fix SSR crashes when a client-only value is read inside `<Loading>`: `createAudio`'s and `createVideo`/`createVideoPlayer`'s `duration()`, and `createSSE`'s `data()` (without `initialValue`) / `createSSEStream()`, threw `new NotReadyError("<message>")` on the server, which Solid's server renderer treats as a thenable source (`error.source?.then is not a function`). They now stay pending like a client-only source, so `<Loading>` renders its fallback and the client renders the value after hydration.
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 1.0.1
 
 ### Patch Changes

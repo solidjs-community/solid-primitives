@@ -1,5 +1,24 @@
 # @solid-primitives/focus
 
+## 1.1.6
+
+### Patch Changes
+
+- df72ff0: `createPressKeepsFocus` attaches its listeners once per element when the same element is passed to the ref again. The docs now say that listeners are removed only when the factory's owner is disposed, so an element that can unmount and remount should get its own factory inside that branch.
+
+## 1.1.5
+
+### Patch Changes
+
+- eb70fe9: fix(focus): keep `createRovingScope` and `createFocusSignal` from breaking hydration (#1181)
+
+  `createRovingScope` created client-only effects that took hydration ids the server never took, shifting ids for elements rendered after a toolbar, menu or listbox. Its client effects are now `transparent`, and `createFocusSignal` uses a `transparent` effect instead of a server placeholder owner.
+
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/event-listener@3.0.1
+  - @solid-primitives/utils@7.1.1
+
 ## 1.1.4
 
 ### Patch Changes

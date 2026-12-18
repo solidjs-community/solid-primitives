@@ -1,6 +1,23 @@
 import { makeAudio, makeAudioPlayer, createAudio } from "../src/index.js";
-import { NotReadyError } from "solid-js";
+import { createComponent, createMemo, Loading } from "solid-js";
+import { renderToStream, renderToString } from "@solidjs/web";
 import { describe, expect, it } from "vitest";
+
+// Server stubs used to throw `new NotReadyError("<message>")`. Solid treats that argument as the
+// pending *source* and calls `.then` on it, so a read inside <Loading> crashed SSR. A value that
+// only exists in the browser stays pending instead: <Loading> renders its fallback.
+const renderModes = {
+  renderToString: (app: () => unknown) => renderToString(app as any),
+  renderToStream: (app: () => unknown) => renderToStream(app as any) as unknown as Promise<string>,
+};
+
+const inLoading = (read: () => unknown) =>
+  createComponent(Loading, {
+    fallback: "pending",
+    get children() {
+      return (() => String(read())) as any;
+    },
+  });
 
 describe("API works in SSR", () => {
   it("makeAudio() - SSR returns stub player and noop cleanup", () => {
@@ -28,9 +45,25 @@ describe("API works in SSR", () => {
     expect(audio.setVolume).toBeInstanceOf(Function);
     expect(audio.seek).toBeInstanceOf(Function);
   });
+});
 
-  it("createAudio() - SSR duration throws NotReadyError (integrates with <Loading>)", () => {
-    const audio = createAudio("https://example.com/audio.mp3");
-    expect(() => audio.duration()).toThrow(NotReadyError);
-  });
+describe("createAudio() duration in SSR", () => {
+  for (const [mode, render] of Object.entries(renderModes)) {
+    it(`duration() renders the <Loading> fallback (${mode})`, async () => {
+      const html = await render(() => {
+        const audio = createAudio("https://example.com/audio.mp3");
+        return inLoading(() => audio.duration());
+      });
+      expect(html).toContain("pending");
+    });
+
+    it(`duration() through a component-body memo renders the <Loading> fallback (${mode})`, async () => {
+      const html = await render(() => {
+        const audio = createAudio("https://example.com/audio.mp3");
+        const value = createMemo(() => audio.duration());
+        return inLoading(value);
+      });
+      expect(html).toContain("pending");
+    });
+  }
 });

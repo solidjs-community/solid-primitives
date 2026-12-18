@@ -1,4 +1,12 @@
-import { type Accessor, createEffect, createSignal, onCleanup, untrack } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createSignal,
+  isHydrating,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
 import { access, INTERNAL_OPTIONS, type MaybeAccessor, noop } from "@solid-primitives/utils";
 import { makeEventListener } from "@solid-primitives/event-listener";
@@ -133,9 +141,11 @@ export function createFaviconAnimation(
   pause: () => void;
 } {
   if (isServer) {
+    onSettled(noop);
     return { frame: () => 0, playing: () => false, play: noop, pause: noop };
   }
 
+  const hydrating = isHydrating();
   const { interval = 200, autoplay = true, loop = true, ...faviconOptions } = options;
 
   const [frame, setFrame] = createSignal(0, INTERNAL_OPTIONS);
@@ -191,7 +201,9 @@ export function createFaviconAnimation(
           play();
         }
       },
-      { defer: true },
+      // `transparent` — client-only (the server returns above), so it must take no hydration id
+      // (#1181).
+      { defer: true, transparent: true },
     );
   }
 
@@ -206,7 +218,10 @@ export function createFaviconAnimation(
     }
   });
 
-  if (autoplay) play();
+  if (autoplay && !hydrating) play();
+  onSettled(() => {
+    if (hydrating && autoplay) play();
+  });
 
   onCleanup(() => {
     pause();

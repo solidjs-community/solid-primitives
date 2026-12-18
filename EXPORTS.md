@@ -37,12 +37,12 @@ This tells the TypeScript language server and `tsc` to prefer `.ts` source when 
 The shared Vitest config passes the condition to Vite's resolver:
 
 ```ts
-conditions: ["@solid-primitives/source", "browser", "development"]
+conditions: ["@solid-primitives/source", "browser", "development"];
 // or for SSR:
-conditions: ["@solid-primitives/source", "node"]
+conditions: ["@solid-primitives/source", "node"];
 ```
 
-This means tests import raw TypeScript directly and never need the `dist/` folder to be current.
+This means tests import raw TypeScript directly and never need the `dist/` folder to be current. The exception is a "published build" suite in a package's `server.test.tsx`, which imports the built package in a Node subprocess to check what npm consumers get. It needs `pnpm -w build` first; without a build it is skipped locally, and on CI (which always builds) it runs.
 
 ### The Solid Playground / other tools
 
@@ -58,6 +58,30 @@ default → ./dist/index.js
 ```
 
 The `src/` files are included in the published package anyway (they serve as source maps), but external tooling never resolves to them unless it explicitly opts in.
+
+## Packages with JSX: the server build
+
+The build compiles JSX with `generate: "dom"`, which calls `template(...)` at module scope. On the server `@solidjs/web` resolves to its server build, where `template` throws "Client-only API called on the server side", so a DOM-compiled package that creates DOM elements in JSX crashes the moment it is imported during SSR.
+
+Packages like that also get a server build (`generate: "ssr"`) in `dist/server`. To opt a package in, route the same conditions `@solidjs/web` uses for its own server build to it, in the same order:
+
+```json
+"exports": {
+  "import": {
+    "@solid-primitives/source": "./src/index.tsx",
+    "types": "./dist/index.d.ts",
+    "worker": "./dist/server/index.js",
+    "browser": "./dist/index.js",
+    "deno": "./dist/server/index.js",
+    "node": "./dist/server/index.js",
+    "default": "./dist/index.js"
+  }
+}
+```
+
+`tsdown.config.ts` runs the server build for every package whose `exports` reference `./dist/server/`; nothing else needs to change. `pnpm run verify:manifests` fails if a package's DOM build calls `template(...)` but its exports don't route `node`/`worker`/`deno` to `dist/server`, and if any export condition points at a file that isn't published. JSX that only renders components (no DOM elements, e.g. a context provider) compiles to the same code either way and doesn't need this.
+
+Because `test/server.test.ts` resolves `src`, it can't catch this class of bug. Use [`scripts/test-utils/published-entry.ts`](scripts/test-utils/published-entry.ts) to import and render the published entry in a real `node` subprocess (see `packages/virtual/test/server.test.tsx`).
 
 ## Adding the condition to a new package
 

@@ -1,5 +1,20 @@
 # @solid-primitives/keyboard
 
+## 2.1.1
+
+### Patch Changes
+
+- eb70fe9: fix(keyboard): keep keyboard singletons and `createKeyHold` hydration-safe (#1181)
+
+  `createKeyHold`'s client-only memo is now `transparent`, and the shared singleton primitives (`useKeyDownEvent`, `useKeyDownList`, `useCurrentlyHeldKey`, `useKeyDownSequence`) return a per-consumer view (`createSignal` + `onSettled`) so claiming readers always see the server value even when a key was already held before hydration.
+
+- Updated dependencies [eb70fe9]
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/event-listener@3.0.1
+  - @solid-primitives/rootless@2.0.1
+  - @solid-primitives/utils@7.1.1
+
 ## 2.1.0
 
 ### Minor Changes

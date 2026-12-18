@@ -1,5 +1,19 @@
 # @solid-primitives/video
 
+## 1.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(video): keep later siblings hydrating and render configured options on the server (#1181)
+
+  `createVideo`/`createVideoPlayer` with an accessor source and `createVideoFrameCallback` created client-only effects that took hydration ids the server never handed out, so every element rendered after them failed to hydrate. Those effects are now `transparent`. `createVideoPlayer`'s server stub also reports the `volume`, `muted`, `playbackRate` and `loop` options instead of the browser defaults, so it renders the same values the client reads while hydrating.
+
+- 576a214: Fix SSR crashes when a client-only value is read inside `<Loading>`: `createAudio`'s and `createVideo`/`createVideoPlayer`'s `duration()`, and `createSSE`'s `data()` (without `initialValue`) / `createSSEStream()`, threw `new NotReadyError("<message>")` on the server, which Solid's server renderer treats as a thenable source (`error.source?.then is not a function`). They now stay pending like a client-only source, so `<Loading>` renders its fallback and the client renders the value after hydration.
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/event-listener@3.0.1
+  - @solid-primitives/utils@7.1.1
+
 ## 1.0.0
 
 ### Major Changes

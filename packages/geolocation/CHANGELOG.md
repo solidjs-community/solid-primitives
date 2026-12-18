@@ -1,5 +1,17 @@
 # @solid-primitives/geolocation
 
+## 3.0.1
+
+### Patch Changes
+
+- 576a214: Fix SSR crashes inside `<Loading>`. Without a seed, `createGeolocation` and `createGeolocationWatcher` threw `new NotReadyError("<message>")` on the server, and Solid called `.then` on that string (`error.source?.then is not a function`) when the value was read through a memo or a streamed `<Loading>`. They now stay pending like a client-only source, so `<Loading>` renders its fallback and the client resolves the position after hydration. A seeded `createGeolocation` returns one settled promise instead of a new one per read, and seeded coordinates serialize as plain data (their `toJSON` is no longer an enumerable function, which seroval rejected in stream mode).
+- eb70fe9: fix(geolocation): keep later siblings hydrating (#1181)
+
+  `createGeolocationWatcher` created a client-only effect to start and stop the watcher, which took a hydration id the server never handed out, so elements rendered after it failed to hydrate. The effect is now `transparent` and takes no id. This also fixes `createDistance` and `createWithinRadius`.
+
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 3.0.0
 
 ### Major Changes

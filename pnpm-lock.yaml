@@ -490,6 +490,9 @@ importers:
 
   packages/event-props:
     devDependencies:
+      '@solidjs/web':
+        specifier: 'catalog:'
+        version: 2.0.5(solid-js@2.0.5)
       solid-js:
         specifier: catalog:peer
         version: 2.0.5

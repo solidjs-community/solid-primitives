@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/tween",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Primitive that creates tween functions",
   "author": "Ryan Carniato <ryancarniato@gmail.com>",
   "license": "MIT",
@@ -16,7 +16,7 @@
       "createTween"
     ],
     "category": "Animation",
-    "gzip": 270
+    "gzip": 280
   },
   "keywords": [
     "animate",

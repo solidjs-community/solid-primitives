@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/controlled-props",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "The primitives in this package allow you to create controlls for component props.",
   "author": "Alex Lohr <alex.lohr@logmein.com>",
   "contributors": [],
@@ -17,7 +17,7 @@
       "createControlledProp"
     ],
     "category": "Utilities",
-    "gzip": 1052
+    "gzip": 1085
   },
   "files": [
     "dist"
@@ -32,8 +32,11 @@
   "exports": {
     "import": {
       "@solid-primitives/source": "./src/index.tsx",
-      "solid": "./dist/index.jsx",
       "types": "./dist/index.d.ts",
+      "worker": "./dist/server/index.js",
+      "browser": "./dist/index.js",
+      "deno": "./dist/server/index.js",
+      "node": "./dist/server/index.js",
       "default": "./dist/index.js"
     }
   },

@@ -1,5 +1,16 @@
 # @solid-primitives/drag-drop
 
+## 0.1.1
+
+### Patch Changes
+
+- eb70fe9: fix(drag-drop): keep hydration ids aligned in server-rendered apps (#1181)
+
+  `createDragContext`, `createDraggable`, `createDroppable`, `createNativeDroppable` and `createSortable` no longer shift the hydration ids of the elements rendered after them, so draggables, drop zones and their siblings hydrate in place instead of being rebuilt as detached elements. Their client-only effects are now `transparent`, the context's lookup projections live in a detached root, and the context `Provider` renders the same context on the server as on the client, so its children hydrate too. This also fixes `createDropzone` in `@solid-primitives/upload`.
+
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 0.1.0
 
 ### Minor Changes

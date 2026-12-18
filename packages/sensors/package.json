@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/sensors",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Primitives for device sensors: accelerometer, gyroscope, compass, battery, and generic Sensor API.",
   "author": "David Di Biase <dave@solidjs.com>",
   "contributors": [],
@@ -29,7 +29,7 @@
       "createBattery"
     ],
     "category": "Sensors",
-    "gzip": 1407
+    "gzip": 1006
   },
   "keywords": [
     "accelerometer",
@@ -67,6 +67,7 @@
     "test:ssr": "pnpm run vitest --mode ssr"
   },
   "peerDependencies": {
+    "@solidjs/web": "catalog:peer",
     "solid-js": "catalog:peer"
   },
   "devDependencies": {

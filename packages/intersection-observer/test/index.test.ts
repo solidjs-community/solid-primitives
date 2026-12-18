@@ -1,4 +1,4 @@
-import { createRoot, createSignal, flush, NotReadyError } from "solid-js";
+import { createRenderEffect, createRoot, createSignal, flush, NotReadyError } from "solid-js";
 import { describe, test, expect, beforeEach } from "vitest";
 
 import {
@@ -278,6 +278,34 @@ describe("createIntersectionObserver", () => {
 
       dispose();
     });
+  });
+
+  test("isVisible re-runs readers of a not-yet-observed element once it is reported", () => {
+    const seen: (boolean | "pending")[] = [];
+    const dispose = createRoot(dispose => {
+      const [, isVisible] = createIntersectionObserver(() => [div]);
+      createRenderEffect(
+        () => {
+          try {
+            return isVisible(div);
+          } catch (e) {
+            if (e instanceof NotReadyError) return "pending" as const;
+            throw e;
+          }
+        },
+        v => {
+          seen.push(v);
+        },
+      );
+      return dispose;
+    });
+    flush();
+    expect(seen).toEqual(["pending"]);
+
+    _getLastIOInstance().__TEST__onChange({ isIntersecting: true });
+    flush();
+    expect(seen).toEqual(["pending", true]);
+    dispose();
   });
 
   test("each element occupies its own store slot", () => {

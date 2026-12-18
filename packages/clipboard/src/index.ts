@@ -174,13 +174,19 @@ export const createClipboard = (
   // called multiple times with the same (undefined) value.
   const [trigger, setTrigger] = createSignal<undefined>(undefined, { equals: false });
 
-  const clipboard = createMemo<ClipboardResourceItem[]>(prev => {
-    trigger(); // track for manual refetch
-    // First evaluation: return [] synchronously so the accessor never suspends
-    // on initial render. Subsequent evaluations read the clipboard asynchronously.
-    if (prev === undefined) return [];
-    return readClipboardItems();
-  });
+  // Client-only nodes (the server stub creates none) are `transparent` so they take no
+  // hydration id and don't shift the ids of elements rendered after the caller (#1181).
+  // The memo's first evaluation returns [] synchronously, matching the server stub, so the
+  // accessor reads the server's value while hydrating and never suspends on initial render.
+  // Subsequent evaluations read the clipboard asynchronously.
+  const clipboard = createMemo<ClipboardResourceItem[]>(
+    prev => {
+      trigger(); // track for manual refetch
+      if (prev === undefined) return [];
+      return readClipboardItems();
+    },
+    { transparent: true },
+  );
 
   const refetch = () => setTrigger();
 
@@ -200,6 +206,7 @@ export const createClipboard = (
         }
         writeClipboard(value);
       },
+      { transparent: true },
     );
   }
 

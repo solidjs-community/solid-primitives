@@ -15,7 +15,11 @@ describe("event-props", () => {
   //@ts-expect-error
   store.click;
   //@ts-expect-error
-  props.onclick?.(new MouseEvent("click"));
+  props.onClick?.(new MouseEvent("click"));
+  //- handler props are camel-cased (Solid 2.0 event handlers), never lowercase attributes
+  props.onFocus satisfies (ev: FocusEvent) => void;
+  //@ts-expect-error
+  props.onfocus;
 
   it("it will support multiple events", () => {
     // Signal writes from event handlers are always outside any reactive scope
@@ -25,8 +29,8 @@ describe("event-props", () => {
       d => [createEventProps("keydown", "keyup"), d] as const,
     );
 
-    props.onkeydown(new KeyboardEvent("keydown", { key: "A" }));
-    props.onkeyup(new KeyboardEvent("keyup", { key: "A" }));
+    props.onKeydown(new KeyboardEvent("keydown", { key: "A" }));
+    props.onKeyup(new KeyboardEvent("keyup", { key: "A" }));
     flush();
 
     expect(store.keydown?.key).toBe("A");

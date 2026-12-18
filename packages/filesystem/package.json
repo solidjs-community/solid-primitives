@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/filesystem",
-  "version": "3.0.0",
+  "version": "3.0.1",
   "description": "A primitive for convenient file system access.",
   "author": "Alex Lohr <alex.lohr@logmein.com>",
   "contributors": [],
@@ -30,7 +30,7 @@
       "rsync"
     ],
     "category": "Display & Media",
-    "gzip": 3627
+    "gzip": 3671
   },
   "keywords": [
     "solid",

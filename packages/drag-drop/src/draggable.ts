@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal } from "solid-js";
+import { createEffect, createSignal } from "solid-js";
 import { isServer } from "@solidjs/web";
 import { access, INTERNAL_OPTIONS, noop } from "@solid-primitives/utils";
 import { DEFAULT_KEYBOARD_STEP, useDragContext } from "./context.tsx";
@@ -160,7 +160,9 @@ export function createDraggable<T = unknown>(
     // `ctx._isActive` is a createProjection lookup — checking it doesn't mark every other
     // draggable's `isDragging` stale on each drag start/end, unlike `ctx.active()?.id === id`.
     isDragging = () => ctx._isActive(id);
-    currentTransform = createMemo(() => (isDragging() ? ctx.transform() : null));
+    // A plain getter, not a memo: the server creates no node here, so a memo would take a
+    // hydration id the server never took (#1181). It's cheap to recompute.
+    currentTransform = () => (isDragging() ? ctx.transform() : null);
   } else {
     const [_isDragging, setIsDragging] = createSignal(false, INTERNAL_OPTIONS);
     const [_transform, setTransform] = createSignal<Transform | null>(null, INTERNAL_OPTIONS);
@@ -268,6 +270,8 @@ export function createDraggable<T = unknown>(
           stopTracking();
         };
       },
+      // Client-only: the server creates no nodes, so this must take no hydration id (#1181).
+      { transparent: true },
     );
   }
 
@@ -327,6 +331,7 @@ export function createDraggable<T = unknown>(
           el.removeEventListener("keydown", onKeyDown);
         };
       },
+      { transparent: true },
     );
   }
 
@@ -343,6 +348,7 @@ export function createDraggable<T = unknown>(
         removeClass(el, options.draggingClass);
       }
     },
+    { transparent: true },
   );
 
   const ref = (el: HTMLElement) => {

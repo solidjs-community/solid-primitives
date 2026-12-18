@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/mouse",
-  "version": "4.0.1",
+  "version": "4.0.2",
   "description": "A collection of primitives that capture current mouse cursor position, and help to deal with common related usecases.",
   "author": "Damian Tarnawski <gthetarnav@gmail.com>",
   "license": "MIT",
@@ -17,7 +17,7 @@
       "createPositionToElement"
     ],
     "category": "Inputs",
-    "gzip": 1884
+    "gzip": 1954
   },
   "sideEffects": false,
   "private": false,

@@ -1,6 +1,15 @@
-import { type Accessor, createEffect, createSignal, onCleanup, type Setter } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createSignal,
+  isHydrating,
+  onCleanup,
+  onSettled,
+  runWithOwner,
+  type Setter,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
-import { INTERNAL_OPTIONS } from "@solid-primitives/utils";
+import { INTERNAL_OPTIONS, noop } from "@solid-primitives/utils";
 
 export type HTMLSelection = [node: HTMLElement | null, start: number, end: number];
 
@@ -39,17 +48,21 @@ const getRangeArgs = (offset: number, texts: Node[]): [node: Node | null, offset
   );
 
 export const createSelection = (): [Accessor<HTMLSelection>, Setter<HTMLSelection>] => {
-  if (isServer) {
-    return [
-      () => [null, NaN, NaN],
-      sel => (typeof sel === "function" ? (sel as any)([null, NaN, NaN]) : sel),
-    ];
-  }
   const [getSelection, setSelection] = createSignal<HTMLSelection>(
     [null, NaN, NaN],
     INTERNAL_OPTIONS,
   );
-  const [selected, setSelected] = createSignal<HTMLSelection>([null, NaN, NaN], INTERNAL_OPTIONS);
+  if (isServer) {
+    onSettled(noop);
+    return [
+      getSelection,
+      sel => (typeof sel === "function" ? (sel as any)([null, NaN, NaN]) : sel),
+    ];
+  }
+  const hydrating = isHydrating();
+  const [selected, setSelected] = runWithOwner(null as any, () =>
+    createSignal<HTMLSelection>([null, NaN, NaN], INTERNAL_OPTIONS),
+  );
   const selectionHandler = () => {
     const active = document.activeElement;
     if (active instanceof HTMLInputElement || active instanceof HTMLTextAreaElement) {
@@ -71,7 +84,10 @@ export const createSelection = (): [Accessor<HTMLSelection>, Setter<HTMLSelectio
       : getRangePos(range.endContainer, range.endOffset, texts);
     setSelection([parent as HTMLElement, startPosition, endPosition]);
   };
-  selectionHandler();
+  if (!hydrating) selectionHandler();
+  onSettled(() => {
+    if (hydrating) selectionHandler();
+  });
   document.addEventListener("selectionchange", selectionHandler);
   document.addEventListener("click", selectionHandler);
   document.addEventListener("keyup", selectionHandler);
@@ -102,6 +118,8 @@ export const createSelection = (): [Accessor<HTMLSelection>, Setter<HTMLSelectio
         }
       }
     },
+    // Client-only: the server creates no nodes, so this effect must take no hydration id (#1181).
+    { transparent: true },
   );
   return [getSelection, setSelected];
 };

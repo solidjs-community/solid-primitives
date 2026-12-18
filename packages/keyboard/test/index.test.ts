@@ -1,5 +1,5 @@
 import { renderHydrationRoundTrip } from "../../../scripts/test-utils/hydration-harness.ts";
-import { createRoot, createSignal, flush } from "solid-js";
+import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import { describe, test, expect } from "vitest";
 import {
   createKeyDown,
@@ -306,6 +306,24 @@ describe("createKeyHold", () => {
 
       dispose();
     }));
+
+  test("readers don't re-run when other keys change", () => {
+    const log: boolean[] = [];
+    const dispose = createRoot(dispose => {
+      const isHeld = createKeyHold("ALT", { preventDefault: false });
+      createEffect(isHeld, v => void log.push(v));
+      return dispose;
+    });
+    flush();
+    for (const key of ["a", "b", "ALT"]) {
+      dispatchKeyEvent(key, "keydown");
+      flush();
+      dispatchKeyEvent(key, "keyup");
+      flush();
+    }
+    expect(log).toEqual([false, true, false]);
+    dispose();
+  });
 });
 
 describe("createKeyDown", () => {

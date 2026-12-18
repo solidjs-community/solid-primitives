@@ -457,6 +457,8 @@ export function createInertOthers(
   enabled: MaybeAccessor<boolean> = true,
   options: CreateInertOthersOptions = {},
 ): void {
+  // Client-only: the server creates no nodes, and the effect below is transparent so it takes no
+  // hydration id either, keeping the ids of later elements aligned (#1181).
   if (isServer) return;
   // The layer is updated in place while it stays open, so it keeps its stack position when its inputs
   // change. Disabling and enabling again is a new open and goes on top, like a real modal stack.
@@ -477,6 +479,7 @@ export function createInertOthers(
       } else if (handle) handle.update(state.list, state.ignore);
       else handle = openLayer(state.list, state.ignore, options);
     },
+    { transparent: true },
   );
   onCleanup(() => {
     handle?.close();

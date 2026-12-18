@@ -1,5 +1,18 @@
 # @solid-primitives/intersection-observer
 
+## 3.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(intersection-observer): hydrate cleanly in server-rendered apps (#1181)
+
+  - `createIntersectionObserver`, `createViewportObserver` (every overload) and `createVisibilityObserver` return early on the server but created effects on the client, so every element rendered after them missed its hydration key and stayed dead after hydration. Their effects are now `transparent`, taking no hydration id.
+  - When created while hydrating, `createVisibilityObserver` (without `initialValue`) and `createIntersectionObserver`'s `isVisible` now start at the server's `false` instead of throwing `NotReadyError` before the first observation, so server-rendered content isn't replaced by a `<Loading>` fallback while waiting for the observer.
+  - `isVisible(el)` for an element the observer hadn't reported yet now tracks observer reports so readers re-run on first observation.
+
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 3.0.0
 
 ### Major Changes
