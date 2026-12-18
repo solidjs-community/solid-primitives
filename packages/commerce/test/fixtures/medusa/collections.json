@@ -1,0 +1,16 @@
+{
+  "collections": [
+    {
+      "id": "pcol_01JC8XQ3H2J4K6L8M0N2P4Q6RS",
+      "title": "Summer",
+      "handle": "summer",
+      "metadata": null,
+      "created_at": "2025-01-14T10:20:00.000Z",
+      "updated_at": "2025-01-14T10:20:00.000Z",
+      "deleted_at": null
+    }
+  ],
+  "count": 1,
+  "offset": 0,
+  "limit": 100
+}

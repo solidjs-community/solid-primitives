@@ -129,7 +129,7 @@ function fixUnclosedVoidTags(markdown: string): string {
  * `PRERELEASE_TAG` keeps the examples on the same release line as the docs. `external=` stops
  * esm.sh bundling its own copy of Solid, which would break reactivity across the boundary.
  */
-function toReplBlocks(markdown: string): string {
+function toReplBlocks(markdown: string, unreleased: ReadonlySet<string> = new Set()): string {
   const lines = markdown.split("\n");
   const out: string[] = [];
   const fenceOpenRe = /^(`{3,})\s*(\S*)\s*(.*)$/;
@@ -164,6 +164,10 @@ function toReplBlocks(markdown: string): string {
     const imports = Object.fromEntries(
       specifiers.map(spec => {
         const [, pkg, subpath = ""] = spec.match(/^(@solid-primitives\/[a-z0-9-]+)(\/.*)?$/)!;
+        const name = pkg!.slice("@solid-primitives/".length);
+        // Not on npm yet: the dev server bundles it from source (scripts/repl-local.ts).
+        if (unreleased.has(name))
+          return [spec, `/__repl-local/${name}/${subpath ? subpath.slice(1) : "index"}.js`];
         return [
           spec,
           `https://esm.sh/${pkg}${versionSuffix}${subpath}?external=solid-js,@solidjs/web,solid-js/internal&dev`,
@@ -373,12 +377,18 @@ async function main() {
   // so it runs alongside the per-module README/page work below instead of after it.
   const statsPromise = getProjectStats(modules.map(m => m.name));
 
+  // Packages that have never been released (version 0.0.0) can't come from esm.sh yet.
+  const unreleased = new Set(modules.filter(m => m.version === "0.0.0").map(m => m.name));
+
   const byCategory = new Map<string, ModuleData[]>();
 
   for (const module of modules) {
     const readmePath = path.join(packagesDir, module.name, "README.md");
     const rawReadme = await fsp.readFile(readmePath, "utf8");
-    const cleaned = toReplBlocks(fixUnclosedVoidTags(cleanReadme(rawReadme, module.name)));
+    const cleaned = toReplBlocks(
+      fixUnclosedVoidTags(cleanReadme(rawReadme, module.name)),
+      unreleased,
+    );
     const lastUpdated = getPackageLastUpdated(module.name);
     const page =
       frontmatter(getDisplayName(module.name), module) +

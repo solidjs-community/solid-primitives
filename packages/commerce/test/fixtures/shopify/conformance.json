@@ -1,0 +1,3039 @@
+[
+  {
+    "op": "CartCreate",
+    "variables": {
+      "input": {
+        "lines": [
+          {
+            "merchandiseId": "gid://shopify/ProductVariant/43695710371862",
+            "quantity": 1
+          }
+        ],
+        "buyerIdentity": {
+          "countryCode": "CA"
+        }
+      },
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartCreate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-2bda482cccb14437aa9869de1b45d193?key=0b6e7357b8b188002103928dbc01c09c",
+            "totalQuantity": 1,
+            "note": "",
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379465",
+                  "quantity": 1,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710371862",
+                    "title": "Small",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Small"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [],
+          "warnings": []
+        }
+      }
+    }
+  },
+  {
+    "op": "Cart",
+    "variables": {
+      "id": "gid://shopify/Cart/c1-2bda482cccb14437aa9869de1b45d193?key=0b6e7357b8b188002103928dbc01c09c",
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cart": {
+          "id": "gid://shopify/Cart/c1-2bda482cccb14437aa9869de1b45d193?key=0b6e7357b8b188002103928dbc01c09c",
+          "totalQuantity": 1,
+          "note": "",
+          "discountCodes": [],
+          "appliedGiftCards": [],
+          "buyerIdentity": {
+            "countryCode": "CA",
+            "email": null,
+            "customer": null
+          },
+          "cost": {
+            "subtotalAmount": {
+              "amount": "25.0",
+              "currencyCode": "CAD"
+            },
+            "subtotalAmountEstimated": false,
+            "totalAmount": {
+              "amount": "25.0",
+              "currencyCode": "CAD"
+            },
+            "totalAmountEstimated": false,
+            "taxesIncluded": false
+          },
+          "lines": {
+            "pageInfo": {
+              "hasNextPage": false
+            },
+            "nodes": [
+              {
+                "__typename": "CartLine",
+                "id": "gid://shopify/CartLine/379465",
+                "quantity": 1,
+                "attributes": [],
+                "cost": {
+                  "amountPerQuantity": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  },
+                  "compareAtAmountPerQuantity": null,
+                  "subtotalAmount": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  },
+                  "totalAmount": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "merchandise": {
+                  "id": "gid://shopify/ProductVariant/43695710371862",
+                  "title": "Small",
+                  "selectedOptions": [
+                    {
+                      "name": "Size",
+                      "value": "Small"
+                    }
+                  ],
+                  "image": {
+                    "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                    "altText": null,
+                    "width": 4096,
+                    "height": 4096
+                  },
+                  "quantityRule": {
+                    "minimum": 0,
+                    "maximum": null,
+                    "increment": 0
+                  },
+                  "product": {
+                    "id": "gid://shopify/Product/7982853619734",
+                    "handle": "slides",
+                    "title": "Slides"
+                  }
+                },
+                "parentRelationship": null
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "CartCreate",
+    "variables": {
+      "input": {
+        "lines": [
+          {
+            "merchandiseId": "gid://shopify/ProductVariant/43695710371862",
+            "quantity": 1
+          }
+        ],
+        "buyerIdentity": {
+          "countryCode": "CA"
+        }
+      },
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartCreate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-7109c8d11ff745139cc87fd3434f4004?key=f63d59c903556d4cef648396572b3f49",
+            "totalQuantity": 1,
+            "note": "",
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379466",
+                  "quantity": 1,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710371862",
+                    "title": "Small",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Small"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [],
+          "warnings": []
+        }
+      }
+    }
+  },
+  {
+    "op": "CartLinesAdd",
+    "variables": {
+      "cartId": "gid://shopify/Cart/c1-7109c8d11ff745139cc87fd3434f4004?key=f63d59c903556d4cef648396572b3f49",
+      "lines": [
+        {
+          "merchandiseId": "gid://shopify/ProductVariant/43695710404630",
+          "quantity": 1
+        }
+      ],
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartLinesAdd": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-7109c8d11ff745139cc87fd3434f4004?key=f63d59c903556d4cef648396572b3f49",
+            "totalQuantity": 2,
+            "note": "",
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "50.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "50.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379467",
+                  "quantity": 1,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710404630",
+                    "title": "Medium",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Medium"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                },
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379466",
+                  "quantity": 1,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710371862",
+                    "title": "Small",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Small"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [],
+          "warnings": []
+        }
+      }
+    }
+  },
+  {
+    "op": "Cart",
+    "variables": {
+      "id": "gid://shopify/Cart/c1-7109c8d11ff745139cc87fd3434f4004?key=f63d59c903556d4cef648396572b3f49",
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cart": {
+          "id": "gid://shopify/Cart/c1-7109c8d11ff745139cc87fd3434f4004?key=f63d59c903556d4cef648396572b3f49",
+          "totalQuantity": 2,
+          "note": "",
+          "discountCodes": [],
+          "appliedGiftCards": [],
+          "buyerIdentity": {
+            "countryCode": "CA",
+            "email": null,
+            "customer": null
+          },
+          "cost": {
+            "subtotalAmount": {
+              "amount": "50.0",
+              "currencyCode": "CAD"
+            },
+            "subtotalAmountEstimated": false,
+            "totalAmount": {
+              "amount": "50.0",
+              "currencyCode": "CAD"
+            },
+            "totalAmountEstimated": false,
+            "taxesIncluded": false
+          },
+          "lines": {
+            "pageInfo": {
+              "hasNextPage": false
+            },
+            "nodes": [
+              {
+                "__typename": "CartLine",
+                "id": "gid://shopify/CartLine/379467",
+                "quantity": 1,
+                "attributes": [],
+                "cost": {
+                  "amountPerQuantity": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  },
+                  "compareAtAmountPerQuantity": null,
+                  "subtotalAmount": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  },
+                  "totalAmount": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "merchandise": {
+                  "id": "gid://shopify/ProductVariant/43695710404630",
+                  "title": "Medium",
+                  "selectedOptions": [
+                    {
+                      "name": "Size",
+                      "value": "Medium"
+                    }
+                  ],
+                  "image": {
+                    "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                    "altText": null,
+                    "width": 4096,
+                    "height": 4096
+                  },
+                  "quantityRule": {
+                    "minimum": 0,
+                    "maximum": null,
+                    "increment": 0
+                  },
+                  "product": {
+                    "id": "gid://shopify/Product/7982853619734",
+                    "handle": "slides",
+                    "title": "Slides"
+                  }
+                },
+                "parentRelationship": null
+              },
+              {
+                "__typename": "CartLine",
+                "id": "gid://shopify/CartLine/379466",
+                "quantity": 1,
+                "attributes": [],
+                "cost": {
+                  "amountPerQuantity": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  },
+                  "compareAtAmountPerQuantity": null,
+                  "subtotalAmount": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  },
+                  "totalAmount": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "merchandise": {
+                  "id": "gid://shopify/ProductVariant/43695710371862",
+                  "title": "Small",
+                  "selectedOptions": [
+                    {
+                      "name": "Size",
+                      "value": "Small"
+                    }
+                  ],
+                  "image": {
+                    "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                    "altText": null,
+                    "width": 4096,
+                    "height": 4096
+                  },
+                  "quantityRule": {
+                    "minimum": 0,
+                    "maximum": null,
+                    "increment": 0
+                  },
+                  "product": {
+                    "id": "gid://shopify/Product/7982853619734",
+                    "handle": "slides",
+                    "title": "Slides"
+                  }
+                },
+                "parentRelationship": null
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "CartLinesUpdate",
+    "variables": {
+      "cartId": "gid://shopify/Cart/c1-7109c8d11ff745139cc87fd3434f4004?key=f63d59c903556d4cef648396572b3f49",
+      "lines": [
+        {
+          "id": "gid://shopify/CartLine/379466",
+          "quantity": 3
+        }
+      ],
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartLinesUpdate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-7109c8d11ff745139cc87fd3434f4004?key=f63d59c903556d4cef648396572b3f49",
+            "totalQuantity": 4,
+            "note": "",
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "100.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "100.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379467",
+                  "quantity": 1,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710404630",
+                    "title": "Medium",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Medium"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                },
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379466",
+                  "quantity": 3,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "75.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "75.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710371862",
+                    "title": "Small",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Small"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [],
+          "warnings": []
+        }
+      }
+    }
+  },
+  {
+    "op": "Cart",
+    "variables": {
+      "id": "gid://shopify/Cart/c1-7109c8d11ff745139cc87fd3434f4004?key=f63d59c903556d4cef648396572b3f49",
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cart": {
+          "id": "gid://shopify/Cart/c1-7109c8d11ff745139cc87fd3434f4004?key=f63d59c903556d4cef648396572b3f49",
+          "totalQuantity": 4,
+          "note": "",
+          "discountCodes": [],
+          "appliedGiftCards": [],
+          "buyerIdentity": {
+            "countryCode": "CA",
+            "email": null,
+            "customer": null
+          },
+          "cost": {
+            "subtotalAmount": {
+              "amount": "100.0",
+              "currencyCode": "CAD"
+            },
+            "subtotalAmountEstimated": false,
+            "totalAmount": {
+              "amount": "100.0",
+              "currencyCode": "CAD"
+            },
+            "totalAmountEstimated": false,
+            "taxesIncluded": false
+          },
+          "lines": {
+            "pageInfo": {
+              "hasNextPage": false
+            },
+            "nodes": [
+              {
+                "__typename": "CartLine",
+                "id": "gid://shopify/CartLine/379467",
+                "quantity": 1,
+                "attributes": [],
+                "cost": {
+                  "amountPerQuantity": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  },
+                  "compareAtAmountPerQuantity": null,
+                  "subtotalAmount": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  },
+                  "totalAmount": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "merchandise": {
+                  "id": "gid://shopify/ProductVariant/43695710404630",
+                  "title": "Medium",
+                  "selectedOptions": [
+                    {
+                      "name": "Size",
+                      "value": "Medium"
+                    }
+                  ],
+                  "image": {
+                    "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                    "altText": null,
+                    "width": 4096,
+                    "height": 4096
+                  },
+                  "quantityRule": {
+                    "minimum": 0,
+                    "maximum": null,
+                    "increment": 0
+                  },
+                  "product": {
+                    "id": "gid://shopify/Product/7982853619734",
+                    "handle": "slides",
+                    "title": "Slides"
+                  }
+                },
+                "parentRelationship": null
+              },
+              {
+                "__typename": "CartLine",
+                "id": "gid://shopify/CartLine/379466",
+                "quantity": 3,
+                "attributes": [],
+                "cost": {
+                  "amountPerQuantity": {
+                    "amount": "25.0",
+                    "currencyCode": "CAD"
+                  },
+                  "compareAtAmountPerQuantity": null,
+                  "subtotalAmount": {
+                    "amount": "75.0",
+                    "currencyCode": "CAD"
+                  },
+                  "totalAmount": {
+                    "amount": "75.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "merchandise": {
+                  "id": "gid://shopify/ProductVariant/43695710371862",
+                  "title": "Small",
+                  "selectedOptions": [
+                    {
+                      "name": "Size",
+                      "value": "Small"
+                    }
+                  ],
+                  "image": {
+                    "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                    "altText": null,
+                    "width": 4096,
+                    "height": 4096
+                  },
+                  "quantityRule": {
+                    "minimum": 0,
+                    "maximum": null,
+                    "increment": 0
+                  },
+                  "product": {
+                    "id": "gid://shopify/Product/7982853619734",
+                    "handle": "slides",
+                    "title": "Slides"
+                  }
+                },
+                "parentRelationship": null
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "CartCreate",
+    "variables": {
+      "input": {
+        "lines": [
+          {
+            "merchandiseId": "gid://shopify/ProductVariant/43695710371862",
+            "quantity": 1
+          }
+        ],
+        "buyerIdentity": {
+          "countryCode": "CA"
+        }
+      },
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartCreate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-eaa3e5d6ade946d983f67f92d5edbdaa?key=2bc832adf7fe33cf28385a40c1035247",
+            "totalQuantity": 1,
+            "note": "",
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379470",
+                  "quantity": 1,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710371862",
+                    "title": "Small",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Small"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [],
+          "warnings": []
+        }
+      }
+    }
+  },
+  {
+    "op": "CartLinesUpdate",
+    "variables": {
+      "cartId": "gid://shopify/Cart/c1-eaa3e5d6ade946d983f67f92d5edbdaa?key=2bc832adf7fe33cf28385a40c1035247",
+      "lines": [
+        {
+          "id": "gid://shopify/CartLine/379470",
+          "quantity": 0
+        }
+      ],
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartLinesUpdate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-eaa3e5d6ade946d983f67f92d5edbdaa?key=2bc832adf7fe33cf28385a40c1035247",
+            "totalQuantity": 0,
+            "note": "",
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "0.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "0.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": []
+            }
+          },
+          "userErrors": [],
+          "warnings": []
+        }
+      }
+    }
+  },
+  {
+    "op": "CartCreate",
+    "variables": {
+      "input": {
+        "lines": [
+          {
+            "merchandiseId": "gid://shopify/ProductVariant/43695710371862",
+            "quantity": 1
+          }
+        ],
+        "buyerIdentity": {
+          "countryCode": "CA"
+        }
+      },
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartCreate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-0acf5c1a706e4ceeb74b1db4deaf6dc1?key=3a407b3b901ac8664be1f83b6e15aba2",
+            "totalQuantity": 1,
+            "note": "",
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379471",
+                  "quantity": 1,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710371862",
+                    "title": "Small",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Small"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [],
+          "warnings": []
+        }
+      }
+    }
+  },
+  {
+    "op": "CartLinesUpdate",
+    "variables": {
+      "cartId": "gid://shopify/Cart/c1-0acf5c1a706e4ceeb74b1db4deaf6dc1?key=3a407b3b901ac8664be1f83b6e15aba2",
+      "lines": [
+        {
+          "id": "gid://shopify/CartLine/379471",
+          "quantity": 0
+        }
+      ],
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartLinesUpdate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-0acf5c1a706e4ceeb74b1db4deaf6dc1?key=3a407b3b901ac8664be1f83b6e15aba2",
+            "totalQuantity": 0,
+            "note": "",
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "0.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "0.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": []
+            }
+          },
+          "userErrors": [],
+          "warnings": []
+        }
+      }
+    }
+  },
+  {
+    "op": "CartCreate",
+    "variables": {
+      "input": {
+        "lines": [
+          {
+            "merchandiseId": "gid://shopify/ProductVariant/43695710371862",
+            "quantity": 1
+          }
+        ],
+        "buyerIdentity": {
+          "countryCode": "CA"
+        }
+      },
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartCreate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-352e16e43d5f4359a5060fb7875f6bfd?key=04b9512cd18721126c1345a88038db15",
+            "totalQuantity": 1,
+            "note": "",
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379472",
+                  "quantity": 1,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710371862",
+                    "title": "Small",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Small"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [],
+          "warnings": []
+        }
+      }
+    }
+  },
+  {
+    "op": "CartDiscountCodesUpdate",
+    "variables": {
+      "cartId": "gid://shopify/Cart/c1-352e16e43d5f4359a5060fb7875f6bfd?key=04b9512cd18721126c1345a88038db15",
+      "discountCodes": ["BOGUS10"],
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartDiscountCodesUpdate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-352e16e43d5f4359a5060fb7875f6bfd?key=04b9512cd18721126c1345a88038db15",
+            "totalQuantity": 1,
+            "note": "",
+            "discountCodes": [
+              {
+                "code": "BOGUS10",
+                "applicable": false
+              }
+            ],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379472",
+                  "quantity": 1,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710371862",
+                    "title": "Small",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Small"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [],
+          "warnings": [
+            {
+              "code": "DISCOUNT_NOT_FOUND",
+              "message": "Enter a valid discount code",
+              "target": "gid://shopify/Cart/c1-352e16e43d5f4359a5060fb7875f6bfd?key=04b9512cd18721126c1345a88038db15"
+            }
+          ]
+        }
+      }
+    }
+  },
+  {
+    "op": "CollectionProducts",
+    "variables": {
+      "handle": "men",
+      "first": 2,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "collection": {
+          "id": "gid://shopify/Collection/429493780502",
+          "products": {
+            "filters": [],
+            "nodes": [
+              {
+                "id": "gid://shopify/Product/7982904639510",
+                "handle": "hoodie-old",
+                "title": "Hoodie",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/3d4d46da1bdbda2bf52f92987e6d4108770eb0a8f233f63a279849fce731f5af.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "90.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "90.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              },
+              {
+                "id": "gid://shopify/Product/7982902771734",
+                "handle": "men-t-shirt",
+                "title": "Men's T-shirt",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/c99af4de567f8baafab47fa2d5267d83a997f9082892f01d7145c0eaa5403832.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "40.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "40.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": true,
+              "hasPreviousPage": false,
+              "startCursor": "eyJjIjoicG9zaXRpb24iLCJ2IjoxLCJpIjoxOTEzOTl9",
+              "endCursor": "eyJjIjoicG9zaXRpb24iLCJ2IjoyLCJpIjoxOTE0MDB9"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "CollectionProducts",
+    "variables": {
+      "handle": "men",
+      "first": 2,
+      "after": "eyJjIjoicG9zaXRpb24iLCJ2IjoyLCJpIjoxOTE0MDB9",
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "collection": {
+          "id": "gid://shopify/Collection/429493780502",
+          "products": {
+            "filters": [],
+            "nodes": [
+              {
+                "id": "gid://shopify/Product/7982905098262",
+                "handle": "men-crewneck",
+                "title": "Men's Crewneck",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/4ecbbab490d5a90c04074428b4b0e09358c6895050db590ffbb84e1f8e05fbbc.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "120.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "120.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              },
+              {
+                "id": "gid://shopify/Product/7982856273942",
+                "handle": "sweatpants",
+                "title": "Sweatpants",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/e4fe192f0e86ffc74d3b906f754119d4b5f4432cf01120d090ab7eb5182e8897.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "35.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "42.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": true,
+              "hasPreviousPage": true,
+              "startCursor": "eyJjIjoicG9zaXRpb24iLCJ2IjozLCJpIjoxOTE0MDF9",
+              "endCursor": "eyJjIjoicG9zaXRpb24iLCJ2Ijo0LCJpIjoxOTE0MDJ9"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "CollectionProducts",
+    "variables": {
+      "handle": "men",
+      "first": 2,
+      "sortKey": "COLLECTION_DEFAULT",
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "collection": {
+          "id": "gid://shopify/Collection/429493780502",
+          "products": {
+            "filters": [],
+            "nodes": [
+              {
+                "id": "gid://shopify/Product/7982904639510",
+                "handle": "hoodie-old",
+                "title": "Hoodie",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/3d4d46da1bdbda2bf52f92987e6d4108770eb0a8f233f63a279849fce731f5af.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "90.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "90.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              },
+              {
+                "id": "gid://shopify/Product/7982902771734",
+                "handle": "men-t-shirt",
+                "title": "Men's T-shirt",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/c99af4de567f8baafab47fa2d5267d83a997f9082892f01d7145c0eaa5403832.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "40.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "40.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": true,
+              "hasPreviousPage": false,
+              "startCursor": "eyJjIjoicG9zaXRpb24iLCJ2IjoxLCJpIjoxOTEzOTl9",
+              "endCursor": "eyJjIjoicG9zaXRpb24iLCJ2IjoyLCJpIjoxOTE0MDB9"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "CollectionProducts",
+    "variables": {
+      "handle": "men",
+      "first": 2,
+      "sortKey": "BEST_SELLING",
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "collection": {
+          "id": "gid://shopify/Collection/429493780502",
+          "products": {
+            "filters": [],
+            "nodes": [
+              {
+                "id": "gid://shopify/Product/7982904639510",
+                "handle": "hoodie-old",
+                "title": "Hoodie",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/3d4d46da1bdbda2bf52f92987e6d4108770eb0a8f233f63a279849fce731f5af.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "90.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "90.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              },
+              {
+                "id": "gid://shopify/Product/7982902771734",
+                "handle": "men-t-shirt",
+                "title": "Men's T-shirt",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/c99af4de567f8baafab47fa2d5267d83a997f9082892f01d7145c0eaa5403832.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "40.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "40.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": true,
+              "hasPreviousPage": false,
+              "startCursor": "eyJjIjoicG9zaXRpb24iLCJ2IjoxLCJpIjoxOTEzOTl9",
+              "endCursor": "eyJjIjoicG9zaXRpb24iLCJ2IjoyLCJpIjoxOTE0MDB9"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "CollectionProducts",
+    "variables": {
+      "handle": "men",
+      "first": 2,
+      "sortKey": "CREATED",
+      "reverse": true,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "collection": {
+          "id": "gid://shopify/Collection/429493780502",
+          "products": {
+            "filters": [],
+            "nodes": [
+              {
+                "id": "gid://shopify/Product/7983595487254",
+                "handle": "high-top-sneakers",
+                "title": "High Top Sneakers",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/bb74594d8c235ffbf67f512fa1a7583df84595d7320e5145b35f169b7a7f2f6c.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "180.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "180.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              },
+              {
+                "id": "gid://shopify/Product/7983595388950",
+                "handle": "gray-runners",
+                "title": "Gray Runners",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/797e1d2346b3df0d3b82749af3a05a265f0e61e5067a14bdc9ba0e204a02ab21.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "30.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "30.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": true,
+              "hasPreviousPage": false,
+              "startCursor": "eyJjIjoiY3JlYXRlZF9hdCIsInYiOiIyMDI2LTA4LTE0VDE1OjU3OjU0LjgxNTI4MloiLCJpIjoyN30",
+              "endCursor": "eyJjIjoiY3JlYXRlZF9hdCIsInYiOiIyMDI2LTA4LTE0VDE1OjU3OjU0LjczNzAxM1oiLCJpIjoyNX0"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "CollectionProducts",
+    "variables": {
+      "handle": "men",
+      "first": 2,
+      "sortKey": "PRICE",
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "collection": {
+          "id": "gid://shopify/Collection/429493780502",
+          "products": {
+            "filters": [],
+            "nodes": [
+              {
+                "id": "gid://shopify/Product/7983595388950",
+                "handle": "gray-runners",
+                "title": "Gray Runners",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/797e1d2346b3df0d3b82749af3a05a265f0e61e5067a14bdc9ba0e204a02ab21.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "30.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "30.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              },
+              {
+                "id": "gid://shopify/Product/7982856273942",
+                "handle": "sweatpants",
+                "title": "Sweatpants",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/e4fe192f0e86ffc74d3b906f754119d4b5f4432cf01120d090ab7eb5182e8897.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "35.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "42.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": true,
+              "hasPreviousPage": false,
+              "startCursor": "eyJjIjoicHJpY2UiLCJ2IjoiMzAuMCIsImkiOjI1fQ",
+              "endCursor": "eyJjIjoicHJpY2UiLCJ2IjoiMzUuMCIsImkiOjJ9"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "CollectionProducts",
+    "variables": {
+      "handle": "men",
+      "first": 2,
+      "sortKey": "PRICE",
+      "reverse": true,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "collection": {
+          "id": "gid://shopify/Collection/429493780502",
+          "products": {
+            "filters": [],
+            "nodes": [
+              {
+                "id": "gid://shopify/Product/7983595356182",
+                "handle": "gray-leather-sneakers",
+                "title": "Gray Leather Sneakers",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/a70ad4a5100e25be731159d1c6ec53517c407cf93a48ed3ca0184a879276d9c2.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "1000.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "1000.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              },
+              {
+                "id": "gid://shopify/Product/7983595487254",
+                "handle": "high-top-sneakers",
+                "title": "High Top Sneakers",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/bb74594d8c235ffbf67f512fa1a7583df84595d7320e5145b35f169b7a7f2f6c.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "180.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "180.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": true,
+              "hasPreviousPage": false,
+              "startCursor": "eyJjIjoicHJpY2UiLCJ2IjoiMTAwMC4wIiwiaSI6MjR9",
+              "endCursor": "eyJjIjoicHJpY2UiLCJ2IjoiMTgwLjAiLCJpIjoyN30"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "CollectionProducts",
+    "variables": {
+      "handle": "men",
+      "first": 2,
+      "sortKey": "TITLE",
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "collection": {
+          "id": "gid://shopify/Collection/429493780502",
+          "products": {
+            "filters": [],
+            "nodes": [
+              {
+                "id": "gid://shopify/Product/7983593095190",
+                "handle": "canvas-sneakers",
+                "title": "Canvas Sneakers",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/4e6a1c46ff8e481db3972a6c2e816e878ab78acf2d6593ca9cf8ac9d5a344b3a.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "40.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "40.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              },
+              {
+                "id": "gid://shopify/Product/7983595356182",
+                "handle": "gray-leather-sneakers",
+                "title": "Gray Leather Sneakers",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/a70ad4a5100e25be731159d1c6ec53517c407cf93a48ed3ca0184a879276d9c2.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "1000.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "1000.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": true,
+              "hasPreviousPage": false,
+              "startCursor": "eyJjIjoidGl0bGUiLCJ2IjoiQ2FudmFzIFNuZWFrZXJzIiwiaSI6MTN9",
+              "endCursor": "eyJjIjoidGl0bGUiLCJ2IjoiR3JheSBMZWF0aGVyIFNuZWFrZXJzIiwiaSI6MjR9"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "CollectionProducts",
+    "variables": {
+      "handle": "men",
+      "first": 2,
+      "sortKey": "TITLE",
+      "reverse": true,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "collection": {
+          "id": "gid://shopify/Collection/429493780502",
+          "products": {
+            "filters": [],
+            "nodes": [
+              {
+                "id": "gid://shopify/Product/7983595323414",
+                "handle": "white-leather-sneakers",
+                "title": "White Leather Sneakers",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/f29f7c2c49dfed5f080884f85ffcfd562294da2c83646d0a2c007e00fb2deeb1.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "90.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "90.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              },
+              {
+                "id": "gid://shopify/Product/7982856273942",
+                "handle": "sweatpants",
+                "title": "Sweatpants",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/e4fe192f0e86ffc74d3b906f754119d4b5f4432cf01120d090ab7eb5182e8897.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "35.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "42.0",
+                    "currencyCode": "CAD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "CAD"
+                  }
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": true,
+              "hasPreviousPage": false,
+              "startCursor": "eyJjIjoidGl0bGUiLCJ2IjoiV2hpdGUgTGVhdGhlciBTbmVha2VycyIsImkiOjIzfQ",
+              "endCursor": "eyJjIjoidGl0bGUiLCJ2IjoiU3dlYXRwYW50cyIsImkiOjJ9"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "SearchProducts",
+    "variables": {
+      "query": "shirt",
+      "first": 2,
+      "sortKey": "RELEVANCE",
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "search": {
+          "totalCount": 4,
+          "productFilters": [],
+          "nodes": [
+            {
+              "id": "gid://shopify/Product/7982902771734",
+              "handle": "men-t-shirt",
+              "title": "Men's T-shirt",
+              "availableForSale": true,
+              "featuredImage": {
+                "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/c99af4de567f8baafab47fa2d5267d83a997f9082892f01d7145c0eaa5403832.jpg",
+                "altText": null,
+                "width": 4096,
+                "height": 4096
+              },
+              "priceRange": {
+                "minVariantPrice": {
+                  "amount": "40.0",
+                  "currencyCode": "CAD"
+                },
+                "maxVariantPrice": {
+                  "amount": "40.0",
+                  "currencyCode": "CAD"
+                }
+              },
+              "compareAtPriceRange": {
+                "minVariantPrice": {
+                  "amount": "0.0",
+                  "currencyCode": "CAD"
+                },
+                "maxVariantPrice": {
+                  "amount": "0.0",
+                  "currencyCode": "CAD"
+                }
+              }
+            },
+            {
+              "id": "gid://shopify/Product/7983592374294",
+              "handle": "women-t-shirt",
+              "title": "Women's T-shirt",
+              "availableForSale": true,
+              "featuredImage": {
+                "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/313a2bf49d67db5a50828cfac7f1466cba32f48bbb0223148ecaeb8fe5e157d6.jpg",
+                "altText": null,
+                "width": 4096,
+                "height": 4096
+              },
+              "priceRange": {
+                "minVariantPrice": {
+                  "amount": "40.0",
+                  "currencyCode": "CAD"
+                },
+                "maxVariantPrice": {
+                  "amount": "40.0",
+                  "currencyCode": "CAD"
+                }
+              },
+              "compareAtPriceRange": {
+                "minVariantPrice": {
+                  "amount": "0.0",
+                  "currencyCode": "CAD"
+                },
+                "maxVariantPrice": {
+                  "amount": "0.0",
+                  "currencyCode": "CAD"
+                }
+              }
+            }
+          ],
+          "pageInfo": {
+            "hasNextPage": true,
+            "hasPreviousPage": false,
+            "startCursor": "eyJjIjoiaWQiLCJ2IjozLCJpIjozfQ",
+            "endCursor": "eyJjIjoiaWQiLCJ2IjoxMiwiaSI6MTJ9"
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "ProductByHandle",
+    "variables": {
+      "handle": "slides",
+      "variantsFirst": 100,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "product": {
+          "id": "gid://shopify/Product/7982853619734",
+          "handle": "slides",
+          "title": "Slides",
+          "availableForSale": true,
+          "featuredImage": {
+            "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+            "altText": null,
+            "width": 4096,
+            "height": 4096
+          },
+          "priceRange": {
+            "minVariantPrice": {
+              "amount": "25.0",
+              "currencyCode": "CAD"
+            },
+            "maxVariantPrice": {
+              "amount": "25.0",
+              "currencyCode": "CAD"
+            }
+          },
+          "compareAtPriceRange": {
+            "minVariantPrice": {
+              "amount": "0.0",
+              "currencyCode": "CAD"
+            },
+            "maxVariantPrice": {
+              "amount": "0.0",
+              "currencyCode": "CAD"
+            }
+          },
+          "descriptionHtml": "<p>Simple, minimal and comfortable, these slides feature a classic design in the perfect shade of iron. Whether you're just lounging around the house or running errands, these slides will offer all-day comfort.</p>",
+          "images": {
+            "nodes": [
+              {
+                "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                "altText": null,
+                "width": 4096,
+                "height": 4096
+              }
+            ]
+          },
+          "options": [
+            {
+              "id": "gid://shopify/ProductOption/10",
+              "name": "Size",
+              "optionValues": [
+                {
+                  "id": "gid://shopify/ProductOptionValue/1000",
+                  "name": "Small",
+                  "swatch": null,
+                  "firstSelectableVariant": {
+                    "product": {
+                      "handle": "slides"
+                    }
+                  }
+                },
+                {
+                  "id": "gid://shopify/ProductOptionValue/1001",
+                  "name": "Medium",
+                  "swatch": null,
+                  "firstSelectableVariant": {
+                    "product": {
+                      "handle": "slides"
+                    }
+                  }
+                },
+                {
+                  "id": "gid://shopify/ProductOptionValue/1002",
+                  "name": "Large",
+                  "swatch": null,
+                  "firstSelectableVariant": {
+                    "product": {
+                      "handle": "slides"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "encodedVariantExistence": "v1_0-2",
+          "encodedVariantAvailability": "v1_0-2",
+          "variants": {
+            "nodes": [
+              {
+                "id": "gid://shopify/ProductVariant/43695710371862",
+                "sku": null,
+                "title": "Small",
+                "availableForSale": true,
+                "currentlyNotInStock": false,
+                "selectedOptions": [
+                  {
+                    "name": "Size",
+                    "value": "Small"
+                  }
+                ],
+                "price": {
+                  "amount": "25.0",
+                  "currencyCode": "CAD"
+                },
+                "compareAtPrice": null,
+                "unitPrice": null,
+                "image": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "quantityRule": {
+                  "minimum": 0,
+                  "maximum": null,
+                  "increment": 0
+                }
+              },
+              {
+                "id": "gid://shopify/ProductVariant/43695710404630",
+                "sku": null,
+                "title": "Medium",
+                "availableForSale": true,
+                "currentlyNotInStock": false,
+                "selectedOptions": [
+                  {
+                    "name": "Size",
+                    "value": "Medium"
+                  }
+                ],
+                "price": {
+                  "amount": "25.0",
+                  "currencyCode": "CAD"
+                },
+                "compareAtPrice": null,
+                "unitPrice": null,
+                "image": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "quantityRule": {
+                  "minimum": 0,
+                  "maximum": null,
+                  "increment": 0
+                }
+              },
+              {
+                "id": "gid://shopify/ProductVariant/43695710437398",
+                "sku": null,
+                "title": "Large",
+                "availableForSale": true,
+                "currentlyNotInStock": false,
+                "selectedOptions": [
+                  {
+                    "name": "Size",
+                    "value": "Large"
+                  }
+                ],
+                "price": {
+                  "amount": "25.0",
+                  "currencyCode": "CAD"
+                },
+                "compareAtPrice": null,
+                "unitPrice": null,
+                "image": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "quantityRule": {
+                  "minimum": 0,
+                  "maximum": null,
+                  "increment": 0
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": false
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "ProductByHandle",
+    "variables": {
+      "handle": "conformance-missing-product",
+      "variantsFirst": 100,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "product": null
+      }
+    }
+  },
+  {
+    "op": "ProductById",
+    "variables": {
+      "id": "gid://shopify/Product/7982853619734",
+      "variantsFirst": 100,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "product": {
+          "id": "gid://shopify/Product/7982853619734",
+          "handle": "slides",
+          "title": "Slides",
+          "availableForSale": true,
+          "featuredImage": {
+            "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+            "altText": null,
+            "width": 4096,
+            "height": 4096
+          },
+          "priceRange": {
+            "minVariantPrice": {
+              "amount": "25.0",
+              "currencyCode": "CAD"
+            },
+            "maxVariantPrice": {
+              "amount": "25.0",
+              "currencyCode": "CAD"
+            }
+          },
+          "compareAtPriceRange": {
+            "minVariantPrice": {
+              "amount": "0.0",
+              "currencyCode": "CAD"
+            },
+            "maxVariantPrice": {
+              "amount": "0.0",
+              "currencyCode": "CAD"
+            }
+          },
+          "descriptionHtml": "<p>Simple, minimal and comfortable, these slides feature a classic design in the perfect shade of iron. Whether you're just lounging around the house or running errands, these slides will offer all-day comfort.</p>",
+          "images": {
+            "nodes": [
+              {
+                "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                "altText": null,
+                "width": 4096,
+                "height": 4096
+              }
+            ]
+          },
+          "options": [
+            {
+              "id": "gid://shopify/ProductOption/10",
+              "name": "Size",
+              "optionValues": [
+                {
+                  "id": "gid://shopify/ProductOptionValue/1000",
+                  "name": "Small",
+                  "swatch": null,
+                  "firstSelectableVariant": {
+                    "product": {
+                      "handle": "slides"
+                    }
+                  }
+                },
+                {
+                  "id": "gid://shopify/ProductOptionValue/1001",
+                  "name": "Medium",
+                  "swatch": null,
+                  "firstSelectableVariant": {
+                    "product": {
+                      "handle": "slides"
+                    }
+                  }
+                },
+                {
+                  "id": "gid://shopify/ProductOptionValue/1002",
+                  "name": "Large",
+                  "swatch": null,
+                  "firstSelectableVariant": {
+                    "product": {
+                      "handle": "slides"
+                    }
+                  }
+                }
+              ]
+            }
+          ],
+          "encodedVariantExistence": "v1_0-2",
+          "encodedVariantAvailability": "v1_0-2",
+          "variants": {
+            "nodes": [
+              {
+                "id": "gid://shopify/ProductVariant/43695710371862",
+                "sku": null,
+                "title": "Small",
+                "availableForSale": true,
+                "currentlyNotInStock": false,
+                "selectedOptions": [
+                  {
+                    "name": "Size",
+                    "value": "Small"
+                  }
+                ],
+                "price": {
+                  "amount": "25.0",
+                  "currencyCode": "CAD"
+                },
+                "compareAtPrice": null,
+                "unitPrice": null,
+                "image": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "quantityRule": {
+                  "minimum": 0,
+                  "maximum": null,
+                  "increment": 0
+                }
+              },
+              {
+                "id": "gid://shopify/ProductVariant/43695710404630",
+                "sku": null,
+                "title": "Medium",
+                "availableForSale": true,
+                "currentlyNotInStock": false,
+                "selectedOptions": [
+                  {
+                    "name": "Size",
+                    "value": "Medium"
+                  }
+                ],
+                "price": {
+                  "amount": "25.0",
+                  "currencyCode": "CAD"
+                },
+                "compareAtPrice": null,
+                "unitPrice": null,
+                "image": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "quantityRule": {
+                  "minimum": 0,
+                  "maximum": null,
+                  "increment": 0
+                }
+              },
+              {
+                "id": "gid://shopify/ProductVariant/43695710437398",
+                "sku": null,
+                "title": "Large",
+                "availableForSale": true,
+                "currentlyNotInStock": false,
+                "selectedOptions": [
+                  {
+                    "name": "Size",
+                    "value": "Large"
+                  }
+                ],
+                "price": {
+                  "amount": "25.0",
+                  "currencyCode": "CAD"
+                },
+                "compareAtPrice": null,
+                "unitPrice": null,
+                "image": {
+                  "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                  "altText": null,
+                  "width": 4096,
+                  "height": 4096
+                },
+                "quantityRule": {
+                  "minimum": 0,
+                  "maximum": null,
+                  "increment": 0
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": false
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "op": "ProductById",
+    "variables": {
+      "id": "gid://shopify/Product/999999999999999",
+      "variantsFirst": 100,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "product": null
+      }
+    }
+  },
+  {
+    "op": "CartCreate",
+    "variables": {
+      "input": {
+        "lines": [
+          {
+            "merchandiseId": "gid://shopify/ProductVariant/43695710371862",
+            "quantity": 1
+          }
+        ],
+        "buyerIdentity": {
+          "countryCode": "CA"
+        }
+      },
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartCreate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-a44d32960df648db9586e1e655b333ea?key=61c0a3d3005cf2fd36a2fd31528cb925",
+            "totalQuantity": 1,
+            "note": "",
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379474",
+                  "quantity": 1,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710371862",
+                    "title": "Small",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Small"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [],
+          "warnings": []
+        }
+      }
+    }
+  },
+  {
+    "op": "CartCheckoutUrl",
+    "variables": {
+      "id": "gid://shopify/Cart/c1-a44d32960df648db9586e1e655b333ea?key=61c0a3d3005cf2fd36a2fd31528cb925",
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cart": {
+          "checkoutUrl": "https://demostore.hydrogen.mock.shop/checkout"
+        }
+      }
+    }
+  },
+  {
+    "op": "CartCreate",
+    "variables": {
+      "input": {
+        "lines": [
+          {
+            "merchandiseId": "gid://shopify/ProductVariant/43695710371862",
+            "quantity": 1
+          }
+        ],
+        "buyerIdentity": {
+          "countryCode": "CA"
+        }
+      },
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cartCreate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-c67770c2ced94646ab800948407c876f?key=642406137e84a368e78cf35b08644673",
+            "totalQuantity": 1,
+            "note": "",
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "CA",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "25.0",
+                "currencyCode": "CAD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/379475",
+                  "quantity": 1,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    },
+                    "totalAmount": {
+                      "amount": "25.0",
+                      "currencyCode": "CAD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/43695710371862",
+                    "title": "Small",
+                    "selectedOptions": [
+                      {
+                        "name": "Size",
+                        "value": "Small"
+                      }
+                    ],
+                    "image": {
+                      "url": "https://cdn.shopify.com/mock-shop-production-media/_seeds/demostore/2b6e548b7deeed36367218be099c91d2366145fdac845fa32455c6ee502cdaea.jpg",
+                      "altText": null,
+                      "width": 4096,
+                      "height": 4096
+                    },
+                    "quantityRule": {
+                      "minimum": 0,
+                      "maximum": null,
+                      "increment": 0
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/7982853619734",
+                      "handle": "slides",
+                      "title": "Slides"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [],
+          "warnings": []
+        }
+      }
+    }
+  },
+  {
+    "op": "Cart",
+    "variables": {
+      "id": "gid://shopify/Cart/c1-c67770c2ced94646ab800948407c876f?key=642406137e84a368e78cf35b08644673__gone",
+      "linesFirst": 30,
+      "country": "CA",
+      "language": "EN"
+    },
+    "status": 200,
+    "response": {
+      "data": {
+        "cart": null
+      }
+    }
+  }
+]

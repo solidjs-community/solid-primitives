@@ -1,0 +1,23 @@
+{
+  "product_categories": [
+    {
+      "id": "pcat_01JC8XP0A7M2Q4K9T1V5W3Y6ZB",
+      "name": "Shirts",
+      "handle": "shirts",
+      "description": "",
+      "rank": 0,
+      "parent_category_id": null
+    },
+    {
+      "id": "pcat_01JC8XP0B9N4S6M1X3Z5A7C9EF",
+      "name": "Pants",
+      "handle": "pants",
+      "description": "",
+      "rank": 1,
+      "parent_category_id": null
+    }
+  ],
+  "count": 2,
+  "offset": 0,
+  "limit": 100
+}

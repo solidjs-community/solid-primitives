@@ -1,0 +1,25 @@
+{
+  "id": "cali_01JC8XV1LINE00000000000001",
+  "object": "line-item",
+  "deleted": true,
+  "parent": {
+    "id": "cart_01JC8XV0RECORDED00000000",
+    "currency_code": "usd",
+    "email": "jane@example.com",
+    "region_id": "reg_01JC8XN2D5ZK1Y8M3QH7P4T6NA",
+    "completed_at": null,
+    "total": 0,
+    "subtotal": 0,
+    "tax_total": 0,
+    "discount_total": 0,
+    "item_total": 0,
+    "item_subtotal": 0,
+    "item_tax_total": 0,
+    "shipping_total": 0,
+    "customer_id": "cus_01JC8XS7EXAMPLE0000000000",
+    "shipping_address": null,
+    "shipping_methods": [],
+    "promotions": [],
+    "items": []
+  }
+}

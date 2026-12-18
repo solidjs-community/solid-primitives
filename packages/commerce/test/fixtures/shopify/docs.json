@@ -1,0 +1,646 @@
+{
+  "_source": "Shaped after the Storefront API 2026-10 schema (introspected) and shopify.dev examples: filter input strings from 'Filter products in a collection'; CartWarning/CartUserError codes from the CartWarningCode/CartErrorCode enums. Not recorded from a live store.",
+  "cartId": "gid://shopify/Cart/c1-docs0000000000000000000000000000?key=docsecretkey0000",
+  "lineId": "gid://shopify/CartLine/aaaaaaaa-1111-2222-3333-444444444444?cart=c1-docs0000000000000000000000000000",
+  "filters": {
+    "CollectionProducts": {
+      "data": {
+        "collection": {
+          "id": "gid://shopify/Collection/1",
+          "products": {
+            "filters": [
+              {
+                "id": "filter.v.availability",
+                "label": "Availability",
+                "type": "BOOLEAN",
+                "values": [
+                  {
+                    "id": "filter.v.availability.1",
+                    "label": "In stock",
+                    "count": 5,
+                    "input": "{\"available\":true}",
+                    "swatch": null
+                  }
+                ]
+              },
+              {
+                "id": "filter.v.option.color",
+                "label": "Color",
+                "type": "LIST",
+                "values": [
+                  {
+                    "id": "filter.v.option.color.blue",
+                    "label": "Blue",
+                    "count": 3,
+                    "input": "{\"variantOption\":{\"name\":\"color\",\"value\":\"blue\"}}",
+                    "swatch": {
+                      "color": "#0000ff",
+                      "image": null
+                    }
+                  },
+                  {
+                    "id": "filter.v.option.color.red",
+                    "label": "Red",
+                    "count": 2,
+                    "input": "{\"variantOption\":{\"name\":\"color\",\"value\":\"red\"}}",
+                    "swatch": null
+                  }
+                ]
+              },
+              {
+                "id": "filter.v.price",
+                "label": "Price",
+                "type": "PRICE_RANGE",
+                "values": [
+                  {
+                    "id": "filter.v.price",
+                    "label": "Price",
+                    "count": 0,
+                    "input": "{\"price\":{\"min\":0,\"max\":120.5}}",
+                    "swatch": null
+                  }
+                ]
+              }
+            ],
+            "nodes": [
+              {
+                "id": "gid://shopify/Product/1",
+                "handle": "blue-shoe",
+                "title": "Blue Shoe",
+                "availableForSale": true,
+                "featuredImage": {
+                  "url": "https://cdn.shopify.com/1.jpg",
+                  "altText": null,
+                  "width": 800,
+                  "height": 800
+                },
+                "priceRange": {
+                  "minVariantPrice": {
+                    "amount": "30.0",
+                    "currencyCode": "USD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "30.0",
+                    "currencyCode": "USD"
+                  }
+                },
+                "compareAtPriceRange": {
+                  "minVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "USD"
+                  },
+                  "maxVariantPrice": {
+                    "amount": "0.0",
+                    "currencyCode": "USD"
+                  }
+                }
+              }
+            ],
+            "pageInfo": {
+              "hasNextPage": false,
+              "hasPreviousPage": false,
+              "startCursor": "s",
+              "endCursor": "e"
+            }
+          }
+        }
+      }
+    },
+    "SearchProducts": {
+      "data": {
+        "search": {
+          "totalCount": 1,
+          "productFilters": [
+            {
+              "id": "filter.v.availability",
+              "label": "Availability",
+              "type": "BOOLEAN",
+              "values": [
+                {
+                  "id": "filter.v.availability.1",
+                  "label": "In stock",
+                  "count": 5,
+                  "input": "{\"available\":true}",
+                  "swatch": null
+                }
+              ]
+            }
+          ],
+          "nodes": [
+            {
+              "id": "gid://shopify/Product/1",
+              "handle": "blue-shoe",
+              "title": "Blue Shoe",
+              "availableForSale": true,
+              "featuredImage": {
+                "url": "https://cdn.shopify.com/1.jpg",
+                "altText": null,
+                "width": 800,
+                "height": 800
+              },
+              "priceRange": {
+                "minVariantPrice": {
+                  "amount": "30.0",
+                  "currencyCode": "USD"
+                },
+                "maxVariantPrice": {
+                  "amount": "30.0",
+                  "currencyCode": "USD"
+                }
+              },
+              "compareAtPriceRange": {
+                "minVariantPrice": {
+                  "amount": "0.0",
+                  "currencyCode": "USD"
+                },
+                "maxVariantPrice": {
+                  "amount": "0.0",
+                  "currencyCode": "USD"
+                }
+              }
+            }
+          ],
+          "pageInfo": {
+            "hasNextPage": false,
+            "hasPreviousPage": false,
+            "startCursor": "s",
+            "endCursor": "e"
+          }
+        }
+      }
+    }
+  },
+  "stock": {
+    "CartLinesUpdate": {
+      "data": {
+        "cartLinesUpdate": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-docs0000000000000000000000000000?key=docsecretkey0000",
+            "totalQuantity": 4,
+            "note": null,
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "US",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "100.0",
+                "currencyCode": "USD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "100.0",
+                "currencyCode": "USD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/aaaaaaaa-1111-2222-3333-444444444444?cart=c1-docs0000000000000000000000000000",
+                  "quantity": 4,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "USD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "100.0",
+                      "currencyCode": "USD"
+                    },
+                    "totalAmount": {
+                      "amount": "100.0",
+                      "currencyCode": "USD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/1",
+                    "title": "Default Title",
+                    "selectedOptions": [
+                      {
+                        "name": "Title",
+                        "value": "Default Title"
+                      }
+                    ],
+                    "image": null,
+                    "quantityRule": {
+                      "minimum": 1,
+                      "maximum": null,
+                      "increment": 1
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/9",
+                      "handle": "snowboard",
+                      "title": "Snowboard"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [],
+          "warnings": [
+            {
+              "code": "MERCHANDISE_NOT_ENOUGH_STOCK",
+              "message": "The merchandise does not have enough stock.",
+              "target": "gid://shopify/CartLine/aaaaaaaa-1111-2222-3333-444444444444?cart=c1-docs0000000000000000000000000000"
+            },
+            {
+              "code": "PAYMENTS_GIFT_CARDS_UNAVAILABLE",
+              "message": "Gift cards are not available.",
+              "target": "gid://shopify/Cart/c1-docs0000000000000000000000000000?key=docsecretkey0000"
+            },
+            {
+              "code": "DISCOUNT_NOT_FOUND",
+              "message": "Enter a valid discount code",
+              "target": "gid://shopify/Cart/c1-docs0000000000000000000000000000?key=docsecretkey0000"
+            }
+          ]
+        }
+      }
+    },
+    "Cart": {
+      "data": {
+        "cart": {
+          "id": "gid://shopify/Cart/c1-docs0000000000000000000000000000?key=docsecretkey0000",
+          "totalQuantity": 4,
+          "note": null,
+          "discountCodes": [],
+          "appliedGiftCards": [],
+          "buyerIdentity": {
+            "countryCode": "US",
+            "email": null,
+            "customer": null
+          },
+          "cost": {
+            "subtotalAmount": {
+              "amount": "100.0",
+              "currencyCode": "USD"
+            },
+            "subtotalAmountEstimated": false,
+            "totalAmount": {
+              "amount": "100.0",
+              "currencyCode": "USD"
+            },
+            "totalAmountEstimated": false,
+            "taxesIncluded": false
+          },
+          "lines": {
+            "pageInfo": {
+              "hasNextPage": true
+            },
+            "nodes": [
+              {
+                "__typename": "CartLine",
+                "id": "gid://shopify/CartLine/aaaaaaaa-1111-2222-3333-444444444444?cart=c1-docs0000000000000000000000000000",
+                "quantity": 4,
+                "attributes": [],
+                "cost": {
+                  "amountPerQuantity": {
+                    "amount": "25.0",
+                    "currencyCode": "USD"
+                  },
+                  "compareAtAmountPerQuantity": null,
+                  "subtotalAmount": {
+                    "amount": "100.0",
+                    "currencyCode": "USD"
+                  },
+                  "totalAmount": {
+                    "amount": "100.0",
+                    "currencyCode": "USD"
+                  }
+                },
+                "merchandise": {
+                  "id": "gid://shopify/ProductVariant/1",
+                  "title": "Default Title",
+                  "selectedOptions": [
+                    {
+                      "name": "Title",
+                      "value": "Default Title"
+                    }
+                  ],
+                  "image": null,
+                  "quantityRule": {
+                    "minimum": 1,
+                    "maximum": null,
+                    "increment": 1
+                  },
+                  "product": {
+                    "id": "gid://shopify/Product/9",
+                    "handle": "snowboard",
+                    "title": "Snowboard"
+                  }
+                },
+                "parentRelationship": null
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "bundle": {
+    "Cart": {
+      "data": {
+        "cart": {
+          "id": "gid://shopify/Cart/c1-docs0000000000000000000000000000?key=docsecretkey0000",
+          "totalQuantity": 1,
+          "note": "Leave at door",
+          "discountCodes": [],
+          "appliedGiftCards": [
+            {
+              "id": "gid://shopify/AppliedGiftCard/1",
+              "lastCharacters": "x9yz",
+              "amountUsed": {
+                "amount": "10.0",
+                "currencyCode": "USD"
+              },
+              "balance": {
+                "amount": "40.0",
+                "currencyCode": "USD"
+              }
+            }
+          ],
+          "buyerIdentity": {
+            "countryCode": "US",
+            "email": "a@example.com",
+            "customer": {
+              "id": "gid://shopify/Customer/1"
+            }
+          },
+          "cost": {
+            "subtotalAmount": {
+              "amount": "100.0",
+              "currencyCode": "USD"
+            },
+            "subtotalAmountEstimated": true,
+            "totalAmount": {
+              "amount": "100.0",
+              "currencyCode": "USD"
+            },
+            "totalAmountEstimated": true,
+            "taxesIncluded": false
+          },
+          "lines": {
+            "pageInfo": {
+              "hasNextPage": false
+            },
+            "nodes": [
+              {
+                "__typename": "ComponentizableCartLine",
+                "id": "gid://shopify/CartLine/bundle-1",
+                "quantity": 1,
+                "attributes": [],
+                "cost": {
+                  "amountPerQuantity": {
+                    "amount": "100.0",
+                    "currencyCode": "USD"
+                  },
+                  "compareAtAmountPerQuantity": null,
+                  "subtotalAmount": {
+                    "amount": "100.0",
+                    "currencyCode": "USD"
+                  },
+                  "totalAmount": {
+                    "amount": "100.0",
+                    "currencyCode": "USD"
+                  }
+                },
+                "merchandise": {
+                  "id": "gid://shopify/ProductVariant/50",
+                  "title": "Default Title",
+                  "selectedOptions": [
+                    {
+                      "name": "Title",
+                      "value": "Default Title"
+                    }
+                  ],
+                  "image": null,
+                  "quantityRule": {
+                    "minimum": 1,
+                    "maximum": null,
+                    "increment": 1
+                  },
+                  "product": {
+                    "id": "gid://shopify/Product/9",
+                    "handle": "bundle",
+                    "title": "Bundle"
+                  }
+                },
+                "lineComponents": [
+                  {
+                    "id": "gid://shopify/CartLine/c-1",
+                    "quantity": 1,
+                    "attributes": [],
+                    "cost": {
+                      "amountPerQuantity": {
+                        "amount": "70.0",
+                        "currencyCode": "USD"
+                      },
+                      "compareAtAmountPerQuantity": null,
+                      "subtotalAmount": {
+                        "amount": "70.0",
+                        "currencyCode": "USD"
+                      },
+                      "totalAmount": {
+                        "amount": "70.0",
+                        "currencyCode": "USD"
+                      }
+                    },
+                    "merchandise": {
+                      "id": "gid://shopify/ProductVariant/51",
+                      "title": "Default Title",
+                      "selectedOptions": [
+                        {
+                          "name": "Title",
+                          "value": "Default Title"
+                        }
+                      ],
+                      "image": null,
+                      "quantityRule": {
+                        "minimum": 1,
+                        "maximum": null,
+                        "increment": 1
+                      },
+                      "product": {
+                        "id": "gid://shopify/Product/9",
+                        "handle": "board",
+                        "title": "Board"
+                      }
+                    }
+                  },
+                  {
+                    "id": "gid://shopify/CartLine/c-2",
+                    "quantity": 1,
+                    "attributes": [],
+                    "cost": {
+                      "amountPerQuantity": {
+                        "amount": "30.0",
+                        "currencyCode": "USD"
+                      },
+                      "compareAtAmountPerQuantity": null,
+                      "subtotalAmount": {
+                        "amount": "30.0",
+                        "currencyCode": "USD"
+                      },
+                      "totalAmount": {
+                        "amount": "30.0",
+                        "currencyCode": "USD"
+                      }
+                    },
+                    "merchandise": {
+                      "id": "gid://shopify/ProductVariant/52",
+                      "title": "Default Title",
+                      "selectedOptions": [
+                        {
+                          "name": "Title",
+                          "value": "Default Title"
+                        }
+                      ],
+                      "image": null,
+                      "quantityRule": {
+                        "minimum": 1,
+                        "maximum": null,
+                        "increment": 1
+                      },
+                      "product": {
+                        "id": "gid://shopify/Product/9",
+                        "handle": "bindings",
+                        "title": "Bindings"
+                      }
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "errors": {
+    "CartLinesAdd": {
+      "data": {
+        "cartLinesAdd": {
+          "cart": {
+            "id": "gid://shopify/Cart/c1-docs0000000000000000000000000000?key=docsecretkey0000",
+            "totalQuantity": 4,
+            "note": null,
+            "discountCodes": [],
+            "appliedGiftCards": [],
+            "buyerIdentity": {
+              "countryCode": "US",
+              "email": null,
+              "customer": null
+            },
+            "cost": {
+              "subtotalAmount": {
+                "amount": "100.0",
+                "currencyCode": "USD"
+              },
+              "subtotalAmountEstimated": false,
+              "totalAmount": {
+                "amount": "100.0",
+                "currencyCode": "USD"
+              },
+              "totalAmountEstimated": false,
+              "taxesIncluded": false
+            },
+            "lines": {
+              "pageInfo": {
+                "hasNextPage": false
+              },
+              "nodes": [
+                {
+                  "__typename": "CartLine",
+                  "id": "gid://shopify/CartLine/aaaaaaaa-1111-2222-3333-444444444444?cart=c1-docs0000000000000000000000000000",
+                  "quantity": 4,
+                  "attributes": [],
+                  "cost": {
+                    "amountPerQuantity": {
+                      "amount": "25.0",
+                      "currencyCode": "USD"
+                    },
+                    "compareAtAmountPerQuantity": null,
+                    "subtotalAmount": {
+                      "amount": "100.0",
+                      "currencyCode": "USD"
+                    },
+                    "totalAmount": {
+                      "amount": "100.0",
+                      "currencyCode": "USD"
+                    }
+                  },
+                  "merchandise": {
+                    "id": "gid://shopify/ProductVariant/1",
+                    "title": "Default Title",
+                    "selectedOptions": [
+                      {
+                        "name": "Title",
+                        "value": "Default Title"
+                      }
+                    ],
+                    "image": null,
+                    "quantityRule": {
+                      "minimum": 1,
+                      "maximum": null,
+                      "increment": 1
+                    },
+                    "product": {
+                      "id": "gid://shopify/Product/9",
+                      "handle": "snowboard",
+                      "title": "Snowboard"
+                    }
+                  },
+                  "parentRelationship": null
+                }
+              ]
+            }
+          },
+          "userErrors": [
+            {
+              "code": "MAXIMUM_EXCEEDED",
+              "field": ["lines", "0", "quantity"],
+              "message": "The maximum quantity is 99."
+            }
+          ],
+          "warnings": []
+        }
+      }
+    },
+    "ProductByHandle": {
+      "errors": [
+        {
+          "message": "Throttled",
+          "extensions": {
+            "code": "THROTTLED"
+          }
+        }
+      ],
+      "data": {
+        "product": null
+      }
+    },
+    "PredictiveSearch": {
+      "errors": [
+        {
+          "message": "Internal error. Looks like something went wrong on our end.",
+          "extensions": {
+            "code": "INTERNAL_SERVER_ERROR"
+          }
+        }
+      ]
+    }
+  }
+}
