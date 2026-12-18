@@ -1,7 +1,7 @@
 import { createHydratableSingletonRoot } from "@solid-primitives/rootless";
 import { ReactiveSet } from "@solid-primitives/set";
 import { access, type MaybeAccessor, noop } from "@solid-primitives/utils";
-import { createSignal, createMemo, untrack, type Accessor, onCleanup } from "solid-js";
+import { createSignal, untrack, type Accessor, onCleanup } from "solid-js";
 import { isServer } from "@solidjs/web";
 
 /**
@@ -107,7 +107,21 @@ export type GlobalRAFCallbackFactory = (
  */
 const useGlobalRAF: () => GlobalRAFCallbackFactory =
   createHydratableSingletonRoot<GlobalRAFCallbackFactory>(() => {
-    if (isServer) return () => [() => false, noop, noop, () => false, noop, noop];
+    // The server stub tracks `add`/`remove` per call: on the client `add()` during render is
+    // visible to `added()` at once, so the server has to render the same value for hydration to
+    // match (#1181). The loop itself never runs on the server, so `running()` stays `false`.
+    if (isServer)
+      return () => {
+        let added = false;
+        return [
+          () => added,
+          () => void (added = true),
+          () => void (added = false),
+          () => false,
+          noop,
+          noop,
+        ];
+      };
 
     const [callback, callbacksSet] = createCallbacksSet<FrameRequestCallback>();
     const [running, start, stop] = createRAF(callback);
@@ -216,9 +230,11 @@ function targetFPS(
   if (isServer) {
     return callback;
   }
+  // A plain getter, not a memo: it's cheap, only read in the frame callback, and a memo here
+  // would be a client-only node taking a hydration id the server never took (#1181).
   const interval =
     typeof fps === "function"
-      ? createMemo(() => Math.floor(1000 / fps()))
+      ? () => Math.floor(1000 / fps())
       : (() => {
           const newInterval = Math.floor(1000 / fps);
           return () => newInterval;

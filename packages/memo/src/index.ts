@@ -64,10 +64,15 @@ export function createPureReaction(
       return;
     }
     trackers++;
+    // Client-only (the server's track() is a no-op): `transparent` so a track() during render
+    // takes no hydration id and doesn't shift the ids of later siblings (#1181).
     const r = runWithOwner(owner, () =>
-      createReaction(() => {
-        if (--trackers === 0) untrack(onInvalidate);
-      }, options),
+      createReaction(
+        () => {
+          if (--trackers === 0) untrack(onInvalidate);
+        },
+        { ...options, transparent: true },
+      ),
     );
     r(tracking);
   };
@@ -238,12 +243,17 @@ export function createLazyMemo<T>(
 
   let prevValue: T | undefined = value;
 
+  // The server computes `calc` in a plain closure and creates no node, so the client memo is
+  // `transparent`: it takes no hydration id, keeping later siblings' ids aligned (#1181). It
+  // computes the same `calc` from the same inputs, so it reads the server's value while hydrating.
   return createMemo<T>(
     (): T => {
       prevValue = calc(prevValue);
       return prevValue;
     },
-    DEV ? { lazy: true, name: options?.name, equals: false } : { lazy: true, equals: false },
+    DEV
+      ? { lazy: true, name: options?.name, equals: false, transparent: true }
+      : { lazy: true, equals: false, transparent: true },
   );
 }
 

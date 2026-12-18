@@ -69,7 +69,12 @@ export const createStream = (streamSource: StreamSourceDescription): StreamRetur
 
   const [stream, setStream] = createSignal<MediaStream | undefined>(undefined, INTERNAL_OPTIONS);
 
-  const constraints = createMemo(() => constraintsFromDevice(access(streamSource) || undefined));
+  // Everything after the isServer guard is client-only (the server stub creates no nodes), so it
+  // is transparent: it takes no hydration id and doesn't shift the ids of whatever renders after
+  // it (#1181). `stream` is a plain signal starting at the stub's `undefined`.
+  const constraints = createMemo(() => constraintsFromDevice(access(streamSource) || undefined), {
+    transparent: true,
+  });
 
   createEffect(
     () => constraints(),
@@ -98,6 +103,7 @@ export const createStream = (streamSource: StreamSourceDescription): StreamRetur
         active = false;
       };
     },
+    { transparent: true },
   );
 
   onCleanup(() => stopStream(untrack(stream)));
@@ -144,6 +150,8 @@ export const createAmplitudeFromStream = (
 
   let source: MediaStreamAudioSourceNode | undefined;
 
+  // Client-only (the server stub creates no nodes), so it's transparent: it takes no hydration
+  // id (#1181).
   createEffect(
     () => access(stream),
     currentStream => {
@@ -154,6 +162,7 @@ export const createAmplitudeFromStream = (
         source.connect(analyser);
       }
     },
+    { transparent: true },
   );
 
   const buffer = new Uint8Array(analyser.frequencyBinCount);
@@ -247,6 +256,8 @@ export const createScreen = (
 
   const [stream, setStream] = createSignal<MediaStream | undefined>(undefined, INTERNAL_OPTIONS);
 
+  // Client-only (the server stub creates no nodes), so it's transparent: it takes no hydration
+  // id (#1181). `stream` is a plain signal starting at the stub's `undefined`.
   createEffect(
     () => access(screenSource),
     constraints => {
@@ -274,6 +285,7 @@ export const createScreen = (
         active = false;
       };
     },
+    { transparent: true },
   );
 
   onCleanup(() => stopStream(untrack(stream)));

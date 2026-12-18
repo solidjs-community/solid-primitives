@@ -87,6 +87,9 @@ export function createMousePosition(
     createEffect(
       () => target(),
       el => attachListeners(el),
+      // Client-only (the server returns above): take no hydration id, or later siblings'
+      // ids shift (#1181).
+      { transparent: true },
     );
 
   return state;

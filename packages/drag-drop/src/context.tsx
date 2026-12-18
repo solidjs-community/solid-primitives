@@ -1,14 +1,16 @@
 import {
   createContext,
   createProjection,
+  createRoot,
   createSignal,
   onCleanup,
+  runWithOwner,
   useContext,
   untrack,
   type Element,
 } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { INTERNAL_OPTIONS } from "@solid-primitives/utils";
+import { INTERNAL_OPTIONS, noop } from "@solid-primitives/utils";
 import { pointerWithin } from "./collision.ts";
 import type {
   AcceptPredicate,
@@ -74,10 +76,29 @@ export function useDragContext(): DragContextValue | undefined {
   }
 }
 
+// The Provider renders the context on both sides, so the server and the hydrating client build the
+// same owner tree and its children keep their hydration ids (#1181).
+const createProvider =
+  (value: DragContextValue) =>
+  (props: { children: Element }): Element => <DragCtx value={value}>{props.children}</DragCtx>;
+
 export function createDragContext(options: DragContextOptions = {}): DragContextReturn {
   if (isServer) {
-    const Provider = (props: { children: Element }): Element => props.children;
-    return { Provider, active: () => null, over: () => null, transform: () => null };
+    const active = () => null;
+    const serverValue: DragContextValue = {
+      active,
+      over: active,
+      transform: active,
+      _registerDroppable: noop,
+      _unregisterDroppable: noop,
+      _startDrag: noop,
+      _startKeyboardDrag: noop,
+      _moveBy: noop,
+      _endDrag: noop,
+      _isActive: () => false,
+      _isOver: () => false,
+    };
+    return { Provider: createProvider(serverValue), active, over: active, transform: active };
   }
 
   const droppables = new Map<string | number, DroppableEntry>();
@@ -89,21 +110,31 @@ export function createDragContext(options: DragContextOptions = {}): DragContext
   // Fine-grained "is this id the one" lookups. A plain `active()?.id === id` memo per draggable
   // would mark every instance in a list as stale on each drag start/end; these projections only
   // notify the (at most two) ids whose membership actually flipped.
+  // Client-only, and a projection can't be `transparent`: create them in a detached root, which
+  // takes no hydration id, so the server (which creates none) and the client stay aligned (#1181).
   let prevActiveId: string | number | undefined;
-  const isActiveId = createProjection<Record<string | number, boolean>>(s => {
-    const id = active()?.id;
-    if (id != null) s[id] = true;
-    if (prevActiveId != null && prevActiveId !== id) delete s[prevActiveId];
-    prevActiveId = id;
-  }, {});
-
   let prevOverId: string | number | undefined;
-  const isOverId = createProjection<Record<string | number, boolean>>(s => {
-    const id = over()?.id;
-    if (id != null) s[id] = true;
-    if (prevOverId != null && prevOverId !== id) delete s[prevOverId];
-    prevOverId = id;
-  }, {});
+  const [isActiveId, isOverId, disposeProjections] = runWithOwner(null, () =>
+    createRoot(
+      dispose =>
+        [
+          createProjection<Record<string | number, boolean>>(s => {
+            const id = active()?.id;
+            if (id != null) s[id] = true;
+            if (prevActiveId != null && prevActiveId !== id) delete s[prevActiveId];
+            prevActiveId = id;
+          }, {}),
+          createProjection<Record<string | number, boolean>>(s => {
+            const id = over()?.id;
+            if (id != null) s[id] = true;
+            if (prevOverId != null && prevOverId !== id) delete s[prevOverId];
+            prevOverId = id;
+          }, {}),
+          dispose,
+        ] as const,
+    ),
+  );
+  onCleanup(disposeProjections);
 
   let currentDrag: DragItem | null = null;
   let startX = 0;
@@ -362,11 +393,7 @@ export function createDragContext(options: DragContextOptions = {}): DragContext
     _isOver: id => !!isOverId[id],
   };
 
-  const Provider = (props: { children: Element }): Element => (
-    <DragCtx value={contextValue}>{props.children}</DragCtx>
-  );
-
-  return { Provider, active, over, transform };
+  return { Provider: createProvider(contextValue), active, over, transform };
 }
 
 export { DEFAULT_KEYBOARD_STEP };

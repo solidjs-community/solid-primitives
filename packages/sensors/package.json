@@ -29,7 +29,7 @@
       "createBattery"
     ],
     "category": "Sensors",
-    "gzip": 1407
+    "gzip": 1006
   },
   "keywords": [
     "accelerometer",
@@ -67,6 +67,7 @@
     "test:ssr": "pnpm run vitest --mode ssr"
   },
   "peerDependencies": {
+    "@solidjs/web": "catalog:peer",
     "solid-js": "catalog:peer"
   },
   "devDependencies": {

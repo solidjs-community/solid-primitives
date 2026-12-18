@@ -21,7 +21,7 @@
       "createListTransition"
     ],
     "category": "Animation",
-    "gzip": 1288
+    "gzip": 949
   },
   "keywords": [
     "solid",
@@ -60,6 +60,7 @@
     "@solid-primitives/utils": "workspace:^"
   },
   "peerDependencies": {
+    "@solidjs/web": "catalog:peer",
     "solid-js": "catalog:peer"
   },
   "devDependencies": {

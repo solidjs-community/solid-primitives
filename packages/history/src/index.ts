@@ -1,5 +1,13 @@
 import { type Many, falseFn, noop } from "@solid-primitives/utils";
-import { type Accessor, createMemo, createStore, untrack } from "solid-js";
+import {
+  type Accessor,
+  createMemo,
+  createRoot,
+  createStore,
+  onCleanup,
+  runWithOwner,
+  untrack,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
 
 /**
@@ -100,23 +108,36 @@ export function createUndoHistory(
     // Each source gets its own memo so an unrelated source's recompute
     // doesn't produce a fresh (reference-unequal) closure for this one —
     // that reference stability is what lets `jump` skip no-op restores.
-    sources = (Array.isArray(source) ? source : [source]).map(s => createMemo(s)),
-    [store, setStore] = createStore<HistoryState>(
-      draft => {
-        const setters: Setters = sources.map(s => s() || undefined);
-        if (disableTracking) {
-          disableTracking = false;
-          return;
-        }
-        if (setters.every(s => s === undefined)) return;
+    // `transparent`: the server creates none of these, so they must take no hydration id (#1181).
+    sources = (Array.isArray(source) ? source : [source]).map(s =>
+      createMemo(s, { transparent: true }),
+    ),
+    // A derived store can't be transparent, so it lives in a detached root, which takes no
+    // hydration id either (#1181). It reads only the memos above, so it needs no context.
+    [[store, setStore], disposeStore] = runWithOwner(null, () =>
+      createRoot(
+        dispose =>
+          [
+            createStore<HistoryState>(
+              draft => {
+                const setters: Setters = sources.map(s => s() || undefined);
+                if (disableTracking) {
+                  disableTracking = false;
+                  return;
+                }
+                if (setters.every(s => s === undefined)) return;
 
-        // drop any redo-only tail (entries beyond the current position),
-        // insert the new entry, then trim to at most `limit` past entries.
-        draft.items.splice(draft.items.length - draft.offset, draft.offset, setters);
-        draft.items.splice(0, draft.items.length - (limit + 1));
-        draft.offset = 0;
-      },
-      { offset: 0, items: [] },
+                // drop any redo-only tail (entries beyond the current position),
+                // insert the new entry, then trim to at most `limit` past entries.
+                draft.items.splice(draft.items.length - draft.offset, draft.offset, setters);
+                draft.items.splice(0, draft.items.length - (limit + 1));
+                draft.offset = 0;
+              },
+              { offset: 0, items: [] },
+            ),
+            dispose,
+          ] as const,
+      ),
     ),
     getTargetIndex = (state: HistoryState, amount: number) => {
       const target = state.items.length - 1 - (state.offset - amount);
@@ -150,6 +171,8 @@ export function createUndoHistory(
       // when they changed nothing and no recompute follows.
       queueMicrotask(() => (disableTracking = false));
     };
+
+  onCleanup(disposeStore);
 
   return {
     canUndo: () => getTargetIndex(store, -1) !== null,

@@ -98,8 +98,14 @@ export function createPageLeaveBlocker(enabled: MaybeAccessor<boolean> = true): 
     return;
   }
 
-  createEffect(enabled, isEnabled => {
-    if (!isEnabled) return;
-    return makePageLeave();
-  });
+  createEffect(
+    enabled,
+    isEnabled => {
+      if (!isEnabled) return;
+      return makePageLeave();
+    },
+    // Client-only (the server returns above): take no hydration id, or later siblings' ids
+    // shift (#1181).
+    { transparent: true },
+  );
 }

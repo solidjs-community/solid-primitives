@@ -20,7 +20,7 @@
       "createRootPool"
     ],
     "category": "Reactivity",
-    "gzip": 941
+    "gzip": 1034
   },
   "private": false,
   "sideEffects": false,

@@ -123,13 +123,14 @@ export const createVideoPlayer = (
       duration: () => {
         throw new NotReadyError("Video duration not available on the server");
       },
-      volume: () => 1,
+      // These start from the options on the client too, so render the same values here.
+      volume: () => options?.volume ?? 1,
       setVolume: noop,
-      muted: () => false,
+      muted: () => options?.muted ?? false,
       setMuted: noop,
-      playbackRate: () => 1,
+      playbackRate: () => options?.playbackRate ?? 1,
       setPlaybackRate: noop,
-      loop: () => false,
+      loop: () => options?.loop ?? false,
       setLoop: noop,
       buffered: () => undefined,
       readyState: () => 0,

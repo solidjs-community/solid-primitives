@@ -19,7 +19,7 @@
       "createScriptLoader"
     ],
     "category": "Utilities",
-    "gzip": 545
+    "gzip": 555
   },
   "files": [
     "dist"

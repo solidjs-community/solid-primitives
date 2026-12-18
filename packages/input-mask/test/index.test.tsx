@@ -47,6 +47,22 @@ describe("createInputMask", () => {
     input.remove();
   });
 
+  it("keeps the caret at the start of the input", () => {
+    const input = document.createElement("input");
+    const mask = createInputMask("9999-99-99");
+    input.addEventListener("input", mask as EventListener);
+    document.body.appendChild(input);
+
+    input.value = "234-56-78";
+    input.setSelectionRange(0, 0);
+    dispatchInputEvent(input);
+    expect(input.value).toBe("2345-67-8");
+    expect(input.selectionStart).toBe(0);
+    expect(input.selectionEnd).toBe(0);
+
+    input.remove();
+  });
+
   it("works with regex mask", () => {
     const input = document.createElement("input");
     const mask = createInputMask([

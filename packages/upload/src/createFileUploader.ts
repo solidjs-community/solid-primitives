@@ -1,4 +1,4 @@
-import { createStore, createMemo, onCleanup } from "solid-js";
+import { createMemo, createStore, onCleanup } from "solid-js";
 import { isServer } from "@solidjs/web";
 import type {
   FileUploader,
@@ -15,7 +15,7 @@ import type {
  * Each file in a batch gets its own request (one `send` call per file, all in parallel).
  * Per-file `progress`, `status`, `error`, and `response` are tracked in a store array
  * for fine-grained reactivity — read `files[i].status` directly in JSX.
- * Aggregate `progress` and `status` are derived memos across all entries.
+ * Aggregate `progress` and `status` are derived across all entries.
  *
  * Pass a `SendFunction` to control the transport. Use the exported `fileSender` factory
  * for XHR uploads, or supply your own to use fetch, WebSocket, etc. Keeping them separate
@@ -127,24 +127,33 @@ function createFileUploader(send: SendFunction): FileUploader {
     setFiles(() => []);
   };
 
-  const progress = createMemo((): UploadProgress => {
-    if (files.length === 0) return { loaded: 0, total: 0, percentage: 0 };
-    const loaded = files.reduce((sum, f) => sum + f.progress.loaded, 0);
-    const total = files.reduce((sum, f) => sum + f.progress.total, 0);
-    return {
-      loaded,
-      total,
-      percentage: total === 0 ? 0 : Math.round((loaded / total) * 100),
-    };
-  });
+  // Transparent memos: the server creates no nodes here, so a plain memo would take a hydration id
+  // the server never took and shift the ids of every later element (#1181). While hydrating the
+  // store is empty, so they read the server's values.
+  const progress = createMemo(
+    (): UploadProgress => {
+      if (files.length === 0) return { loaded: 0, total: 0, percentage: 0 };
+      const loaded = files.reduce((sum, f) => sum + f.progress.loaded, 0);
+      const total = files.reduce((sum, f) => sum + f.progress.total, 0);
+      return {
+        loaded,
+        total,
+        percentage: total === 0 ? 0 : Math.round((loaded / total) * 100),
+      };
+    },
+    { transparent: true },
+  );
 
-  const status = createMemo((): UploadStatus => {
-    if (files.length === 0) return "idle";
-    if (files.some(f => f.status === "uploading")) return "uploading";
-    if (files.some(f => f.status === "error")) return "error";
-    if (files.some(f => f.status === "aborted")) return "aborted";
-    return "success";
-  });
+  const status = createMemo(
+    (): UploadStatus => {
+      if (files.length === 0) return "idle";
+      if (files.some(f => f.status === "uploading")) return "uploading";
+      if (files.some(f => f.status === "error")) return "error";
+      if (files.some(f => f.status === "aborted")) return "aborted";
+      return "success";
+    },
+    { transparent: true },
+  );
 
   onCleanup(abort);
 

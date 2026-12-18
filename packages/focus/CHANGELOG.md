@@ -1,5 +1,17 @@
 # @solid-primitives/focus
 
+## 1.1.4
+
+### Patch Changes
+
+- e49e8c2: `createFocusTrap` leaves disabled and hidden elements out of its first and last element, so Tab no longer leaves the trap when the last (or first) element is, for example, a disabled button.
+
+## 1.1.3
+
+### Patch Changes
+
+- d378617: `createFocusTrap` preserves focus already inside the trap, skips pending initial focus after deactivation or disposal, and recovers lost focus after DOM changes without an extra delay.
+
 ## 1.1.2
 
 ### Patch Changes

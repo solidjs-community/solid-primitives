@@ -1,10 +1,17 @@
-import type { Component } from "solid-js";
+import { type Component, createComponent } from "solid-js";
+import { dynamic } from "@solidjs/web";
 import type { FaviconOptions } from "./link.ts";
 
 export type FaviconLinkProps = {
   /** The favicon href to render. Pass a value, not an accessor — call it at the JSX boundary. */
   href: string;
 } & FaviconOptions;
+
+// A static `dynamic` tag instead of JSX: the package build compiles JSX for the client only, and
+// a client template can neither load on the server nor claim the server-rendered element. This
+// renders through `@solidjs/web` on each side: `ssrElement` on the server, and on the client it
+// claims the server's `<link>` while hydrating (#1181).
+const Link = /*#__PURE__*/ dynamic(() => "link", { static: true });
 
 /**
  * Renders the favicon `<link>` element directly, so its initial `href` is part of the server-
@@ -22,6 +29,12 @@ export type FaviconLinkProps = {
  *   return <FaviconLink href={scheme.href()} />;
  * }
  */
-export const FaviconLink: Component<FaviconLinkProps> = props => (
-  <link rel={props.rel ?? "icon"} href={props.href} />
-);
+export const FaviconLink: Component<FaviconLinkProps> = props =>
+  createComponent(Link, {
+    get rel() {
+      return props.rel ?? "icon";
+    },
+    get href() {
+      return props.href;
+    },
+  });

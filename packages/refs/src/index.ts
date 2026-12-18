@@ -214,12 +214,12 @@ export function resolveFirst(
  * ```
  */
 export function Refs(props: { ref: Ref<Element[]>; children: JSX.Element }): JSX.Element {
-  if (isServer) {
-    return props.children;
-  }
+  // Shared: the server resolves the children too, so both sides create the same nodes and the
+  // children keep their hydration ids (#1181).
+  const resolved = children(() => props.children);
+  if (isServer) return resolved as unknown as JSX.Element;
 
-  const cb = props.ref as (els: Element[]) => void,
-    resolved = children(() => props.children);
+  const cb = props.ref as (els: Element[]) => void;
 
   let prev: Element[] = [];
 
@@ -229,6 +229,8 @@ export function Refs(props: { ref: Ref<Element[]>; children: JSX.Element }): JSX
       if (!arrayEquals(prev, els)) cb(els);
       prev = els;
     },
+    // Client-only: the server creates no such node, so it must take no hydration id (#1181).
+    { transparent: true },
   );
   onCleanup(() => prev.length && cb([]));
 
@@ -248,12 +250,12 @@ export function Refs(props: { ref: Ref<Element[]>; children: JSX.Element }): JSX
  * ```
  */
 export function Ref(props: { ref: Ref<Element | undefined>; children: JSX.Element }): JSX.Element {
-  if (isServer) {
-    return props.children;
-  }
+  // Shared: the server resolves the children too, so both sides create the same nodes and the
+  // children keep their hydration ids (#1181).
+  const resolved = children(() => props.children);
+  if (isServer) return resolved as unknown as JSX.Element;
 
-  const cb = props.ref as (el: Element | undefined) => void,
-    resolved = children(() => props.children);
+  const cb = props.ref as (el: Element | undefined) => void;
 
   let prev: Element | undefined;
 
@@ -263,6 +265,8 @@ export function Ref(props: { ref: Ref<Element | undefined>; children: JSX.Elemen
       if (el !== prev) cb(el);
       prev = el;
     },
+    // Client-only: the server creates no such node, so it must take no hydration id (#1181).
+    { transparent: true },
   );
 
   onCleanup(() => prev && cb(undefined));
