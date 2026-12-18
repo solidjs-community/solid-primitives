@@ -26,7 +26,7 @@
       "createScreen"
     ],
     "category": "Browser APIs",
-    "gzip": 1072
+    "gzip": 1104
   },
   "files": [
     "dist"

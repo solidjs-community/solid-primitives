@@ -19,7 +19,7 @@
       "createEventStack"
     ],
     "category": "Utilities",
-    "gzip": 1064
+    "gzip": 1095
   },
   "private": false,
   "sideEffects": false,
