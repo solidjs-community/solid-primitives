@@ -15,18 +15,22 @@ export function resolveRootExport(
   if (exports && typeof exports === "object" && !Array.isArray(exports)) {
     const keys = Object.keys(exports);
     if (keys.some(k => k.startsWith("."))) {
-      return resolveTarget((exports as Record<string, unknown>)["."], conditions);
+      return resolveTarget((exports as Record<string, unknown>)["."], conditions) ?? undefined;
     }
   }
-  return resolveTarget(exports, conditions);
+  return resolveTarget(exports, conditions) ?? undefined;
 }
 
-function resolveTarget(target: unknown, conditions: ReadonlySet<string>): string | undefined {
+function resolveTarget(
+  target: unknown,
+  conditions: ReadonlySet<string>,
+): string | null | undefined {
+  if (target === null) return null;
   if (typeof target === "string") return target;
   if (Array.isArray(target)) {
     for (const item of target) {
       const resolved = resolveTarget(item, conditions);
-      if (resolved !== undefined) return resolved;
+      if (typeof resolved === "string") return resolved;
     }
     return undefined;
   }

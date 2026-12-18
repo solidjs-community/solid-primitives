@@ -46,3 +46,16 @@ test("plain string and array targets", () => {
   assert.equal(resolveRootExport([{ browser: "./b.js" }, "./fallback.js"], node), "./fallback.js");
   assert.equal(resolveRootExport({ browser: "./b.js" }, node), undefined);
 });
+
+test("null excludes a matched condition instead of falling through to default", () => {
+  const excluded = {
+    import: {
+      node: null,
+      default: "./dist/server/index.js",
+    },
+  };
+  assert.equal(resolveRootExport(excluded, node), undefined);
+  assert.equal(resolveRootExport(excluded, worker), "./dist/server/index.js");
+  assert.equal(resolveRootExport([null, "./fallback.js"], node), "./fallback.js");
+  assert.equal(resolveRootExport([{ node: null }, "./fallback.js"], node), "./fallback.js");
+});
