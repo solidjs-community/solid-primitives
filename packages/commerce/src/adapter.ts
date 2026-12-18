@@ -56,7 +56,7 @@ export interface Capabilities {
     /** `client`: resolve from the variant list; `matrix`: engine oracle; `server`: call `resolveVariant`. */
     variantResolution: "client" | "matrix" | "server";
     customizations: boolean;
-    lookupBy: ("slug" | "id")[];
+    lookupBy: readonly ("slug" | "id")[];
   };
   catalog: {
     pagination: "cursor" | "offset";
@@ -66,14 +66,18 @@ export interface Capabilities {
     facets: "dynamic" | "declared" | "none";
     facetCounts: boolean;
     filtersWithoutCollection: "native" | "via-search" | "none";
-    sorts: { id: string; label: string; contexts: ("collection" | "search" | "all")[] }[];
+    sorts: readonly {
+      readonly id: string;
+      readonly label: string;
+      readonly contexts: readonly ("collection" | "search" | "all")[];
+    }[];
     predictive: boolean;
   };
   markets: "list" | "fixed";
   customer:
     | false
     | {
-        login: ("credentials" | "redirect")[];
+        login: readonly ("credentials" | "redirect")[];
         register: boolean;
         cartAssociation: "explicit" | "merge-on-login";
         requiresServer: boolean;
@@ -290,7 +294,7 @@ export function checkCapabilities(adapter: CommerceAdapter): string[] {
     );
   if (c.catalog.predictive)
     need(adapter.catalog.predictive, "catalog.predictive requires catalog.predictive()");
-  if (c.markets === "list") need(adapter.markets, 'markets "list" requires markets.list');
+  if (c.markets === "list") need(adapter.markets?.list, 'markets "list" requires markets.list');
   if (c.customer) {
     need(adapter.customer, "customer capability requires customer ops");
     if (c.customer.register)
@@ -301,5 +305,6 @@ export function checkCapabilities(adapter: CommerceAdapter): string[] {
       need(cart.attachCustomer, 'cartAssociation "explicit" requires cart.attachCustomer');
   } else need(!adapter.customer, "customer ops present but capabilities.customer is false");
   if (c.wishlist) need(adapter.wishlist, "wishlist capability requires a wishlist backend");
+  else need(!adapter.wishlist, "wishlist ops present but capabilities.wishlist is false");
   return problems;
 }

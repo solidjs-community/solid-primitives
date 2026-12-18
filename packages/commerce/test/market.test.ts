@@ -253,6 +253,31 @@ describe("context", () => {
     expect(got).toBe(commerce);
   });
 
+  it("CommerceProvider reads the market cookie when given a static market object", () => {
+    document.cookie = `${DEFAULT_MARKET_COOKIE}=${encodeURIComponent(JSON.stringify(GB))}; path=/`;
+    const adapter = makeMemoryAdapter({ latency: 1 });
+    let commerce!: Commerce;
+    const el = document.createElement("div");
+    const dispose = render(
+      () =>
+        createComponent(CommerceProvider, {
+          adapter,
+          market: US,
+          cartRefStorage: memoryCartRefStorage(),
+          get children() {
+            return createComponent(() => {
+              commerce = useCommerce();
+              return null;
+            }, {});
+          },
+        }),
+      el,
+    );
+    disposers.push(dispose);
+    flush();
+    expect(commerce.market()).toEqual(GB);
+  });
+
   it("_lazy creates a feature once under the commerce owner", () => {
     const { commerce } = setup();
     let calls = 0;

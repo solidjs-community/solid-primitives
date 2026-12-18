@@ -1,17 +1,16 @@
 import {
   action,
-  createEffect,
   createMemo,
   createOptimistic,
   createSignal,
   createStore,
-  isHydrating,
+  onCleanup,
   untrack,
   type Accessor,
+  type MemoOptions,
   type Store,
 } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { afterHydration } from "@solid-primitives/utils";
 import type { Capabilities, OpContext } from "../adapter.ts";
 import { marketScope } from "../cart/storage.ts";
 import { CommerceError } from "../errors.ts";
@@ -22,7 +21,7 @@ import {
   tryLocationState,
   type CommerceSource,
   type CommerceSourceOptions,
-} from "../product/create.ts";
+} from "../internal/reactive.ts";
 import type {
   CatalogPage,
   CatalogQuery,
@@ -133,13 +132,31 @@ export interface CatalogApi {
 }
 
 /** Fields of `next` that differ from `base` (`first` is config, never state). */
-function diffFromBase(next: CatalogQuery, base: CatalogQuery): CatalogQuery {
+function diffFromBase(next: CatalogQuery, base: CatalogQuery, trackClears = false): CatalogQuery {
   const out: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(next)) {
+  const keys = new Set([...Object.keys(next), ...(trackClears ? Object.keys(base) : [])]);
+  for (const k of keys) {
     if (k === "first") continue;
-    if (JSON.stringify(v) !== JSON.stringify((base as Record<string, unknown>)[k])) out[k] = v;
+    const nv = (next as Record<string, unknown>)[k];
+    const bv = (base as Record<string, unknown>)[k];
+    if (JSON.stringify(nv) !== JSON.stringify(bv)) out[k] = nv;
   }
   return out as CatalogQuery;
+}
+
+function sameOverrides(a: CatalogQuery, b: CatalogQuery): boolean {
+  const ka = Object.keys(a);
+  const kb = Object.keys(b);
+  if (ka.length !== kb.length) return false;
+  for (const k of ka) {
+    if (!Object.hasOwn(b, k)) return false;
+    if (
+      JSON.stringify((a as Record<string, unknown>)[k]) !==
+      JSON.stringify((b as Record<string, unknown>)[k])
+    )
+      return false;
+  }
+  return true;
 }
 
 /**
@@ -198,14 +215,19 @@ export function createCatalog(
         baseQuery();
         return {};
       },
-      { equals: sameQuery, name: "commerce.catalog.state" },
+      { equals: sameOverrides, name: "commerce.catalog.state" },
     );
     overrides = local;
     setLocal = set as typeof setLocal;
   }
 
   const merge = (b: CatalogQuery, over: CatalogQuery): CatalogQuery => {
-    const q = normalizeCatalogQuery({ ...b, ...over });
+    const merged: Record<string, unknown> = { ...b };
+    for (const [k, v] of Object.entries(over)) {
+      if (v === undefined) delete merged[k];
+      else merged[k] = v;
+    }
+    const q = normalizeCatalogQuery(merged as CatalogQuery);
     if (b.first !== undefined) q.first = b.first;
     else delete q.first;
     return q;
@@ -216,30 +238,34 @@ export function createCatalog(
     name: "commerce.catalog.query",
   });
 
+  const marketKey = createMemo(() => marketScope(src.market()), {
+    name: "commerce.catalog.market",
+  });
+
   /** Apply `fn` to the latest query (including writes not yet flushed) and store the result. */
   function update(fn: (q: CatalogQuery) => CatalogQuery): void {
     const b = untrack(baseQuery);
     if (setLocal) {
-      setLocal(prev => diffFromBase(fn(merge(b, prev)), b));
+      setLocal(prev => diffFromBase(fn(merge(b, prev)), b, true));
       return;
     }
     if (isServer || !loc) return;
     const current = new URLSearchParams(window.location.search);
     const over = catalogQueryFromSearchParams(current, { keys: url!.keys });
-    const next = diffFromBase(fn(merge(b, over)), b);
+    const next = diffFromBase(fn(merge(b, over)), b, false);
     const params = catalogQueryToSearchParams(next, { keys: url!.keys, base: current }).toString();
     if (params === current.toString()) return;
     loc[1][url!.history]("search", params ? `?${params}` : "");
   }
 
-  const page = createMemo<CatalogPage>(
-    () => {
-      const q = query();
-      const ctx = computationContext(src.market(), src.session);
-      return fetch(q, ctx).then(p => capPage(p, caps));
-    },
-    { name: "commerce.catalog.page", ...(o.ssrSource ? { ssrSource: o.ssrSource } : {}) } as any,
-  );
+  const pageOpts: MemoOptions<CatalogPage> = { name: "commerce.catalog.page" };
+  if (o.ssrSource) pageOpts.ssrSource = o.ssrSource;
+  const page = createMemo<CatalogPage>(() => {
+    const q = query();
+    marketKey();
+    const ctx = computationContext(untrack(src.market), src.session);
+    return fetch(q, ctx).then(p => capPage(p, caps));
+  }, pageOpts);
 
   /** Last answered page for imperative reads (undefined before the first answer). */
   const peekPage = (): CatalogPage | undefined => {
@@ -250,33 +276,36 @@ export function createCatalog(
     }
   };
 
-  const items = createMemo(() => page().items, { name: "commerce.catalog.items" });
-  const facets = createMemo(() => page().facets, { name: "commerce.catalog.facets" });
-  const pageInfo = createMemo<PageInfo | undefined>(() => page().pageInfo, {
-    name: "commerce.catalog.pageInfo",
-  });
+  const items: Accessor<ProductSummary[]> = () => page().items;
+  const facets: Accessor<Facet[]> = () => page().facets;
+  const pageInfo: Accessor<PageInfo | undefined> = () => page().pageInfo;
 
   const adapter = src.adapter;
   const dimensions: Accessor<Dimension[] | undefined> =
     caps?.facets === "none" && adapter?.catalog.dimensions
       ? (createMemo(
-          () => adapter.catalog.dimensions!(computationContext(src.market(), src.session)),
+          () => {
+            marketKey();
+            return adapter.catalog.dimensions!(
+              computationContext(untrack(src.market), src.session),
+            );
+          },
           { lazy: true, name: "commerce.catalog.dimensions" },
         ) as Accessor<Dimension[]>)
       : () => undefined;
 
+  const sortAllowed = (q: CatalogQuery, s: CatalogCaps["sorts"][number]) =>
+    s.contexts.some(
+      c =>
+        c === "all" ||
+        (c === "collection" && q.collection !== undefined) ||
+        (c === "search" && q.term !== undefined),
+    );
+
   const sorts = createMemo(
     () => {
       const q = query();
-      const all = caps?.sorts ?? [];
-      return all.filter(s =>
-        s.contexts.some(
-          c =>
-            c === "all" ||
-            (c === "collection" && q.collection !== undefined) ||
-            (c === "search" && q.term !== undefined),
-        ),
-      );
+      return (caps?.sorts ?? []).filter(s => sortAllowed(q, s));
     },
     { name: "commerce.catalog.sorts" },
   );
@@ -319,7 +348,15 @@ export function createCatalog(
     toggleFilter: token => update(q => toggleFilterToken(q, token)),
     setSort: id => update(q => withSort(q, id)),
     setPrice: range => update(q => withPrice(q, range)),
-    setTerm: term => update(q => withTerm(q, term)),
+    setTerm: term =>
+      update(q => {
+        const next = withTerm(q, term);
+        if (next.sort && caps) {
+          const def = caps.sorts.find(s => s.id === next.sort);
+          if (def && !sortAllowed(next, def)) delete next.sort;
+        }
+        return next;
+      }),
     next,
     prev,
     // Everything back to the base query: the stored diff (signal or URL) becomes empty.
@@ -425,21 +462,27 @@ export function createCatalogPages(
   );
 
   // Bumped on every new first page (query/market change) and on reset, so an in-flight
-  // `loadMore` for an older list is dropped.
+  // `loadMore` for an older list is aborted and dropped.
   let gen = 0;
+  let loadMoreController: AbortController | undefined;
+  let inflight: { gen: number; promise: Promise<boolean> } | undefined;
 
-  const first = createMemo<FirstPage>(
-    () => {
-      const { q, market } = key();
-      gen++; // a new list: drop any in-flight page for the old one
-      const ctx = computationContext(market, src.session);
-      return fetch(q, ctx).then(page => ({ page: capPage(page, caps), query: q, market }));
-    },
-    {
-      name: "commerce.catalogPages.first",
-      ...(o.ssrSource ? { ssrSource: o.ssrSource } : {}),
-    } as any,
-  );
+  const cancelLoadMore = () => {
+    gen++;
+    loadMoreController?.abort();
+    loadMoreController = undefined;
+    inflight = undefined;
+  };
+  onCleanup(cancelLoadMore);
+
+  const firstOpts: MemoOptions<FirstPage> = { name: "commerce.catalogPages.first" };
+  if (o.ssrSource) firstOpts.ssrSource = o.ssrSource;
+  const first = createMemo<FirstPage>(() => {
+    const { q, market } = key();
+    cancelLoadMore();
+    const ctx = computationContext(market, src.session);
+    return fetch(q, ctx).then(page => ({ page: capPage(page, caps), query: q, market }));
+  }, firstOpts);
 
   // Internal stores derived from the first page (a new first page refills them); `loadMore`
   // appends through their setters. The items store's root is the array itself, so `items` is one
@@ -464,12 +507,16 @@ export function createCatalogPages(
 
   const [loading, setLoading] = createOptimistic(false);
 
-  const run = action(function* (f: FirstPage, cursor: Cursor, startGen: number) {
+  const run = action(function* (
+    f: FirstPage,
+    cursor: Cursor,
+    startGen: number,
+    signal: AbortSignal | undefined,
+  ) {
     setLoading(true);
-    const page: CatalogPage = yield fetch(
-      { ...f.query, cursor },
-      plainContext(f.market, src.session),
-    ).then(p => capPage(p, caps));
+    const ctx = plainContext(f.market, src.session);
+    if (signal) ctx.signal = signal;
+    const page: CatalogPage = yield fetch({ ...f.query, cursor }, ctx).then(p => capPage(p, caps));
     if (gen !== startGen) return false;
     setItems(d => appendItems(d, page.items));
     setMeta(d => {
@@ -479,11 +526,10 @@ export function createCatalogPages(
     return true;
   });
 
-  let inflight: Promise<boolean> | undefined;
   function loadMore(): Promise<boolean> {
     if (isServer)
       return Promise.reject(new CommerceError("unsupported", "loadMore cannot run on the server."));
-    if (inflight) return inflight;
+    if (inflight && inflight.gen === gen) return inflight.promise;
     let f: FirstPage;
     try {
       f = untrack(first);
@@ -492,10 +538,15 @@ export function createCatalogPages(
     }
     const cursor = untrack(() => meta.next);
     if (!cursor) return Promise.resolve(false);
-    const p = run(f, cursor, gen);
-    inflight = p;
+    const startGen = gen;
+    const controller = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+    loadMoreController = controller;
+    const p = run(f, cursor, startGen, controller?.signal);
+    const entry = { gen: startGen, promise: p };
+    inflight = entry;
     const clear = () => {
-      if (inflight === p) inflight = undefined;
+      if (inflight === entry) inflight = undefined;
+      if (loadMoreController === controller) loadMoreController = undefined;
     };
     p.then(clear, clear);
     return p;
@@ -503,8 +554,8 @@ export function createCatalogPages(
 
   return {
     items,
-    facets: createMemo(() => first().page.facets, { name: "commerce.catalogPages.facets" }),
-    hasMore: createMemo(() => !!meta.next, { name: "commerce.catalogPages.hasMore" }),
+    facets: () => first().page.facets,
+    hasMore: () => !!meta.next,
     loadMore,
     isLoadingMore: loading,
     reset: () => {
@@ -514,7 +565,7 @@ export function createCatalogPages(
       } catch {
         return;
       }
-      gen++;
+      cancelLoadMore();
       setItems(d => {
         d.splice(0, d.length, ...f.page.items);
       });
@@ -546,9 +597,9 @@ const EMPTY_RESULT: PredictiveResult = Object.freeze({
  * Search-as-you-type results for a term, debounced. Uses `catalog.predictive` when the engine has
  * it, else `catalog.query({ term, first: 5 })` (with no query suggestions).
  *
- * Client-only: the server and the hydrating client render the empty result, and the debounced
- * term starts moving only once effects run in the browser. Read it under `<Loading>` to show a
- * fallback while the first results load.
+ * Client-only: the server and the hydrating client render the empty result (`ssrSource: "client"`),
+ * and results start loading once hydration completes. Read it under `<Loading>` or check
+ * `isPending(results)` while results load.
  *
  * ```ts
  * const [term, setTerm] = createSignal("");
@@ -565,46 +616,36 @@ export function createPredictiveSearch(
   const adapter = src.adapter!;
   const wait = o.debounce ?? 150;
   const minLength = o.minLength ?? 2;
-  const normalize = (t: string | undefined) => {
-    const s = (t ?? "").trim();
-    return s.length >= minLength ? s : "";
-  };
-
-  const [debounced, setDebounced] = createSignal("", { name: "commerce.predictive.term" });
-
-  if (!isServer) {
-    // A hydrating client renders the server's empty result; the term starts moving in the frame
-    // after hydration (never mid-hydration, so served readers are not flipped to pending).
-    const [ready, setReady] = createSignal(!isHydrating(), { name: "commerce.predictive.ready" });
-    if (!untrack(ready)) afterHydration(() => setReady(true));
-    createEffect(
-      () => (ready() ? normalize(term()) : ""),
-      t => {
-        // Clearing is immediate; typing waits for a pause.
-        if (!t || wait <= 0) {
-          setDebounced(t);
-          return;
-        }
-        const id = setTimeout(() => setDebounced(t), wait);
-        return () => clearTimeout(id);
-      },
-      // Client-only: takes no hydration id, so later server-created nodes keep theirs.
-      { transparent: true },
-    );
-  }
-
   const predictive = adapter.capabilities.catalog.predictive && adapter.catalog.predictive;
+
+  const key = createMemo(
+    () => {
+      const s = (term() ?? "").trim();
+      return { term: s.length >= minLength ? s : "", scope: marketScope(src.market()) };
+    },
+    {
+      equals: (a, b) => a.term === b.term && a.scope === b.scope,
+      name: "commerce.predictive.key",
+    },
+  );
 
   return createMemo<PredictiveResult>(
     () => {
-      const t = debounced();
+      const { term: t } = key();
       if (!t) return EMPTY_RESULT;
-      const ctx = computationContext(src.market(), src.session);
-      if (predictive) return adapter.catalog.predictive!(t, ctx);
-      return adapter.catalog
-        .query({ term: t, first: 5 }, ctx)
-        .then(page => ({ products: page.items, queries: [] }));
+      const ctx = computationContext(untrack(src.market), src.session);
+      const run = () =>
+        predictive
+          ? adapter.catalog.predictive!(t, ctx)
+          : adapter.catalog
+              .query({ term: t, first: 5 }, ctx)
+              .then(page => ({ products: page.items, queries: [] }));
+      if (wait <= 0) return run();
+      return new Promise<PredictiveResult>((resolve, reject) => {
+        const id = setTimeout(() => run().then(resolve, reject), wait);
+        onCleanup(() => clearTimeout(id));
+      });
     },
-    { name: "commerce.predictive" },
+    { ssrSource: "client", loadingValue: EMPTY_RESULT, name: "commerce.predictive" },
   );
 }

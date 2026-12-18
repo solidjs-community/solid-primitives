@@ -8,6 +8,7 @@ import {
   createSignal,
   isHydrating,
   isPending,
+  onCleanup,
   refresh,
   untrack,
   type Accessor,
@@ -29,7 +30,13 @@ import type {
   LineInput,
   Market,
 } from "../types.ts";
-import { isOptimisticId, makeOptimisticId, sameLineKey, type PendingLineOp } from "./project.ts";
+import {
+  applyPendingLineOp,
+  isOptimisticId,
+  makeOptimisticId,
+  sameLineKey,
+  type PendingLineOp,
+} from "./project.ts";
 import type { CartMutationResult, CartSession } from "./session.ts";
 import { marketScope, type CartRefStorage } from "./storage.ts";
 
@@ -94,48 +101,13 @@ export interface CartApi {
   holdActions<T>(work: () => Promise<T>): Promise<T>;
 }
 
+const EMPTY_DISCOUNTS: DiscountCode[] = Object.freeze([]) as unknown as DiscountCode[];
+const EMPTY_GIFT_CARDS: GiftCard[] = Object.freeze([]) as unknown as GiftCard[];
+
 const toCommerceError = (e: unknown): CommerceError =>
   e instanceof CommerceError
     ? e
     : new CommerceError("engine", e instanceof Error ? e.message : String(e), { cause: e });
-
-/** Applies one pending op to a store draft in place (mirrors `projectLines`). */
-function applyOp(
-  draft: CartLine[],
-  op: PendingLineOp,
-  caps: Pick<Capabilities["cart"], "lineMerge">,
-): void {
-  if (op.kind === "add") {
-    const { input } = op;
-    const idx = caps.lineMerge === "merge" ? draft.findIndex(l => sameLineKey(l, input)) : -1;
-    if (idx >= 0) {
-      const line = draft[idx]!;
-      line.quantity = line.quantity + input.quantity;
-      delete line.cost;
-    } else if (input.quantity > 0) {
-      const { cost: _c, id: _i, quantity: _q, merchandiseId: _m, ...preview } = op.preview ?? {};
-      const line: CartLine = {
-        title: "",
-        ...preview,
-        id: op.tempId,
-        merchandiseId: input.merchandiseId,
-        quantity: input.quantity,
-      };
-      if (input.attributes) line.attributes = { ...input.attributes };
-      if (input.customizations) line.customizations = { ...input.customizations };
-      if (input.parentLineId) line.parentLineId = input.parentLineId;
-      draft.push(line);
-    }
-  } else {
-    const idx = draft.findIndex(l => l.id === op.id);
-    if (idx < 0) return;
-    if (op.kind === "remove" || op.quantity <= 0) draft.splice(idx, 1);
-    else {
-      draft[idx]!.quantity = op.quantity;
-      delete draft[idx]!.cost;
-    }
-  }
-}
 
 /**
  * Reactive cart over a {@link CartSession}.
@@ -165,11 +137,14 @@ export function createCart(o: CreateCartOptions): CartApi {
       // committed value, which during a market switch is still the previous market.
       const m = market();
       const scope = marketScope(m);
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+      if (controller) onCleanup(() => controller.abort());
+      const loadOpts = controller ? { market: m, signal: controller.signal } : { market: m };
       // No ref readable on the server: an SSR-stable `null` (the client loads after hydration).
-      if (isServer) return storage?.get(scope) ? session.load({ market: m }) : null;
+      if (isServer) return storage?.get(scope) ? session.load(loadOpts) : null;
       // The server rendered `null` (a loaded cart would have been adopted without computing).
       if (isHydrating()) return null;
-      return session.load({ market: m });
+      return session.load(loadOpts);
     },
     { name: "commerce.cart" },
   );
@@ -177,7 +152,7 @@ export function createCart(o: CreateCartOptions): CartApi {
   const [lines, setLines] = createOptimisticStore<CartLine[]>(() => cart()?.lines ?? [], [], {
     key: "id",
     name: "commerce.cart.lines",
-  } as any);
+  });
   const [pending, setPending] = createOptimistic<Set<ID>>(new Set());
   const [warnings, setWarnings] = createSignal<CartWarning[]>([]);
   const [errors, setErrors] = createSignal<ReadonlyMap<ID, CommerceError>>(new Map());
@@ -188,9 +163,9 @@ export function createCart(o: CreateCartOptions): CartApi {
     for (const line of lines) n += line.quantity;
     return n;
   });
-  const totals = createMemo(() => cart()?.totals);
-  const discountCodes = createMemo(() => cart()?.discountCodes ?? []);
-  const giftCards = createMemo(() => cart()?.giftCards ?? []);
+  const totals: Accessor<CartTotals | undefined> = () => cart()?.totals;
+  const discountCodes: Accessor<DiscountCode[]> = () => cart()?.discountCodes ?? EMPTY_DISCOUNTS;
+  const giftCards: Accessor<GiftCard[]> = () => cart()?.giftCards ?? EMPTY_GIFT_CARDS;
 
   // ---- outbox gate ----------------------------------------------------------
   let landedScope: string | undefined;
@@ -241,7 +216,8 @@ export function createCart(o: CreateCartOptions): CartApi {
         } catch {
           return;
         }
-        if (current === null && storage?.get(marketScope(untrack(market)))) refresh(cart);
+        if (current === null && (!storage || storage.get(marketScope(untrack(market)))))
+          refresh(cart);
       });
   }
 
@@ -259,6 +235,12 @@ export function createCart(o: CreateCartOptions): CartApi {
 
   /** Temp line id → the confirmed server line id (resolved when the add settles). */
   const confirmed = new Map<ID, Promise<ID | undefined>>();
+  const confirmedTimers = new Set<ReturnType<typeof setTimeout>>();
+  onCleanup(() => {
+    for (const timer of confirmedTimers) clearTimeout(timer);
+    confirmedTimers.clear();
+    confirmed.clear();
+  });
 
   const serverOnlyError = () =>
     new CommerceError("unsupported", "Cart mutations cannot run on the server.");
@@ -291,7 +273,7 @@ export function createCart(o: CreateCartOptions): CartApi {
     affects(cart);
     if (overlay) {
       setLines(d => {
-        for (const op of ops) applyOp(d, op, caps);
+        for (const op of ops) applyPendingLineOp(d, op, caps);
       });
       addPending(
         ops.map(op => {
@@ -303,6 +285,10 @@ export function createCart(o: CreateCartOptions): CartApi {
         }),
       );
     }
+    const prevIds =
+      caps.lineMerge === "separate"
+        ? new Set(session.peek()?.lines.map(l => l.id) ?? [])
+        : undefined;
     let res: CartMutationResult;
     try {
       res = yield session.add(inputs);
@@ -310,7 +296,22 @@ export function createCart(o: CreateCartOptions): CartApi {
       settle([]);
       throw e;
     }
-    settle(inputs.map(i => res.cart?.lines.findLast(l => sameLineKey(l, i))?.id));
+    const used = new Set<ID>();
+    settle(
+      inputs.map(i => {
+        const resultLines = res.cart?.lines ?? [];
+        if (prevIds) {
+          const fresh = resultLines.find(
+            l => !prevIds.has(l.id) && !used.has(l.id) && sameLineKey(l, i),
+          );
+          if (fresh) {
+            used.add(fresh.id);
+            return fresh.id;
+          }
+        }
+        return resultLines.findLast(l => sameLineKey(l, i))?.id;
+      }),
+    );
     setWarnings(res.warnings);
     refresh(cart);
     return res;
@@ -324,7 +325,7 @@ export function createCart(o: CreateCartOptions): CartApi {
   ) {
     affects(cart);
     if (overlay) {
-      setLines(d => applyOp(d, op, caps));
+      setLines(d => applyPendingLineOp(d, op, caps));
       addPending([id]);
     }
     let realId: ID | undefined = id;
@@ -374,7 +375,13 @@ export function createCart(o: CreateCartOptions): CartApi {
       ops.forEach((op, i) => {
         const p = ids.then(list => list[i]);
         confirmed.set(op.tempId, p);
-        void p.then(() => setTimeout(() => confirmed.delete(op.tempId), 30_000));
+        void p.then(() => {
+          const timer = setTimeout(() => {
+            confirmedTimers.delete(timer);
+            confirmed.delete(op.tempId);
+          }, 30_000);
+          confirmedTimers.add(timer);
+        });
       });
       return run([...keys, ...ops.map(op => op.tempId)], overlay =>
         addAction(inputs, ops, overlay, settle),

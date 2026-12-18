@@ -3,10 +3,23 @@ import {
   type Capabilities,
   type CommerceAdapter,
   type OpContext,
+  type SessionStore,
 } from "../../adapter.ts";
 import { decodeOffsetCursor, encodeOffsetCursor } from "../../catalog/params.ts";
 import { CommerceError, isCommerceError } from "../../errors.ts";
-import { requestJson, type HttpOptions } from "../../internal/http.ts";
+import {
+  clampPageSize,
+  normalizeBaseUrl,
+  requestJson,
+  type HttpOptions,
+} from "../../internal/http.ts";
+import {
+  assertCartRef,
+  createBoundedCache,
+  currencyFallbackWarning,
+  raceSignal,
+  sameCode,
+} from "../../internal/shared.ts";
 import type {
   CartRef,
   CartResult,
@@ -53,11 +66,13 @@ export {
 } from "./regions.ts";
 
 export interface MedusaAdapterOptions extends HttpOptions {
-  /** Medusa backend URL, e.g. `https://api.example.com`. */
+  /** Medusa backend URL, e.g. `https://api.example.com`. Must be `https:` unless `allowInsecureLocalhost` is set. */
   baseUrl: string;
+  /** Allow `http://localhost` / loopback `baseUrl` for local development. Default `false`. */
+  allowInsecureLocalhost?: boolean;
   /** Publishable API key (sent as `x-publishable-api-key`; scopes the sales channel). */
   publishableKey: string;
-  /** Attach engine payloads as `raw` (note: the raw cart contains the cart id, which is the credential). */
+  /** Attach engine payloads as `raw` (cart `raw.id` is scrubbed to `publicId`). Default `false`. */
   includeRaw?: boolean;
   /** Market → region id. Default: `market.channel`, then country, then currency (see `defaultRegionForMarket`). */
   regionForMarket?: RegionForMarket;
@@ -138,8 +153,6 @@ const ADAPTER = "medusa";
 
 type Query = Record<string, string | number | readonly string[] | undefined>;
 
-const sameCode = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-
 /**
  * Medusa v2 Store API adapter (REST over `fetch`, no SDK).
  *
@@ -152,13 +165,34 @@ const sameCode = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
  * credential; `Cart.publicId` is a digest of it.
  */
 export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabilities, MedusaRaw> {
-  const base = o.baseUrl.replace(/\/+$/, "");
+  const base = normalizeBaseUrl(o.baseUrl, { allowInsecureLocalhost: o.allowInsecureLocalhost });
   const mapOpts = { includeRaw: o.includeRaw };
   let memoryToken: string | undefined;
+  let memoryAuthGen = 0;
+  const sessionAuthGen = new WeakMap<SessionStore, number>();
 
   // ---- tokens ----
   const useSession = (ctx?: Pick<OpContext, "session">) =>
     o.auth === "memory" ? undefined : ctx?.session;
+  const getAuthGen = (ctx?: Pick<OpContext, "session">): number => {
+    const s = useSession(ctx);
+    return s ? (sessionAuthGen.get(s) ?? 0) : memoryAuthGen;
+  };
+  const bumpAuthGen = (ctx?: Pick<OpContext, "session">): void => {
+    const s = useSession(ctx);
+    if (s) sessionAuthGen.set(s, (sessionAuthGen.get(s) ?? 0) + 1);
+    else memoryAuthGen++;
+  };
+  const assertCanStoreToken = (ctx?: Pick<OpContext, "session">): void => {
+    if (useSession(ctx)) return;
+    if (o.auth === "session-store")
+      throw new CommerceError("unsupported", 'medusa: auth "session-store" requires ctx.session.');
+    if (o.auth !== "memory" && typeof document === "undefined")
+      throw new CommerceError(
+        "unsupported",
+        "medusa: refusing to keep a customer token in shared server memory; pass a SessionStore (ctx.session).",
+      );
+  };
   const getToken = (ctx?: Pick<OpContext, "session">): string | undefined => {
     const s = useSession(ctx);
     if (s) return s.get(MEDUSA_TOKEN_KEY) || undefined;
@@ -168,13 +202,7 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
     const s = useSession(ctx);
     if (s) return s.set(MEDUSA_TOKEN_KEY, token, { httpOnly: true });
     if (token === undefined) return void (memoryToken = undefined);
-    if (o.auth === "session-store")
-      throw new CommerceError("unsupported", 'medusa: auth "session-store" requires ctx.session.');
-    if (o.auth !== "memory" && typeof document === "undefined")
-      throw new CommerceError(
-        "unsupported",
-        "medusa: refusing to keep a customer token in shared server memory; pass a SessionStore (ctx.session).",
-      );
+    assertCanStoreToken(ctx);
     memoryToken = token;
   };
 
@@ -197,6 +225,7 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
       body?: unknown;
       ctx?: Partial<OpContext>;
       token?: string | null;
+      label?: string;
     } = {},
   ): Promise<T> => {
     const headers: Record<string, string> = { "x-publishable-api-key": o.publishableKey };
@@ -209,32 +238,52 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
       headers,
       body: init.body,
       signal: init.ctx?.signal,
+      label: init.label ?? "medusa",
     });
     return data;
   };
 
-  // ---- regions ----
-  const regions = makeRegionCache(async signal => {
-    const out: MedusaRegion[] = [];
+  const listAll = async <T>(
+    path: string,
+    key: string,
+    fields: string,
+    ctx?: Partial<OpContext>,
+    token?: string | null,
+  ): Promise<T[]> => {
+    const out: T[] = [];
     for (let offset = 0; ;) {
-      const page = await call<{ regions: MedusaRegion[]; count?: number }>("/store/regions", {
-        query: { fields: "*countries", limit: 100, offset },
-        ctx: { signal },
+      const page = await call<Record<string, unknown> & { count?: number }>(path, {
+        query: { fields, limit: 100, offset },
+        ctx,
+        token,
       });
-      out.push(...page.regions);
-      offset += page.regions.length;
-      if (!page.regions.length || offset >= (page.count ?? offset)) return out;
+      const items = (page[key] as T[] | undefined) ?? [];
+      out.push(...items);
+      offset += items.length;
+      if (!items.length || offset >= (page.count ?? offset)) return out;
     }
-  }, o.regionForMarket);
+  };
+
+  // ---- regions ----
+  const regions = makeRegionCache(
+    () => listAll<MedusaRegion>("/store/regions", "regions", "*countries", undefined, null),
+    o.regionForMarket,
+  );
   const regionId = (ctx: OpContext) => regions.resolve(ctx.market, ctx.signal);
 
   // ---- cart helpers ----
   const makeRef = (id: string): CartRef => ({ adapter: ADAPTER, v: 1, data: id });
-  const cartId = (ref: CartRef): string => {
-    if (!ref || ref.adapter !== ADAPTER || ref.v !== 1 || typeof ref.data !== "string" || !ref.data)
-      throw new CommerceError("invalid-input", "medusa: not a Medusa cart ref", { field: "ref" });
-    return ref.data;
-  };
+  const cartId = (ref: CartRef): string => assertCartRef(ref, ADAPTER);
+  const cartCall = <T>(
+    id: string,
+    suffix: string,
+    init: { method?: string; body?: unknown; ctx: OpContext; token?: string | null },
+  ): Promise<T> =>
+    call<T>(`/store/carts/${encodeURIComponent(id)}${suffix}`, {
+      ...init,
+      query: cartQuery,
+      label: "medusa:cart",
+    });
   const toResult = (
     c: MedusaCart,
     ctx: OpContext,
@@ -252,7 +301,7 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
   /** Normalize engine failures on an existing cart. */
   const cartError = (e: unknown): unknown => {
     if (!isCommerceError(e)) return e;
-    if (e.code === "not-found")
+    if (e.code === "not-found" && !e.lineId)
       return new CommerceError("cart-gone", e.message, { engineCode: e.engineCode, cause: e });
     if (e.code === "invalid-input" && /inventory|stock/i.test(e.message))
       return new CommerceError("out-of-stock", e.message, { engineCode: e.engineCode, cause: e });
@@ -268,13 +317,34 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
 
   const fetchCart = async (id: string, ctx: OpContext): Promise<MedusaCart | null> => {
     try {
-      const { cart } = await call<{ cart: MedusaCart }>(`/store/carts/${encodeURIComponent(id)}`, {
-        query: cartQuery,
-        ctx,
-      });
+      const { cart } = await cartCall<{ cart: MedusaCart }>(id, "", { ctx });
       return cart;
     } catch (e) {
       if (isCommerceError(e, "not-found")) return null;
+      throw e;
+    }
+  };
+
+  /** Disambiguate a 404 on a line-item route: if the cart still exists, only the line is missing. */
+  const lineMutation = async <T>(
+    id: string,
+    lineId: string,
+    ctx: OpContext,
+    fn: () => Promise<T>,
+  ): Promise<T> => {
+    try {
+      return await fn();
+    } catch (e) {
+      if (isCommerceError(e, "not-found")) {
+        const cart = await fetchCart(id, ctx);
+        if (cart)
+          throw new CommerceError("not-found", e.message, {
+            lineId,
+            engineCode: e.engineCode,
+            cause: e,
+          });
+        throw new CommerceError("cart-gone", e.message, { engineCode: e.engineCode, cause: e });
+      }
       throw e;
     }
   };
@@ -329,17 +399,19 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
       return toResult(cart, ctx);
     });
 
-  const deleteLine = async (id: string, lineId: string, ctx: OpContext): Promise<MedusaCart> => {
-    // DELETE returns `{ id, object: "line-item", deleted: true, parent: StoreCart }`.
-    const res = await call<{ id: string; deleted: boolean; parent?: MedusaCart }>(
-      `/store/carts/${encodeURIComponent(id)}/line-items/${encodeURIComponent(lineId)}`,
-      { method: "DELETE", query: cartQuery, ctx },
-    );
-    if (res.parent) return res.parent;
-    const cart = await fetchCart(id, ctx);
-    if (!cart) throw new CommerceError("cart-gone", "medusa: cart not found");
-    return cart;
-  };
+  const deleteLine = async (id: string, lineId: string, ctx: OpContext): Promise<MedusaCart> =>
+    lineMutation(id, lineId, ctx, async () => {
+      // DELETE returns `{ id, object: "line-item", deleted: true, parent: StoreCart }`.
+      const res = await cartCall<{ id: string; deleted: boolean; parent?: MedusaCart }>(
+        id,
+        `/line-items/${encodeURIComponent(lineId)}`,
+        { method: "DELETE", ctx },
+      );
+      if (res.parent) return res.parent;
+      const cart = await fetchCart(id, ctx);
+      if (!cart) throw new CommerceError("cart-gone", "medusa: cart not found");
+      return cart;
+    });
 
   const promoWarnings = (cart: MedusaCart, code: string, reason?: string): CartWarning[] =>
     promotionCodes(cart).some(c => sameCode(c, code))
@@ -354,52 +426,38 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
 
   // ---- catalog helpers ----
   type Scope = { collection_id?: string; category_id?: string };
-  const handleCache = new Map<string, Promise<Scope | null>>();
+  const handleCache = createBoundedCache<string, Promise<Scope | null>>(128);
   const resolveCollection = (value: string, ctx: OpContext): Promise<Scope | null> => {
     const token = parseToken(value);
     if (token) return Promise.resolve(token);
     if (value.startsWith("pcol_")) return Promise.resolve({ collection_id: value });
     if (value.startsWith("pcat_")) return Promise.resolve({ category_id: value });
+    if (ctx.signal?.aborted) return raceSignal(Promise.resolve(null), ctx.signal);
     let p = handleCache.get(value);
     if (!p) {
       p = (async (): Promise<Scope | null> => {
         const { collections } = await call<{ collections: { id: string }[] }>(
           "/store/collections",
-          {
-            query: { handle: value, fields: "id", limit: 1 },
-            ctx,
-          },
+          { query: { handle: value, fields: "id", limit: 1 }, token: null },
         );
         if (collections[0]) return { collection_id: collections[0].id };
         const { product_categories } = await call<{ product_categories: { id: string }[] }>(
           "/store/product-categories",
-          { query: { handle: value, fields: "id", limit: 1 }, ctx },
+          { query: { handle: value, fields: "id", limit: 1 }, token: null },
         );
         return product_categories[0] ? { category_id: product_categories[0].id } : null;
       })();
       handleCache.set(value, p);
-      p.catch(() => handleCache.delete(value));
+      p.then(
+        res => {
+          if (res === null && handleCache.get(value) === p) handleCache.delete(value);
+        },
+        () => {
+          if (handleCache.get(value) === p) handleCache.delete(value);
+        },
+      );
     }
-    return p;
-  };
-
-  const listAll = async <T>(
-    path: string,
-    key: string,
-    fields: string,
-    ctx: OpContext,
-  ): Promise<T[]> => {
-    const out: T[] = [];
-    for (let offset = 0; ;) {
-      const page = await call<Record<string, unknown> & { count?: number }>(path, {
-        query: { fields, limit: 100, offset },
-        ctx,
-      });
-      const items = (page[key] as T[] | undefined) ?? [];
-      out.push(...items);
-      offset += items.length;
-      if (!items.length || offset >= (page.count ?? offset)) return out;
-    }
+    return raceSignal(p, ctx.signal);
   };
 
   /** POST /auth/customer/emailpass → JWT string, or a non-`done` login step. */
@@ -413,7 +471,12 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
       location?: string;
       verification_required?: boolean;
       mfa_challenge?: unknown;
-    }>("/auth/customer/emailpass", { body: { email, password }, ctx, token: null });
+    }>("/auth/customer/emailpass", {
+      body: { email, password },
+      ctx,
+      token: null,
+      label: "medusa:auth",
+    });
     if (res.token) return res.token;
     if (res.location) return { kind: "redirect", url: res.location };
     if (res.verification_required)
@@ -423,15 +486,24 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
     throw new CommerceError("engine", "medusa: unexpected authentication response");
   }
 
-  async function done(token: string, ctx: OpContext): Promise<LoginStep> {
+  const fetchMe = (ctx: OpContext, token: string) =>
+    call<{ customer: MedusaCustomer }>("/store/customers/me", {
+      ctx,
+      token,
+      label: "medusa:customer",
+    });
+
+  async function finishLogin(token: string, ctx: OpContext, gen: number): Promise<LoginStep> {
+    if (getAuthGen(ctx) !== gen)
+      throw new CommerceError("unauthenticated", "medusa: login was superseded by logout");
+    setToken(ctx, token);
     try {
-      const { customer } = await call<{ customer: MedusaCustomer }>("/store/customers/me", {
-        ctx,
-        token,
-      });
+      const { customer } = await fetchMe(ctx, token);
+      if (getAuthGen(ctx) !== gen)
+        throw new CommerceError("unauthenticated", "medusa: login was superseded by logout");
       return { kind: "done", customer: mapCustomer(customer, mapOpts) };
     } catch (e) {
-      setToken(ctx, undefined);
+      if (getAuthGen(ctx) === gen) setToken(ctx, undefined);
       if (isCommerceError(e, "unauthenticated") || isCommerceError(e, "not-found"))
         throw new CommerceError(
           "unauthenticated",
@@ -448,6 +520,11 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
     const cart = await fetchCart(id, ctx);
     return cart ? toResult(cart, ctx) : { cart: null, ref: null, warnings: [] };
   };
+  const requireCartResult = async (id: string, ctx: OpContext): Promise<CartResult<MedusaRaw>> => {
+    const cart = await fetchCart(id, ctx);
+    if (!cart) throw new CommerceError("cart-gone", "medusa: cart not found");
+    return toResult(cart, ctx);
+  };
 
   // ---- adapter ----
   return defineAdapter<Capabilities, MedusaRaw>(ADAPTER, MEDUSA_CAPABILITIES, {
@@ -463,13 +540,13 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
         if (!ref) return create(lines, ctx);
         const id = cartId(ref);
         const cart = await sequential(lines, ctx, undefined, async l => {
-          const res = await call<{ cart: MedusaCart }>(
-            `/store/carts/${encodeURIComponent(id)}/line-items`,
-            { query: cartQuery, body: toItem(l), ctx },
-          );
+          const res = await cartCall<{ cart: MedusaCart }>(id, "/line-items", {
+            body: toItem(l),
+            ctx,
+          });
           return res.cart;
         });
-        return cart ? toResult(cart, ctx) : getResult(id, ctx);
+        return cart ? toResult(cart, ctx) : requireCartResult(id, ctx);
       },
 
       async updateLines(ref, lines, ctx) {
@@ -478,28 +555,31 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
           if (u.quantity <= 0) return deleteLine(id, u.id, ctx);
           const body: Record<string, unknown> = { quantity: u.quantity };
           if (u.attributes) body.metadata = { ...u.attributes };
-          const res = await call<{ cart: MedusaCart }>(
-            `/store/carts/${encodeURIComponent(id)}/line-items/${encodeURIComponent(u.id)}`,
-            { query: cartQuery, body, ctx },
-          );
-          return res.cart;
+          return lineMutation(id, u.id, ctx, async () => {
+            const res = await cartCall<{ cart: MedusaCart }>(
+              id,
+              `/line-items/${encodeURIComponent(u.id)}`,
+              { body, ctx },
+            );
+            return res.cart;
+          });
         });
-        return cart ? toResult(cart, ctx) : getResult(id, ctx);
+        return cart ? toResult(cart, ctx) : requireCartResult(id, ctx);
       },
 
       async removeLines(ref, ids, ctx) {
         const id = cartId(ref);
         const cart = await sequential(ids, ctx, undefined, lineId => deleteLine(id, lineId, ctx));
-        return cart ? toResult(cart, ctx) : getResult(id, ctx);
+        return cart ? toResult(cart, ctx) : requireCartResult(id, ctx);
       },
 
       async addDiscountCode(ref, code, ctx) {
         const id = cartId(ref);
         try {
-          const { cart } = await call<{ cart: MedusaCart }>(
-            `/store/carts/${encodeURIComponent(id)}/promotions`,
-            { query: cartQuery, body: { promo_codes: [code] }, ctx },
-          );
+          const { cart } = await cartCall<{ cart: MedusaCart }>(id, "/promotions", {
+            body: { promo_codes: [code] },
+            ctx,
+          });
           // Older Medusa versions ignore unknown/inapplicable codes: detect by diffing.
           return toResult(cart, ctx, promoWarnings(cart, code));
         } catch (e) {
@@ -518,10 +598,11 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
         const id = cartId(ref);
         return onCart(async () => {
           // DELETE with a JSON body, as the official JS SDK sends it.
-          const { cart } = await call<{ cart: MedusaCart }>(
-            `/store/carts/${encodeURIComponent(id)}/promotions`,
-            { method: "DELETE", query: cartQuery, body: { promo_codes: [code] }, ctx },
-          );
+          const { cart } = await cartCall<{ cart: MedusaCart }>(id, "/promotions", {
+            method: "DELETE",
+            body: { promo_codes: [code] },
+            ctx,
+          });
           return toResult(cart, ctx);
         });
       },
@@ -534,21 +615,12 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
             field: "market",
           });
         return onCart(async () => {
-          const { cart } = await call<{ cart: MedusaCart }>(
-            `/store/carts/${encodeURIComponent(id)}`,
-            {
-              query: cartQuery,
-              body: { region_id },
-              ctx: { ...ctx, market },
-            },
-          );
-          const warnings: CartWarning[] = [];
-          if (market.currencyCode && !sameCode(market.currencyCode, cart.currency_code))
-            warnings.push({
-              code: "currency-fallback",
-              message: `Requested ${market.currencyCode.toUpperCase()} but the region uses ${cart.currency_code.toUpperCase()}.`,
-            });
-          return toResult(cart, { ...ctx, market }, warnings);
+          const { cart } = await cartCall<{ cart: MedusaCart }>(id, "", {
+            body: { region_id },
+            ctx: { ...ctx, market },
+          });
+          const fallback = currencyFallbackWarning(market, cart.currency_code);
+          return toResult(cart, { ...ctx, market }, fallback ? [fallback] : []);
         });
       },
 
@@ -558,10 +630,11 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
         if (!token) throw new CommerceError("unauthenticated", "medusa: no customer is logged in");
         return onCart(async () => {
           // JS SDK `store.cart.transferCart` → POST /store/carts/{id}/customer (bearer required).
-          const { cart } = await call<{ cart: MedusaCart }>(
-            `/store/carts/${encodeURIComponent(id)}/customer`,
-            { query: cartQuery, body: {}, ctx, token },
-          );
+          const { cart } = await cartCall<{ cart: MedusaCart }>(id, "/customer", {
+            body: {},
+            ctx,
+            token,
+          });
           return toResult(cart, ctx);
         });
       },
@@ -598,7 +671,7 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
 
     catalog: {
       async query(q: CatalogQuery, ctx): Promise<CatalogPage<MedusaRaw>> {
-        const limit = q.first ?? o.pageSize ?? 12;
+        const limit = clampPageSize(q.first, o.pageSize ?? 12, 1000);
         const offset = q.cursor === undefined ? 0 : decodeOffsetCursor(q.cursor);
         if (offset === undefined)
           throw new CommerceError(
@@ -713,19 +786,23 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
       async login(req, ctx) {
         if (req.kind !== "credentials")
           throw new CommerceError("unsupported", "medusa: only credential login is supported");
+        assertCanStoreToken(ctx);
+        const gen = getAuthGen(ctx);
         const step = await authenticate(req.email, req.password, ctx);
         if (typeof step !== "string") return step;
-        setToken(ctx, step);
-        return done(step, ctx);
+        return finishLogin(step, ctx, gen);
       },
 
       async register(req, ctx) {
+        assertCanStoreToken(ctx);
+        const gen = getAuthGen(ctx);
         let regToken: string;
         try {
           const res = await call<{ token: string }>("/auth/customer/emailpass/register", {
             body: { email: req.email, password: req.password },
             ctx,
             token: null,
+            label: "medusa:auth",
           });
           regToken = res.token;
         } catch (e) {
@@ -743,31 +820,30 @@ export function medusaAdapter(o: MedusaAdapterOptions): CommerceAdapter<Capabili
           body,
           ctx,
           token: regToken,
+          label: "medusa:customer",
         });
         // The registration token has no actor id; log in for a customer token.
         const step = await authenticate(req.email, req.password, ctx);
         if (typeof step !== "string") return step;
-        setToken(ctx, step);
-        return done(step, ctx);
+        return finishLogin(step, ctx, gen);
       },
 
       async logout(ctx) {
         // JWT auth is stateless; `DELETE /auth/session` only destroys cookie sessions, which this adapter does not create.
+        bumpAuthGen(ctx);
         setToken(ctx, undefined);
       },
 
       async get(ctx) {
         const token = getToken(ctx);
         if (!token) return null;
+        const gen = getAuthGen(ctx);
         try {
-          const { customer } = await call<{ customer: MedusaCustomer }>("/store/customers/me", {
-            ctx,
-            token,
-          });
+          const { customer } = await fetchMe(ctx, token);
           return mapCustomer(customer, mapOpts);
         } catch (e) {
           if (isCommerceError(e, "unauthenticated") || isCommerceError(e, "not-found")) {
-            setToken(ctx, undefined);
+            if (getAuthGen(ctx) === gen) setToken(ctx, undefined);
             return null;
           }
           throw e;

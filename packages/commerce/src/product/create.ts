@@ -2,28 +2,26 @@ import {
   createEffect,
   createMemo,
   createSignal,
-  onCleanup,
+  isPending,
   untrack,
   type Accessor,
+  type MemoOptions,
 } from "solid-js";
 import { isServer } from "@solidjs/web";
-import {
-  createLocationState,
-  type LocationSetter,
-  type LocationState,
-} from "@solid-primitives/url";
-import type { Capabilities, CommerceAdapter, OpContext, SessionStore } from "../adapter.ts";
+import type { Capabilities } from "../adapter.ts";
 import { marketScope } from "../cart/storage.ts";
-import { useCommerce, type Commerce } from "../context.ts";
-import type {
-  Availability,
-  Market,
-  Money,
-  Product,
-  ProductLookup,
-  Selection,
-  Variant,
-} from "../types.ts";
+import {
+  computationContext,
+  resolveCommerceSource,
+  tryLocationState,
+  type CommerceSourceOptions,
+} from "../internal/reactive.ts";
+import type { Availability, Money, Product, ProductLookup, Selection, Variant } from "../types.ts";
+import {
+  getEncodedMatrixSeed,
+  makeEncodedVariantMatrix,
+  type EncodedMatrixSeed,
+} from "./encoded-variant.ts";
 import {
   buildOptionMatrix,
   defaultSelection,
@@ -34,102 +32,42 @@ import {
   type OptionState,
 } from "./variants.ts";
 
-// ---------------------------------------------------------------------------
-// Shared plumbing (also used by catalog/create.ts)
-// ---------------------------------------------------------------------------
-
-/**
- * Where a read primitive gets its adapter and market: an explicit `adapter` (+ `market`), an
- * explicit `commerce` instance, or the nearest `<CommerceProvider>`.
- */
-export interface CommerceSourceOptions {
-  /** A commerce instance. Default: the nearest `<CommerceProvider>` (unless `adapter` is given). */
-  commerce?: Pick<Commerce, "adapter" | "market" | "sessionStore">;
-  /** Use this adapter directly, without a provider. */
-  adapter?: CommerceAdapter<any, any>;
-  /** Market for `adapter` mode. Default `{}`. */
-  market?: Market | Accessor<Market>;
-  /** Server credential store for `adapter` mode. */
-  session?: SessionStore;
-}
-
-/** @internal Resolved read source. `adapter` is only `undefined` when `optional` was set. */
-export interface CommerceSource {
-  adapter: CommerceAdapter<any, any> | undefined;
-  market: Accessor<Market>;
-  session: SessionStore | undefined;
-}
-
-const EMPTY_MARKET: Market = Object.freeze({}) as Market;
-
-/**
- * @internal Resolve the adapter/market a read primitive uses. With `optional`, a missing
- * provider yields `adapter: undefined` instead of throwing.
- */
-export function resolveCommerceSource(
-  o: CommerceSourceOptions,
-  optional?: boolean,
-): CommerceSource {
-  if (o.adapter) {
-    const m = o.market;
-    return {
-      adapter: o.adapter,
-      market: typeof m === "function" ? m : () => m ?? EMPTY_MARKET,
-      session: o.session,
-    };
-  }
-  let c = o.commerce;
-  if (!c) {
-    if (optional) {
-      try {
-        c = useCommerce();
-      } catch {
-        c = undefined;
-      }
-    } else c = useCommerce();
-  }
-  if (!c) {
-    const m = o.market;
-    return {
-      adapter: undefined,
-      market: typeof m === "function" ? m : () => m ?? EMPTY_MARKET,
-      session: o.session,
-    };
-  }
-  return { adapter: c.adapter, market: c.market, session: c.sessionStore };
-}
-
-/**
- * @internal Build an {@link OpContext} for one computation: the abort signal fires when the
- * computation re-runs or is disposed. Call only inside a memo compute.
- */
-export function computationContext(market: Market, session: SessionStore | undefined): OpContext {
-  const controller = new AbortController();
-  onCleanup(() => controller.abort());
-  const ctx: OpContext = { market, signal: controller.signal };
-  if (session) ctx.session = session;
-  return ctx;
-}
-
-/** @internal Non-reactive context for imperative calls (actions, handlers). */
-export function plainContext(market: Market, session: SessionStore | undefined): OpContext {
-  return session ? { market, session } : { market };
-}
-
-/**
- * @internal The browser location as a reactive store, or `undefined` where it cannot be read
- * (server render without a request event or `setLocationFallback`).
- */
-export function tryLocationState():
-  [LocationState, { push: LocationSetter; replace: LocationSetter }] | undefined {
-  try {
-    return createLocationState();
-  } catch {
-    return undefined;
-  }
-}
+export type { CommerceSourceOptions } from "../internal/reactive.ts";
 
 type SsrSource = "server" | "hybrid" | "client";
+
+type SerializedProduct = Product & { __encodedMatrix?: EncodedMatrixSeed };
+
+/**
+ * Strip non-serializable `matrix` functions on SSR (preserving Shopify's encoded seed as plain
+ * data) so Solid's hydration serializer never throws, then rehydrate `matrix` lazily when read.
+ */
+function prepareProductForSsr(p: Product | null): Product | null {
+  if (!p?.matrix) return p;
+  const seed = getEncodedMatrixSeed(p.matrix);
+  const copy: SerializedProduct = { ...p };
+  delete copy.matrix;
+  if (seed) copy.__encodedMatrix = seed;
+  return copy;
+}
+
+const hydratedProducts = new WeakMap<SerializedProduct, Product>();
+
+function reviveProduct(p: Product | null): Product | null {
+  if (!p) return null;
+  const sp = p as SerializedProduct;
+  if (sp.matrix || !sp.__encodedMatrix) return p;
+  let cached = hydratedProducts.get(sp);
+  if (!cached) {
+    const { __encodedMatrix: seed, ...rest } = sp;
+    cached = {
+      ...rest,
+      matrix: makeEncodedVariantMatrix(seed.options, seed.existence, seed.availability),
+    };
+    hydratedProducts.set(sp, cached);
+  }
+  return cached;
+}
 
 // ---------------------------------------------------------------------------
 // createProduct
@@ -169,16 +107,19 @@ export function createProduct(
     { name: "commerce.product.key" },
   );
 
-  const options: Record<string, unknown> = { name: "commerce.product" };
+  const options: MemoOptions<Product | null> = { name: "commerce.product" };
   if (o.ssrSource) options.ssrSource = o.ssrSource;
   if (o.deferStream) options.deferStream = true;
 
-  return createMemo<Product | null>(() => {
+  const raw = createMemo<Product | null>(() => {
     if (key() === undefined) return null;
     const l = untrack(lookup)!;
     const ctx = computationContext(untrack(src.market), src.session);
-    return adapter.product.get(l, ctx);
+    const p = adapter.product.get(l, ctx);
+    return isServer ? p.then(prepareProductForSsr) : p;
   }, options);
+
+  return () => reviveProduct(raw());
 }
 
 // ---------------------------------------------------------------------------
@@ -212,7 +153,7 @@ export interface VariantSelection {
   variant: Accessor<Variant | undefined>;
   price: Accessor<Money | undefined>;
   availability: Accessor<Availability | undefined>;
-  /** `true` when a variant is resolved and for sale. */
+  /** `true` when a variant is resolved for the current selection and for sale. */
   canAddToCart: Accessor<boolean>;
 }
 
@@ -248,8 +189,9 @@ const syncedNames = (product: Product, allowed: string[] | undefined): string[] 
  * - With `searchParams`, the selection is read from the URL on the server and the client (same
  *   first render) and written back with `history.replaceState` by a split effect.
  * - `variant` resolves on the client from the variant list or the engine matrix; with
- *   `variantResolution: "server"` a complete selection that the loaded variants cannot answer
- *   becomes an async call to `adapter.product.resolveVariant`.
+ *   `variantResolution: "server"` (or `"matrix"` when `variantsComplete` is false), a complete
+ *   selection that the loaded variants cannot answer becomes an async call to
+ *   `adapter.product.resolveVariant`.
  *
  * ```ts
  * const product = createProduct(() => ({ slug: params.handle }));
@@ -269,23 +211,40 @@ export function createVariantSelection(
   const allowed = typeof o.searchParams === "object" ? o.searchParams.allowed : undefined;
   const loc = o.searchParams ? tryLocationState() : undefined;
 
-  // Only a change of product identity resets the selection.
+  // Only a change of product identity resets unsynced options.
   const productId = createMemo(() => product()?.id ?? null, {
     name: "commerce.selection.productId",
   });
 
+  let lastProductId: string | null = null;
   const [internal, setInternal] = createSignal<Selection>(
-    () => {
+    prev => {
       const id = productId();
       const p = untrack(product);
-      if (id === null || !p) return {};
-      const base = defaultSelection(p);
+      if (id === null || !p) {
+        lastProductId = null;
+        return {};
+      }
+      const sameProduct = id === lastProductId && prev !== undefined;
+      lastProductId = id;
+      const base = sameProduct ? { ...prev } : defaultSelection(p);
       if (loc) {
         const names = syncedNames(p, allowed);
-        Object.assign(
-          base,
-          validSelection(p, selectionFromParams(new URLSearchParams(loc[0].search), names), names),
+        const fromUrl = validSelection(
+          p,
+          selectionFromParams(new URLSearchParams(loc[0].search), names),
+          names,
         );
+        if (sameProduct) {
+          const defaults = defaultSelection(p);
+          for (const n of names) {
+            if (n in fromUrl) base[n] = fromUrl[n]!;
+            else if (n in defaults) base[n] = defaults[n]!;
+            else delete base[n];
+          }
+        } else {
+          Object.assign(base, fromUrl);
+        }
       }
       return base;
     },
@@ -303,8 +262,8 @@ export function createVariantSelection(
     o.onChange?.(next);
   }
 
-  // Selection → URL. Skips when the URL (plus defaults) already describes the selection, so the
-  // first render never rewrites the URL and URL navigations do not echo back.
+  // Selection → URL. Skips when the URL (plus defaults) already describes the synced options, so
+  // the first render never rewrites the URL and URL navigations do not echo back.
   if (loc && !isServer) {
     const [, { replace }] = loc;
     createEffect(
@@ -317,16 +276,16 @@ export function createVariantSelection(
         const names = syncedNames(v.p, allowed);
         const current = new URLSearchParams(window.location.search);
         const fromUrl = {
-          ...defaultSelection(v.p),
+          ...validSelection(v.p, defaultSelection(v.p), names),
           ...validSelection(v.p, selectionFromParams(current, names), names),
         };
-        if (sameSelection(validSelection(v.p, v.sel), fromUrl)) return;
+        if (sameSelection(validSelection(v.p, v.sel, names), fromUrl)) return;
         const next = selectionToParams(
           validSelection(v.p, v.sel, names),
           current,
           names,
         ).toString();
-        if (next !== current.toString()) replace("search", next ? `?${next}` : "");
+        if (next !== current.toString()) untrack(() => replace("search", next ? `?${next}` : ""));
       },
       // Client-only: takes no hydration id, so later server-created nodes keep theirs.
       { transparent: true },
@@ -342,33 +301,35 @@ export function createVariantSelection(
   );
 
   const adapter = src.adapter;
-  const serverResolve = resolution === "server" && adapter?.product.resolveVariant;
+  const canServerResolve =
+    (resolution === "server" || resolution === "matrix") && !!adapter?.product.resolveVariant;
 
   const variant = createMemo<Variant | undefined>(
     () => {
       const p = product();
       if (!p) return undefined;
       const sel = selected();
-      if (!serverResolve) return resolveVariant(p, sel, { fallback });
-      // Server resolution: the loaded variants answer first; the engine only when they cannot.
+      if (!canServerResolve) return resolveVariant(p, sel, { fallback });
+      // Loaded variants answer first; hit the engine only when they cannot.
       const local = resolveVariant(p, sel);
       if (local) return local;
       if (!isSelectionComplete(p, sel))
         return fallback === "first-available" ? resolveVariant(p, sel, { fallback }) : undefined;
-      // A value that is not one of the option's values cannot resolve anywhere.
+      if (resolution === "matrix" && p.variantsComplete) return undefined;
+      // A value that is not one of the option's values (or absent from the matrix) cannot resolve.
       const valid = validSelection(p, sel);
       if (!isSelectionComplete(p, valid)) return undefined;
+      if (p.matrix && !p.matrix.exists(valid)) return undefined;
+      marketScope(src.market());
       const ctx = computationContext(untrack(src.market), src.session);
-      return adapter.product.resolveVariant!(p.id, valid, ctx).then(v => v ?? undefined);
+      return adapter!.product.resolveVariant!(p.id, valid, ctx).then(v => v ?? undefined);
     },
     { name: "commerce.selection.variant" },
   );
 
-  const price = createMemo(() => variant()?.price, { name: "commerce.selection.price" });
-  const availability = createMemo(() => variant()?.availability, {
-    name: "commerce.selection.availability",
-  });
-  const canAddToCart = createMemo(() => !!variant()?.availability.forSale, {
+  const price: Accessor<Money | undefined> = () => variant()?.price;
+  const availability: Accessor<Availability | undefined> = () => variant()?.availability;
+  const canAddToCart = createMemo(() => !isPending(variant) && !!variant()?.availability.forSale, {
     name: "commerce.selection.canAddToCart",
   });
 

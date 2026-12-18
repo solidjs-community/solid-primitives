@@ -807,6 +807,10 @@ function makeRemoteAdapter<C extends Capabilities>(capabilities: C, transport: C
 const handler = makeCommerceHandler(shopifyAdapter({ storeDomain, privateToken: process.env.SHOPIFY_PRIVATE_TOKEN }), {
   allow: "all-cart-and-read",
   session: () => cookieSession(getRequestEvent()!),
+  cartRef: {
+    get: (s, m) => parseCartRef(s.get(`cart:${marketScope(m)}`)),
+    set: (s, ref, m) => s.set(`cart:${marketScope(m)}`, ref ? JSON.stringify(ref) : undefined, { httpOnly: true }),
+  },
 });
 export async function commerceRpc(op: CommerceOp, payload: unknown) {
   "use server";

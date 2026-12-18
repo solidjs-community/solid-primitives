@@ -1,3 +1,4 @@
+import { createBoundedCache } from "./internal/shared.ts";
 import { parseAmount } from "./money.ts";
 import type { Money, PriceDisplay } from "./types.ts";
 
@@ -27,7 +28,7 @@ export interface PriceFormatOptions extends MoneyFormatOptions {
 
 type FormatterEntry = { nf: Intl.NumberFormat; suffix?: string };
 
-const nfCache = new Map<string, FormatterEntry>();
+const nfCache = createBoundedCache<string, FormatterEntry>(256);
 
 /**
  * @internal Cached `Intl.NumberFormat` for a currency. Non-ISO codes (which `Intl`
@@ -126,7 +127,17 @@ const roundAmount = (amount: string, min: number, max: number) => {
   return { negative: p.negative, int, frac };
 };
 
-const sampleCache = new Map<string, Intl.NumberFormat>();
+const sampleCache = createBoundedCache<string, Intl.NumberFormat>(256);
+
+/** Linear thousands grouping for arbitrary-precision integer strings (avoids polynomial regex). */
+function groupThousands(int: string, sep: string): string {
+  if (!sep || int.length <= 3) return int;
+  let out = "";
+  const first = int.length % 3 || 3;
+  out += int.slice(0, first);
+  for (let i = first; i < int.length; i += 3) out += sep + int.slice(i, i + 3);
+  return out;
+}
 
 /**
  * @internal BigInt-based formatter for runtimes without NumberFormat v3 string input.
@@ -167,7 +178,7 @@ export function formatDecimalManually(nf: Intl.NumberFormat, amount: string): st
     if (part.type === "integer" || part.type === "group") {
       if (safe) out += part.value;
       else if (!intDone) {
-        out += int.replace(/\B(?=(\d{3})+(?!\d))/g, group);
+        out += groupThousands(int, group);
         intDone = true;
       }
     } else if (part.type === "fraction") out += frac;
@@ -181,6 +192,29 @@ const formatWith = (entry: FormatterEntry, amount: string): string =>
     ? entry.nf.format(amount as unknown as number)
     : formatDecimalManually(entry.nf, amount)) + (entry.suffix ?? "");
 
+const formatSingle = (
+  m: Money | undefined,
+  nfOptions: Omit<MoneyFormatOptions, "trimZeros">,
+  trimZeros: boolean | undefined,
+  trimmedOptions?: Omit<MoneyFormatOptions, "trimZeros">,
+): string => {
+  if (!m) return "";
+  const entry = getMoneyNumberFormat(m.currencyCode, nfOptions);
+  if (trimZeros) {
+    const max = entry.nf.resolvedOptions().maximumFractionDigits ?? 0;
+    const rounded = roundAmount(m.amount, 0, max);
+    if (!rounded.frac) {
+      const trimmed = trimmedOptions ?? {
+        ...nfOptions,
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      };
+      return formatWith(getMoneyNumberFormat(m.currencyCode, trimmed), m.amount);
+    }
+  }
+  return formatWith(entry, m.amount);
+};
+
 /**
  * Create a money formatter. The returned function formats the exact decimal string
  * (never a float) through a cached `Intl.NumberFormat` and returns `""` for `undefined`.
@@ -193,18 +227,16 @@ const formatWith = (entry: FormatterEntry, amount: string): string =>
  */
 export function makeMoneyFormatter(options: MoneyFormatOptions = {}): (m?: Money) => string {
   const { trimZeros, ...nfOptions } = options;
-  const trimmed = { ...nfOptions, minimumFractionDigits: 0, maximumFractionDigits: 0 };
-  return m => {
-    if (!m) return "";
-    if (trimZeros && /^-?\d+(?:\.0+)?$/.test(m.amount))
-      return formatWith(getMoneyNumberFormat(m.currencyCode, trimmed), m.amount);
-    return formatWith(getMoneyNumberFormat(m.currencyCode, nfOptions), m.amount);
-  };
+  const trimmed = trimZeros
+    ? { ...nfOptions, minimumFractionDigits: 0, maximumFractionDigits: 0 }
+    : undefined;
+  return m => formatSingle(m, nfOptions, trimZeros, trimmed);
 }
 
 /** Format a single {@link Money}; `""` for `undefined`. See {@link makeMoneyFormatter}. */
-export function formatMoney(m: Money | undefined, options?: MoneyFormatOptions): string {
-  return makeMoneyFormatter(options)(m);
+export function formatMoney(m: Money | undefined, options: MoneyFormatOptions = {}): string {
+  const { trimZeros, ...nfOptions } = options;
+  return formatSingle(m, nfOptions, trimZeros);
 }
 
 /**

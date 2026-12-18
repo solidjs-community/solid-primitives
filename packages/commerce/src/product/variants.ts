@@ -108,15 +108,17 @@ export function buildOptionMatrix(product: Product, selection: Selection): Optio
     values: option.values.map(value => {
       const candidate: Selection = { ...base, [option.name]: value.label };
       const complete = isSelectionComplete(product, candidate);
-      const matching = variants.filter(v => matches(product, v, candidate));
-      const exact = complete ? matching[0] : undefined;
 
       let exists: boolean;
       let available: boolean;
+      let exact: Variant | undefined;
       if (matrix) {
         exists = matrix.exists(candidate);
         available = matrix.available(candidate);
+        if (complete) exact = variants.find(v => matches(product, v, candidate));
       } else {
+        const matching = variants.filter(v => matches(product, v, candidate));
+        exact = complete ? matching[0] : undefined;
         exists = matching.length > 0;
         available = matching.some(isAvailable);
         if (!variantsComplete) {
@@ -180,7 +182,7 @@ export function selectionToParams(
   const params = new URLSearchParams(base);
   const names = optionNames ?? Object.keys(selection);
   for (const name of names) {
-    const value = selection[name];
+    const value = Object.hasOwn(selection, name) ? selection[name] : undefined;
     if (value === undefined || value === "") params.delete(name);
     else params.set(name, value);
   }

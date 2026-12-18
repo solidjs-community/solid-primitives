@@ -1,4 +1,5 @@
 import { CommerceError } from "./errors.ts";
+import { createBoundedCache } from "./internal/shared.ts";
 import type { Money, MoneyInput, PriceDisplay } from "./types.ts";
 
 /*
@@ -113,7 +114,7 @@ export function toMoney(input: MoneyInput): Money {
   return { amount: render(parsed), currencyCode };
 }
 
-const digitsCache = new Map<string, number>();
+const digitsCache = createBoundedCache<string, number>(256);
 
 /**
  * ISO 4217 minor-unit digits for a currency as reported by `Intl` (`USD` → 2,
@@ -146,7 +147,7 @@ const toScaled = (p: ParsedDecimal, scale: number): bigint => {
  */
 export function moneyToMinor(m: Money, fractionDigits?: number): bigint {
   const digits = fractionDigits ?? currencyFractionDigits(m.currencyCode);
-  if (!Number.isInteger(digits) || digits < 0)
+  if (!Number.isInteger(digits) || digits < 0 || digits > 100)
     throw invalid(`Invalid fractionDigits: ${digits}`, "fractionDigits");
   const p = parseAmount(m.amount);
   if (p.frac.length > digits && !isAllZero(p.frac.slice(digits)))
@@ -219,18 +220,28 @@ export const maxMoney = (list: readonly (Money | undefined)[]): Money | undefine
 export function priceDisplayFrom(
   variants: readonly { price?: Money; compareAt?: Money }[],
 ): PriceDisplay | undefined {
-  const priced = variants.filter(v => v.price);
-  const min = minMoney(priced.map(v => v.price));
-  const max = maxMoney(priced.map(v => v.price));
+  let min: Money | undefined;
+  let max: Money | undefined;
+  let compareAtMin: Money | undefined;
+  let compareAtMax: Money | undefined;
+  for (const v of variants) {
+    if (!v.price) continue;
+    if (!min || compareMoney(v.price, min) === -1) min = v.price;
+    if (!max || compareMoney(v.price, max) === 1) max = v.price;
+    if (v.compareAt) {
+      if (!compareAtMin || compareMoney(v.compareAt, compareAtMin) === -1)
+        compareAtMin = v.compareAt;
+      if (!compareAtMax || compareMoney(v.compareAt, compareAtMax) === 1)
+        compareAtMax = v.compareAt;
+    }
+  }
   if (!min || !max) return undefined;
-  const compareAts = priced.map(v => v.compareAt);
   if (compareMoney(min, max) === 0) {
-    const compareAt = maxMoney(compareAts);
-    return compareAt ? { kind: "single", price: min, compareAt } : { kind: "single", price: min };
+    return compareAtMax
+      ? { kind: "single", price: min, compareAt: compareAtMax }
+      : { kind: "single", price: min };
   }
   const display: PriceDisplay = { kind: "range", min, max };
-  const compareAtMin = minMoney(compareAts);
-  const compareAtMax = maxMoney(compareAts);
   if (compareAtMin) display.compareAtMin = compareAtMin;
   if (compareAtMax) display.compareAtMax = compareAtMax;
   return display;

@@ -17,9 +17,15 @@ import type { Plugin } from "vite";
  * unreleased package.
  */
 const PREFIX = "/__repl-local/";
+const PKG_NAME_RE = /^[a-z0-9-]+$/i;
 const EXTERNAL = ["solid-js", "solid-js/*", "@solidjs/web", "@solidjs/web/*", "@solidjs/signals"];
 
-const packagesDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "packages");
+const packagesDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  "packages",
+);
 
 type ExportTarget = string | { [condition: string]: ExportTarget };
 
@@ -50,27 +56,38 @@ function entryPoints(pkgDir: string): Record<string, string> {
 
 export function replLocalPackages(): Plugin {
   const outputs = new Map<string, Map<string, OutputFile>>();
+  const inflight = new Map<string, Promise<Map<string, OutputFile>>>();
 
-  async function bundle(name: string): Promise<Map<string, OutputFile>> {
-    const pkgDir = path.join(packagesDir, name);
-    const result = await build({
-      entryPoints: entryPoints(pkgDir),
-      absWorkingDir: pkgDir,
-      bundle: true,
-      splitting: true,
-      format: "esm",
-      platform: "browser",
-      target: "es2022",
-      conditions: ["@solid-primitives/source", "browser"],
-      external: EXTERNAL,
-      outdir: "/out",
-      chunkNames: "chunks/[name]-[hash]",
-      write: false,
-      logLevel: "silent",
+  function bundle(name: string): Promise<Map<string, OutputFile>> {
+    const existing = inflight.get(name);
+    if (existing) return existing;
+    const pkgDir = path.resolve(packagesDir, name);
+    const p = (async () => {
+      const result = await build({
+        entryPoints: entryPoints(pkgDir),
+        absWorkingDir: pkgDir,
+        bundle: true,
+        splitting: true,
+        format: "esm",
+        platform: "browser",
+        target: "es2022",
+        conditions: ["@solid-primitives/source", "browser"],
+        external: EXTERNAL,
+        outdir: "/out",
+        chunkNames: "chunks/[name]-[hash]",
+        write: false,
+        logLevel: "silent",
+      });
+      const files = new Map(
+        result.outputFiles.map(f => [path.relative("/out", f.path).replaceAll("\\", "/"), f]),
+      );
+      outputs.set(name, files);
+      return files;
+    })().finally(() => {
+      if (inflight.get(name) === p) inflight.delete(name);
     });
-    const files = new Map(result.outputFiles.map(f => [path.relative("/out", f.path), f]));
-    outputs.set(name, files);
-    return files;
+    inflight.set(name, p);
+    return p;
   }
 
   return {
@@ -82,8 +99,10 @@ export function replLocalPackages(): Plugin {
         if (!url?.startsWith(PREFIX)) return next();
         const [name, ...rest] = url.slice(PREFIX.length).split("/");
         const file = rest.join("/");
-        if (!name || !file || !fs.existsSync(path.join(packagesDir, name, "package.json")))
-          return next();
+        if (!name || !file || !PKG_NAME_RE.test(name)) return next();
+        const pkgDir = path.resolve(packagesDir, name);
+        if (!pkgDir.startsWith(`${packagesDir}${path.sep}`)) return next();
+        if (!fs.existsSync(path.join(pkgDir, "package.json"))) return next();
         try {
           // Rebuild on every entry request so edits show up on reload; chunks come from that build.
           const files =

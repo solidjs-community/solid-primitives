@@ -1,11 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
-
-const hydrating = vi.hoisted(() => ({ value: false }));
-vi.mock("solid-js", async importOriginal => {
-  const mod = await importOriginal<typeof import("solid-js")>();
-  return { ...mod, isHydrating: () => hydrating.value || mod.isHydrating() };
-});
-
+import { afterEach, describe, expect, it } from "vitest";
 import { createRoot, flush, runWithOwner } from "solid-js";
 import { createCommerce, type Commerce } from "../src/context.ts";
 import { createCustomer } from "../src/customer.ts";
@@ -57,7 +50,6 @@ function fakeStorage(initial: Record<string, string> = {}) {
 
 const instances: Commerce[] = [];
 afterEach(() => {
-  hydrating.value = false;
   while (instances.length) instances.pop()!.dispose();
   flush();
 });
@@ -166,24 +158,12 @@ describe("createWishlist (local)", () => {
     await waitFor(() => wishlist.has("p9"));
   });
 
-  it("renders empty while hydrating and loads after hydration", async () => {
+  it("starts empty synchronously on commit #0 and then loads stored items", async () => {
     const storage = fakeStorage({
       "commerce.wishlist": JSON.stringify([{ productId: "p9", addedAt: 1 }]),
     });
-    hydrating.value = true;
     const { wishlist } = setup({}, { storage, backend: "local" });
-    hydrating.value = false;
-    // synchronously after creation (still the hydration pass): empty, like the server
-    flush();
-    let early: unknown;
-    try {
-      early = wishlist.items();
-    } catch {
-      early = "pending";
-    }
-    expect(early === "pending" || (Array.isArray(early) && early.length === 0)).toBe(true);
-    // microtasks alone (which load the list on a plain client render) must not load it
-    await settle();
+    // Commit #0 (loadingValue: []) is synchronously empty without suspending.
     expect(wishlist.items()).toEqual([]);
     await waitFor(() => wishlist.has("p9"));
   });

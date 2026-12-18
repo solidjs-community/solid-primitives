@@ -214,14 +214,23 @@ const quantityRule = (q: SQuantityRule | null | undefined): QuantityRule | undef
   return Object.keys(out).length ? out : undefined;
 };
 
-/** Shopify's placeholder option value for single-variant products. */
+/** Shopify's placeholder option for single-variant products. */
+const DEFAULT_TITLE_NAME = "Title";
 const DEFAULT_TITLE = "Default Title";
+
+const isDefaultTitleOption = (name: string, value: string): boolean =>
+  name === DEFAULT_TITLE_NAME && value === DEFAULT_TITLE;
 
 /** Selected options as a {@link Selection}, minus Shopify's `Title: Default Title` placeholder. */
 const selection = (opts: { name: string; value: string }[] | undefined): Selection =>
   Object.fromEntries(
-    (opts ?? []).filter(o => o.value !== DEFAULT_TITLE).map(o => [o.name, o.value]),
+    (opts ?? []).filter(o => !isDefaultTitleOption(o.name, o.value)).map(o => [o.name, o.value]),
   );
+
+const usefulCompareAt = (c: Money | undefined, against: Money): Money | undefined =>
+  c && !isZeroMoney(c) && c.currencyCode === against.currencyCode && compareMoney(c, against) > 0
+    ? c
+    : undefined;
 
 // ---------------------------------------------------------------------------
 // Product
@@ -234,17 +243,15 @@ export function priceDisplay(p: SProductCard): PriceDisplay | undefined {
   // Shopify reports 0.0 when no variant has a compare-at price.
   const cmpMin = moneyOpt(p.compareAtPriceRange?.minVariantPrice);
   const cmpMax = moneyOpt(p.compareAtPriceRange?.maxVariantPrice);
-  const useful = (c: Money | undefined, against: Money) =>
-    c && !isZeroMoney(c) && c.currencyCode === against.currencyCode && compareMoney(c, against) > 0
-      ? c
-      : undefined;
   if (compareMoney(min, max) === 0) {
-    const compareAt = useful(cmpMax, min);
+    const compareAt = usefulCompareAt(cmpMax, min);
     return compareAt ? { kind: "single", price: min, compareAt } : { kind: "single", price: min };
   }
   const out: PriceDisplay = { kind: "range", min, max };
-  if (cmpMin && !isZeroMoney(cmpMin)) out.compareAtMin = cmpMin;
-  if (cmpMax && !isZeroMoney(cmpMax)) out.compareAtMax = cmpMax;
+  const validMin = usefulCompareAt(cmpMin, min);
+  const validMax = usefulCompareAt(cmpMax, max);
+  if (validMin) out.compareAtMin = validMin;
+  if (validMax) out.compareAtMax = validMax;
   return out;
 }
 
@@ -279,8 +286,8 @@ export function variant(v: SVariant, o: MapOptions = {}): Variant<ShopifyRaw> {
     },
   };
   if (v.sku) out.sku = v.sku;
-  const cmp = moneyOpt(v.compareAtPrice);
-  if (cmp && !isZeroMoney(cmp)) out.compareAt = cmp;
+  const cmp = usefulCompareAt(moneyOpt(v.compareAtPrice), out.price!);
+  if (cmp) out.compareAt = cmp;
   const unit = moneyOpt(v.unitPrice);
   if (unit) out.unitPrice = unit;
   const img = image(v.image);
@@ -308,9 +315,9 @@ export function product(p: SProduct, o: MapOptions = {}): Product<ShopifyRaw> {
   const out: Product<ShopifyRaw> = {
     ...summary,
     images: (p.images?.nodes ?? []).map(image).filter((i): i is Image => !!i),
-    // A product without real options still reports a single "Title" option.
+    // A product without real options still reports a single "Title: Default Title" option.
     options: options.filter(
-      opt => !(opt.values.length === 1 && opt.values[0]!.label === DEFAULT_TITLE),
+      opt => !(opt.values.length === 1 && isDefaultTitleOption(opt.name, opt.values[0]!.label)),
     ),
     variants: p.variants.nodes.map(v => variant(v, o)),
     variantsComplete: !p.variants.pageInfo.hasNextPage,
@@ -416,8 +423,8 @@ function line(l: SLine | SLineBase, o: MapOptions, parentLineId?: string): CartL
       total: money(l.cost.totalAmount),
     },
   };
-  const cmp = moneyOpt(l.cost.compareAtAmountPerQuantity);
-  if (cmp && !isZeroMoney(cmp)) out.cost!.compareAtUnit = cmp;
+  const cmp = usefulCompareAt(moneyOpt(l.cost.compareAtAmountPerQuantity), out.cost!.unit);
+  if (cmp) out.cost!.compareAtUnit = cmp;
   if (m.product?.id) out.productId = m.product.id;
   if (m.title && m.title !== DEFAULT_TITLE) out.variantTitle = m.title;
   const img = image(m.image);
@@ -487,6 +494,17 @@ const isLineGid = (id: string | undefined): id is string =>
 /** Fall back to a kebab-cased engine code for codes we do not normalize. */
 const kebab = (code: string) => code.toLowerCase().replace(/_/g, "-");
 
+function findLine(lines: readonly CartLine[] | undefined, id: string): CartLine | undefined {
+  for (const l of lines ?? []) {
+    if (l.id === id) return l;
+    if (l.components?.length) {
+      const nested = findLine(l.components, id);
+      if (nested) return nested;
+    }
+  }
+  return undefined;
+}
+
 /**
  * Shopify `CartWarning`s → normalized warnings. `DISCOUNT_*` warnings are
  * sticky (Shopify repeats them on every mutation and they do not name the code),
@@ -502,7 +520,7 @@ export function warnings(list: SWarning[] | undefined, c: Cart | null): CartWarn
     };
     if (isLineGid(w.target)) {
       warning.lineId = w.target;
-      const l = c?.lines.find(x => x.id === w.target);
+      const l = findLine(c?.lines, w.target);
       if (warning.code === "quantity-adjusted" && l) warning.actual = l.quantity;
     }
     out.push(warning);

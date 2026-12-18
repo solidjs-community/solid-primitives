@@ -185,11 +185,8 @@ export interface VariantMatrix {
   available(selection: Selection): boolean;
 }
 
-export interface Product<R extends CommerceRaw = CommerceRaw> extends Omit<
-  ProductSummary<R>,
-  "raw"
-> {
-  raw?: R["product"];
+export interface Product<R extends CommerceRaw = CommerceRaw>
+  extends Omit<ProductSummary<R>, "raw">, WithRaw<R, "product"> {
   description?: { format: "html" | "text" | "editorjs" | "markdown"; value: string };
   images: Image[];
   options: ProductOption[];
@@ -358,8 +355,10 @@ export interface CartWarning {
     | "discount-not-applicable"
     | "discount-replaced"
     | "discounts-dropped"
+    | "gift-cards-dropped"
     | "currency-fallback"
     | "line-not-replayed"
+    | "partial"
     | (string & {});
   message: string;
   lineId?: ID;

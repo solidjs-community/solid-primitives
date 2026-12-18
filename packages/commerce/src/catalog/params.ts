@@ -29,12 +29,22 @@ export interface CatalogParamsOptions {
   keys?: Partial<CatalogParamKeys>;
 }
 
+const KNOWN_PARAM_KEYS = [
+  "term",
+  "filter",
+  "sort",
+  "cursor",
+  "priceMin",
+  "priceMax",
+  "collection",
+] as const;
+
 function resolveKeys(keys?: Partial<CatalogParamKeys>): CatalogParamKeys {
   if (!keys) return DEFAULT_CATALOG_PARAM_KEYS;
   const out: CatalogParamKeys = { ...DEFAULT_CATALOG_PARAM_KEYS };
-  for (const k of Object.keys(keys) as (keyof CatalogParamKeys)[]) {
-    const v = keys[k];
-    if (v) out[k] = v;
+  for (const k of KNOWN_PARAM_KEYS) {
+    const v = Object.hasOwn(keys, k) ? keys[k] : undefined;
+    if (typeof v === "string" && v) out[k] = v;
   }
   return out;
 }
@@ -43,16 +53,16 @@ function resolveKeys(keys?: Partial<CatalogParamKeys>): CatalogParamKeys {
 const PRICE_RE = /^\d+(?:\.\d+)?$/;
 
 const nonEmpty = (v: string | undefined | null): string | undefined =>
-  v === undefined || v === null || v === "" ? undefined : v;
+  typeof v === "string" && v !== "" ? v : undefined;
 
 const normTerm = (t: string | undefined): string | undefined => {
-  if (t === undefined) return undefined;
+  if (typeof t !== "string") return undefined;
   const v = t.normalize("NFC").trim();
   return v === "" ? undefined : v;
 };
 
 const normPrice = (p: string | undefined): string | undefined => {
-  if (p === undefined) return undefined;
+  if (typeof p !== "string") return undefined;
   const v = p.trim();
   return PRICE_RE.test(v) ? v : undefined;
 };

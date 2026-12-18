@@ -1,6 +1,7 @@
 import { getRequestEvent, isServer } from "@solidjs/web";
 import type { CommerceAdapter, OpContext, SessionStore } from "../adapter.ts";
 import { CommerceError, isCommerceError } from "../errors.ts";
+import { currencyFallbackWarning, sameCode } from "../internal/shared.ts";
 import type {
   Cart,
   CartLine,
@@ -14,6 +15,7 @@ import type {
   LineUpdate,
   Market,
 } from "../types.ts";
+import { sameLineKey } from "./project.ts";
 import { mergeWarnings, reconcileWarnings, type ReconcileRequest } from "./reconcile.ts";
 import { marketScope, type CartRefStorage } from "./storage.ts";
 
@@ -49,7 +51,7 @@ export interface CartSession<R extends CommerceRaw = CommerceRaw> {
    * market they tracked: inside a transition (a market switch) `options.market()` can still return
    * the committed, previous market.
    */
-  load(o?: { fresh?: boolean; market?: Market }): Promise<Cart<R> | null>;
+  load(o?: { fresh?: boolean; market?: Market; signal?: AbortSignal }): Promise<Cart<R> | null>;
   add(lines: LineInput[]): Promise<CartMutationResult<R>>;
   /** Queued (not started) updates are coalesced into one adapter call; the last quantity per line wins. */
   update(updates: LineUpdate[]): Promise<CartMutationResult<R>>;
@@ -87,8 +89,6 @@ interface Job {
 const sameRef = (a: CartRef | null, b: CartRef | null): boolean =>
   !!a && !!b && a.adapter === b.adapter && a.data === b.data;
 
-const sameCode = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-
 const lineToInput = (l: CartLine): LineInput => {
   const input: LineInput = { merchandiseId: l.merchandiseId, quantity: l.quantity };
   if (l.attributes && Object.keys(l.attributes).length) input.attributes = { ...l.attributes };
@@ -108,6 +108,31 @@ function partialWarning(e: CommerceError): CartWarning {
 
 const disposedError = () => new CommerceError("disposed", "The cart session was disposed.");
 const goneError = () => new CommerceError("cart-gone", "There is no cart.");
+
+/** Fatal errors that should abort a market-replace replay instead of silently dropping lines. */
+const isFatalReplayError = (e: unknown): boolean => {
+  if (!isCommerceError(e)) return (e as Error)?.name === "AbortError";
+  return (
+    e.code === "transport" ||
+    e.code === "throttled" ||
+    e.code === "unauthenticated" ||
+    e.code === "disposed"
+  );
+};
+
+function linkSignal(a?: AbortSignal, b?: AbortSignal): AbortSignal | undefined {
+  if (!a) return b;
+  if (!b) return a;
+  if (typeof AbortSignal !== "undefined" && "any" in AbortSignal) return AbortSignal.any([a, b]);
+  const c = new AbortController();
+  const abort = () => c.abort();
+  if (a.aborted || b.aborted) c.abort();
+  else {
+    a.addEventListener("abort", abort, { once: true });
+    b.addEventListener("abort", abort, { once: true });
+  }
+  return c.signal;
+}
 
 /**
  * Create a cart session over an adapter. Non-reactive and SSR/Node-safe; `createCart`
@@ -151,10 +176,11 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
     return true;
   }
 
-  const ctxFor = (market: Market): OpContext => {
+  const ctxFor = (market: Market, signal?: AbortSignal): OpContext => {
     const ctx: OpContext = { market };
     if (options.session) ctx.session = options.session;
-    if (controller) ctx.signal = controller.signal;
+    const combined = linkSignal(controller?.signal, signal);
+    if (combined) ctx.signal = combined;
     return ctx;
   };
 
@@ -169,8 +195,17 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
   const queue: Job[] = [];
   let idleWaiters: (() => void)[] = [];
 
+  const flushIdleWaiters = () => {
+    const waiters = idleWaiters;
+    idleWaiters = [];
+    for (const w of waiters) w();
+  };
+
   function enqueue<T>(kind: string, run: () => Promise<T>, init?: Partial<Job>): Job {
-    if (disposed) throw disposedError();
+    if (disposed) {
+      const promise = Promise.reject(disposedError());
+      return { kind, run, resolve: () => {}, reject: () => {}, promise, ...init };
+    }
     let resolve!: (v: any) => void, reject!: (e: unknown) => void;
     const promise = new Promise<T>((res, rej) => ((resolve = res), (reject = rej)));
     const job: Job = { kind, run, resolve, reject, promise, ...init };
@@ -193,9 +228,7 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
       }
     }
     pumping = false;
-    const waiters = idleWaiters;
-    idleWaiters = [];
-    for (const w of waiters) w();
+    flushIdleWaiters();
   }
 
   const idle = (): Promise<void> =>
@@ -205,13 +238,12 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
   interface Plan {
     scope: string;
     ctx: OpContext;
-    op: (ref: CartRef) => Promise<CartResult<R>>;
+    op: (ref: CartRef, freshCart?: Cart<R>) => Promise<CartResult<R>>;
     /** Creates a cart when there is none (adds only). Absent: a missing cart throws `cart-gone`. */
     create?: () => Promise<CartResult<R>>;
   }
   interface Executed {
     result: CartResult<R>;
-    /** The result is a freshly created cart. */
     created: boolean;
   }
 
@@ -244,10 +276,11 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
     let ref = storage.get(scope);
     if (!ref) return createOrGone(plan);
     let conflictRetried = false;
+    let freshCart: Cart<R> | undefined;
     for (;;) {
       let result: CartResult<R>;
       try {
-        result = await plan.op(ref);
+        result = await plan.op(ref, freshCart);
       } catch (e) {
         if (
           isCommerceError(e, "conflict") &&
@@ -260,6 +293,7 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
             persist(scope, null);
             return createOrGone(plan);
           }
+          freshCart = fresh.cart;
           if (fresh.ref) {
             persist(scope, fresh.ref);
             ref = fresh.ref;
@@ -297,20 +331,23 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
 
   // ---- mutation wrapper -------------------------------------------------------
   interface StepState {
+    s: number;
     scope: string;
     ctx: OpContext;
     market: Market;
     before: Cart<R> | null;
+    exec(
+      op: Plan["op"],
+      opts?: { scope?: string; ctx?: OpContext; create?: Plan["create"] },
+    ): Promise<Executed>;
   }
   interface Outcome {
     result: CartResult<R>;
     request: ReconcileRequest;
-    /** Warnings produced by the session or earlier steps. */
     warnings?: CartWarning[];
-    /** Compare against an empty cart (a new cart was created). */
     created?: boolean;
-    /** Scope the result belongs to (default: the current one). */
     scope?: string;
+    prime?: boolean;
   }
 
   function mutation(
@@ -324,11 +361,20 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
         const s = ++seq;
         const market = options.market();
         const scope = marketScope(market);
+        const ctx = ctxFor(market);
         const st: StepState = {
+          s,
           scope,
-          ctx: ctxFor(market),
+          ctx,
           market,
           before: lastScope === scope ? last : null,
+          exec: (op, opts) =>
+            exec({
+              scope: opts?.scope ?? scope,
+              ctx: opts?.ctx ?? ctx,
+              op,
+              create: opts?.create,
+            }),
         };
         try {
           const out = await body(st);
@@ -339,7 +385,7 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
             out.result.cart,
             reported,
           );
-          apply(s, out.scope ?? scope, out.result.cart, true);
+          apply(s, out.scope ?? scope, out.result.cart, out.prime !== false);
           return { cart: out.result.cart, warnings: mergeWarnings(reported, detected) };
         } catch (e) {
           if (isCommerceError(e, "cart-gone")) apply(s, scope, null, false);
@@ -361,19 +407,24 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
     return (await getFor(st.scope, st.ctx)).cart;
   }
 
-  /** Run several dependent steps, threading the latest result and collecting warnings. */
+  /** Run several dependent steps, publishing earlier confirmed carts if a later step fails. */
   async function steps(
     st: StepState,
-    list: ((st: StepState) => Plan)[],
+    list: Plan["op"][],
   ): Promise<{ result: CartResult<R>; warnings: CartWarning[]; created: boolean }> {
     let result: CartResult<R> | undefined;
     let created = false;
     const warnings: CartWarning[] = [];
-    for (const [i, make] of list.entries()) {
-      const ex = await exec(make(st));
-      created ||= ex.created;
-      if (i < list.length - 1) warnings.push(...ex.result.warnings);
-      result = ex.result;
+    for (let i = 0; i < list.length; i++) {
+      try {
+        const ex = await st.exec(list[i]!);
+        created ||= ex.created;
+        if (i < list.length - 1) warnings.push(...ex.result.warnings);
+        result = ex.result;
+      } catch (e) {
+        if (result?.cart) apply(st.s, st.scope, result.cart, false);
+        throw e;
+      }
     }
     return { result: result!, warnings, created };
   }
@@ -383,11 +434,144 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
       throw new CommerceError("unsupported", "This engine does not support discount codes.");
   }
 
+  async function switchMarketInPlace(
+    st: StepState,
+    m: Market,
+    newScope: string,
+    newCtx: OpContext,
+  ): Promise<Outcome> {
+    if (!storage.get(st.scope))
+      return {
+        result: await getFor(newScope, newCtx),
+        request: { kind: "other" },
+        scope: newScope,
+      };
+    let result: CartResult<R>;
+    try {
+      // Pass `st.ctx` (source market) so server-managed transports locate the source ref and move it to `m`.
+      result = (await st.exec(ref => adapter.cart.setMarket!(ref, m, st.ctx))).result;
+    } catch (e) {
+      if (!isCommerceError(e, "cart-gone")) throw e;
+      return {
+        result: await getFor(newScope, newCtx),
+        request: { kind: "other" },
+        scope: newScope,
+      };
+    }
+    // The same cart moved: re-key its (possibly new) ref to the new scope.
+    persist(newScope, storage.get(st.scope));
+    persist(st.scope, null);
+    const warnings: CartWarning[] = [];
+    const cart = result.cart;
+    const fallback = currencyFallbackWarning(m, cart?.currencyCode);
+    if (fallback) warnings.push(fallback);
+    const dropped = (st.before?.discountCodes ?? []).filter(
+      d => !cart?.discountCodes.some(c => sameCode(c.code, d.code)),
+    );
+    if (dropped.length)
+      warnings.push({
+        code: "discounts-dropped",
+        message: `Discount codes removed by the market switch: ${dropped.map(d => d.code).join(", ")}.`,
+      });
+    return { result, warnings, request: { kind: "other" }, scope: newScope };
+  }
+
+  async function switchMarketReplace(
+    st: StepState,
+    newScope: string,
+    newCtx: OpContext,
+  ): Promise<Outcome> {
+    const oldCart = (await getFor(st.scope, st.ctx)).cart;
+    if (!oldCart || !oldCart.lines.length)
+      return {
+        result: await getFor(newScope, newCtx),
+        request: { kind: "other" },
+        scope: newScope,
+      };
+    const warnings: CartWarning[] = [];
+    const replay: LineInput[] = [];
+    for (const line of oldCart.lines) {
+      if (line.parentLineId)
+        warnings.push({
+          code: "line-not-replayed",
+          message: `"${line.title}" is part of another line and was not moved to the new market.`,
+          lineId: line.id,
+        });
+      else replay.push(lineToInput(line));
+    }
+    const failed = new Set<LineInput>();
+    let result: CartResult<R> | null = null;
+    if (replay.length) {
+      try {
+        result = await createCart(replay, newCtx);
+      } catch (e) {
+        if (e instanceof CommerceError && e.partial) result = adopt(e, null);
+        else if (isFatalReplayError(e)) throw e;
+        else {
+          // Replay one line at a time so one unavailable item does not lose the rest.
+          for (const input of replay) {
+            try {
+              const stepRes = result?.ref
+                ? await adapter.cart.addLines(result.ref, [input], newCtx)
+                : await createCart([input], newCtx);
+              if (result?.warnings.length) warnings.push(...result.warnings);
+              result = stepRes;
+            } catch (err) {
+              if (err instanceof CommerceError && err.partial) {
+                if (result?.warnings.length) warnings.push(...result.warnings);
+                result = adopt(err, result?.ref ?? null);
+              } else if (isFatalReplayError(err)) throw err;
+              else {
+                failed.add(input);
+                warnings.push({
+                  code: "line-not-replayed",
+                  message: `${input.merchandiseId} could not be added in the new market${err instanceof Error ? `: ${err.message}` : "."}`,
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+    // Nothing could be replayed: fall back to whatever cart the new scope already has.
+    if (!result?.cart)
+      result = { ...(await getFor(newScope, newCtx)), warnings: result?.warnings ?? [] };
+    const newCart = result.cart;
+    const present = replay.filter(i => newCart?.lines.some(l => sameLineKey(l, i)));
+    for (const input of replay)
+      if (!failed.has(input) && !present.includes(input))
+        warnings.push({
+          code: "line-not-replayed",
+          message: `${input.merchandiseId} is not available in the new market.`,
+        });
+    if (oldCart.discountCodes.length)
+      warnings.push({
+        code: "discounts-dropped",
+        message: `Discount codes were not carried over to the new market: ${oldCart.discountCodes.map(d => d.code).join(", ")}.`,
+      });
+    if (oldCart.giftCards?.length)
+      warnings.push({
+        code: "gift-cards-dropped",
+        message: "Gift cards were not carried over to the new market.",
+      });
+    // Old ref stays under the old scope; the new cart is stored under the new one.
+    if (result.ref) persist(newScope, result.ref);
+    return {
+      result,
+      warnings,
+      created: true,
+      request: { kind: "add", lines: present },
+      scope: newScope,
+    };
+  }
+
   // ---- public API -------------------------------------------------------------
   const session: CartSession<R> = {
     async load(o) {
+      if (disposed) throw disposedError();
       const requested = o?.market;
-      await idle();
+      while (pumping || queue.length) await idle();
+      if (disposed) throw disposedError();
       const market = requested ?? options.market();
       const scope = marketScope(market);
       if (!o?.fresh && primed && lastScope === scope) {
@@ -395,12 +579,13 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
         return last;
       }
       const s = ++seq;
-      const res = await getFor(scope, ctxFor(market));
+      const res = await getFor(scope, ctxFor(market, o?.signal));
       if (apply(s, scope, res.cart, false)) return res.cart;
       return lastScope === scope ? last : res.cart;
     },
 
     add(lines) {
+      if (disposed) return Promise.reject(disposedError());
       if (!lines.length)
         return Promise.reject(new CommerceError("invalid-input", "No lines to add."));
       if (lines.some(l => !(l.quantity > 0)))
@@ -410,10 +595,7 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
           }),
         );
       return run("add", async st => {
-        const ex = await exec({
-          scope: st.scope,
-          ctx: st.ctx,
-          op: ref => adapter.cart.addLines(ref, lines, st.ctx),
+        const ex = await st.exec(ref => adapter.cart.addLines(ref, lines, st.ctx), {
           create: () => createCart(lines, st.ctx),
         });
         return { result: ex.result, created: ex.created, request: { kind: "add", lines } };
@@ -422,6 +604,12 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
 
     update(updates) {
       if (disposed) return Promise.reject(disposedError());
+      if (updates.some(u => !Number.isFinite(u.quantity)))
+        return Promise.reject(
+          new CommerceError("invalid-input", "Line quantity must be a finite number.", {
+            field: "quantity",
+          }),
+        );
       const tail = queue[queue.length - 1];
       if (tail && tail.kind === "update" && tail.updates) {
         for (const u of updates) tail.updates.set(u.id, { ...tail.updates.get(u.id), ...u });
@@ -434,30 +622,23 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
           const all = [...map.values()].map(u => ({ ...u, quantity: Math.max(0, u.quantity) }));
           const zeros = caps.zeroQuantity === "rejects" ? all.filter(u => u.quantity === 0) : [];
           const rest = all.filter(u => !zeros.includes(u));
-          const plans: ((st: StepState) => Plan)[] = [];
+          const ops: Plan["op"][] = [];
           if (zeros.length)
-            plans.push(st => ({
-              scope: st.scope,
-              ctx: st.ctx,
-              op: ref =>
-                adapter.cart.removeLines(
-                  ref,
-                  zeros.map(u => u.id),
-                  st.ctx,
-                ),
-            }));
-          if (rest.length)
-            plans.push(st => ({
-              scope: st.scope,
-              ctx: st.ctx,
-              op: ref => adapter.cart.updateLines(ref, rest, st.ctx),
-            }));
-          if (!plans.length)
+            ops.push(ref =>
+              adapter.cart.removeLines(
+                ref,
+                zeros.map(u => u.id),
+                st.ctx,
+              ),
+            );
+          if (rest.length) ops.push(ref => adapter.cart.updateLines(ref, rest, st.ctx));
+          if (!ops.length)
             return {
               result: { cart: st.before, ref: null, warnings: [] },
               request: { kind: "other" },
+              prime: false,
             };
-          const { result, warnings } = await steps(st, plans);
+          const { result, warnings } = await steps(st, ops);
           return { result, warnings, request: { kind: "update", lines: all } };
         },
         { updates: map },
@@ -465,17 +646,15 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
     },
 
     remove(ids) {
+      if (disposed) return Promise.reject(disposedError());
       return run("remove", async st => {
-        const ex = await exec({
-          scope: st.scope,
-          ctx: st.ctx,
-          op: ref => adapter.cart.removeLines(ref, ids, st.ctx),
-        });
+        const ex = await st.exec(ref => adapter.cart.removeLines(ref, ids, st.ctx));
         return { result: ex.result, request: { kind: "remove", ids } };
       });
     },
 
     applyDiscount(rawCode) {
+      if (disposed) return Promise.reject(disposedError());
       const code = rawCode.trim();
       if (!code)
         return Promise.reject(
@@ -484,258 +663,124 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
       return run("discount", async st => {
         discountsSupported();
         const { mode, max } = caps.discounts;
-        const existing = ((await current(st))?.discountCodes ?? []).map(d => d.code);
-        const warnings: CartWarning[] = [];
-        const replaced = (old: string): CartWarning => ({
-          code: "discount-replaced",
-          message: `Discount code "${old}" was replaced by "${code}".`,
-          discountCode: old,
-        });
-        const already = existing.some(c => sameCode(c, code));
-        const others = existing.filter(c => !sameCode(c, code));
-        // Oldest codes that must go to make room (only when `code` is new).
-        const evict = already ? [] : others.slice(0, Math.max(0, others.length + 1 - max));
-        warnings.push(...evict.map(replaced));
-        let res: { result: CartResult<R>; warnings: CartWarning[] };
+        const baseCart = await current(st);
+        const computePlan = (cart: Cart<R> | null) => {
+          const existing = (cart?.discountCodes ?? []).map(d => d.code);
+          const already = existing.some(c => sameCode(c, code));
+          const others = existing.filter(c => !sameCode(c, code));
+          const evict = already ? [] : others.slice(0, Math.max(0, others.length + 1 - max));
+          const warnings: CartWarning[] = evict.map(old => ({
+            code: "discount-replaced",
+            message: `Discount code "${old}" was replaced by "${code}".`,
+            discountCode: old,
+          }));
+          return { existing, already, others, evict, warnings };
+        };
         if (mode === "replace") {
-          const codes = already ? existing : [...others.filter(c => !evict.includes(c)), code];
-          res = await steps(st, [
-            st => ({
-              scope: st.scope,
-              ctx: st.ctx,
-              op: ref => adapter.cart.setDiscountCodes!(ref, codes, st.ctx),
-            }),
-          ]);
-        } else {
-          res = await steps(st, [
-            ...evict.map(old => (st: StepState) => ({
-              scope: st.scope,
-              ctx: st.ctx,
-              op: (ref: CartRef) => adapter.cart.removeDiscountCode!(ref, old, st.ctx),
-            })),
-            st => ({
-              scope: st.scope,
-              ctx: st.ctx,
-              op: ref => adapter.cart.addDiscountCode!(ref, code, st.ctx),
-            }),
-          ]);
+          let warnings: CartWarning[] = [];
+          const ex = await st.exec((ref, fresh) => {
+            const p = computePlan(fresh ?? baseCart);
+            warnings = p.warnings;
+            const codes = p.already
+              ? p.existing
+              : [...p.others.filter(c => !p.evict.includes(c)), code];
+            return adapter.cart.setDiscountCodes!(ref, codes, st.ctx);
+          });
+          return { result: ex.result, warnings, request: { kind: "discount", codes: [code] } };
         }
+        const p = computePlan(baseCart);
+        if (p.already && baseCart) {
+          return {
+            result: { cart: baseCart, ref: storage.get(st.scope), warnings: [] },
+            request: { kind: "discount", codes: [code] },
+            prime: false,
+          };
+        }
+        const res = await steps(st, [
+          ...p.evict.map(
+            old => (ref: CartRef) => adapter.cart.removeDiscountCode!(ref, old, st.ctx),
+          ),
+          ref => adapter.cart.addDiscountCode!(ref, code, st.ctx),
+        ]);
         return {
           result: res.result,
-          warnings: [...warnings, ...res.warnings],
+          warnings: [...p.warnings, ...res.warnings],
           request: { kind: "discount", codes: [code] },
         };
       });
     },
 
     removeDiscount(rawCode) {
+      if (disposed) return Promise.reject(disposedError());
       const code = rawCode.trim();
       return run("discount", async st => {
         discountsSupported();
-        const existing = ((await current(st))?.discountCodes ?? []).map(d => d.code);
-        const match = existing.find(c => sameCode(c, code)) ?? code;
+        const baseCart = await current(st);
         const ex =
           caps.discounts.mode === "replace"
-            ? await exec({
-                scope: st.scope,
-                ctx: st.ctx,
-                op: ref =>
-                  adapter.cart.setDiscountCodes!(
-                    ref,
-                    existing.filter(c => !sameCode(c, code)),
-                    st.ctx,
-                  ),
+            ? await st.exec((ref, fresh) => {
+                const existing = ((fresh ?? baseCart)?.discountCodes ?? []).map(d => d.code);
+                return adapter.cart.setDiscountCodes!(
+                  ref,
+                  existing.filter(c => !sameCode(c, code)),
+                  st.ctx,
+                );
               })
-            : await exec({
-                scope: st.scope,
-                ctx: st.ctx,
-                op: ref => adapter.cart.removeDiscountCode!(ref, match, st.ctx),
+            : await st.exec((ref, fresh) => {
+                const existing = ((fresh ?? baseCart)?.discountCodes ?? []).map(d => d.code);
+                const match = existing.find(c => sameCode(c, code)) ?? code;
+                return adapter.cart.removeDiscountCode!(ref, match, st.ctx);
               });
         return { result: ex.result, request: { kind: "other" } };
       });
     },
 
     addGiftCard(code) {
+      if (disposed) return Promise.reject(disposedError());
       return run("gift-card", async st => {
         if (!caps.giftCards || !adapter.cart.addGiftCard)
           throw new CommerceError("unsupported", "This engine does not support gift cards.");
-        const ex = await exec({
-          scope: st.scope,
-          ctx: st.ctx,
-          op: ref => adapter.cart.addGiftCard!(ref, code, st.ctx),
-        });
+        const ex = await st.exec(ref => adapter.cart.addGiftCard!(ref, code, st.ctx));
         return { result: ex.result, request: { kind: "other" } };
       });
     },
 
     removeGiftCard(id) {
+      if (disposed) return Promise.reject(disposedError());
       return run("gift-card", async st => {
         if (!caps.giftCards || !adapter.cart.removeGiftCard)
           throw new CommerceError("unsupported", "This engine does not support gift cards.");
-        const ex = await exec({
-          scope: st.scope,
-          ctx: st.ctx,
-          op: ref => adapter.cart.removeGiftCard!(ref, id, st.ctx),
-        });
+        const ex = await st.exec(ref => adapter.cart.removeGiftCard!(ref, id, st.ctx));
         return { result: ex.result, request: { kind: "other" } };
       });
     },
 
     attachCustomer() {
+      if (disposed) return Promise.reject(disposedError());
       return run("attach-customer", async st => {
-        const ex = await exec({
-          scope: st.scope,
-          ctx: st.ctx,
-          op: ref =>
-            adapter.cart.attachCustomer
-              ? adapter.cart.attachCustomer(ref, st.ctx)
-              : adapter.cart.get(ref, st.ctx),
-        });
+        const ex = await st.exec(ref =>
+          adapter.cart.attachCustomer
+            ? adapter.cart.attachCustomer(ref, st.ctx)
+            : adapter.cart.get(ref, st.ctx),
+        );
         return { result: ex.result, request: { kind: "other" } };
       });
     },
 
     setMarket(m) {
+      if (disposed) return Promise.reject(disposedError());
       return run("market", async st => {
-        const oldScope = st.scope;
         const newScope = marketScope(m);
         const newCtx = ctxFor(m);
-        const warnings: CartWarning[] = [];
-        if (newScope === oldScope)
+        if (newScope === st.scope)
           return {
             result: await getFor(newScope, newCtx),
             request: { kind: "other" },
             scope: newScope,
           };
-
-        if (caps.marketSwitch === "in-place" && adapter.cart.setMarket) {
-          if (!storage.get(oldScope))
-            return {
-              result: await getFor(newScope, newCtx),
-              request: { kind: "other" },
-              scope: newScope,
-            };
-          let result: CartResult<R>;
-          try {
-            result = (
-              await exec({
-                scope: oldScope,
-                ctx: newCtx,
-                op: ref => adapter.cart.setMarket!(ref, m, newCtx),
-              })
-            ).result;
-          } catch (e) {
-            if (!isCommerceError(e, "cart-gone")) throw e;
-            return {
-              result: await getFor(newScope, newCtx),
-              request: { kind: "other" },
-              scope: newScope,
-            };
-          }
-          // The same cart moved: re-key its (possibly new) ref to the new scope.
-          persist(newScope, storage.get(oldScope));
-          persist(oldScope, null);
-          const cart = result.cart;
-          if (
-            cart &&
-            m.currencyCode &&
-            cart.currencyCode.toUpperCase() !== m.currencyCode.toUpperCase()
-          )
-            warnings.push({
-              code: "currency-fallback",
-              message: `The cart uses ${cart.currencyCode}; ${m.currencyCode.toUpperCase()} is not available in this market.`,
-            });
-          const dropped = (st.before?.discountCodes ?? []).filter(
-            d => !cart?.discountCodes.some(c => sameCode(c.code, d.code)),
-          );
-          if (dropped.length)
-            warnings.push({
-              code: "discounts-dropped",
-              message: `Discount codes removed by the market switch: ${dropped.map(d => d.code).join(", ")}.`,
-            });
-          return { result, warnings, request: { kind: "other" }, scope: newScope };
-        }
-
-        if (caps.marketSwitch === "replace") {
-          const old = await getFor(oldScope, st.ctx);
-          const oldCart = old.cart;
-          if (!oldCart || !oldCart.lines.length)
-            return {
-              result: await getFor(newScope, newCtx),
-              request: { kind: "other" },
-              scope: newScope,
-            };
-          const replay: LineInput[] = [];
-          for (const line of oldCart.lines) {
-            if (line.parentLineId)
-              warnings.push({
-                code: "line-not-replayed",
-                message: `"${line.title}" is part of another line and was not moved to the new market.`,
-                lineId: line.id,
-              });
-            else replay.push(lineToInput(line));
-          }
-          const failed = new Set<ID>();
-          let result: CartResult<R> | null = null;
-          try {
-            result = await createCart(replay, newCtx);
-          } catch (e) {
-            if (e instanceof CommerceError && e.partial) result = adopt(e, null);
-            else {
-              // Replay one line at a time so one unavailable item does not lose the rest.
-              for (const input of replay) {
-                try {
-                  result = result?.ref
-                    ? await adapter.cart.addLines(result.ref, [input], newCtx)
-                    : await createCart([input], newCtx);
-                } catch (err) {
-                  if (err instanceof CommerceError && err.partial)
-                    result = adopt(err, result?.ref ?? null);
-                  else {
-                    failed.add(input.merchandiseId);
-                    warnings.push({
-                      code: "line-not-replayed",
-                      message: `${input.merchandiseId} could not be added in the new market${err instanceof Error ? `: ${err.message}` : "."}`,
-                    });
-                  }
-                }
-              }
-            }
-          }
-          // Nothing could be replayed: fall back to whatever cart the new scope already has.
-          if (!result?.cart)
-            result = { ...(await getFor(newScope, newCtx)), warnings: result?.warnings ?? [] };
-          const newCart = result.cart;
-          const present = replay.filter(i =>
-            newCart?.lines.some(l => l.merchandiseId === i.merchandiseId),
-          );
-          for (const input of replay)
-            if (!failed.has(input.merchandiseId) && !present.includes(input))
-              warnings.push({
-                code: "line-not-replayed",
-                message: `${input.merchandiseId} is not available in the new market.`,
-              });
-          if (oldCart.discountCodes.length)
-            warnings.push({
-              code: "discounts-dropped",
-              message: `Discount codes were not carried over to the new market: ${oldCart.discountCodes.map(d => d.code).join(", ")}.`,
-            });
-          if (oldCart.giftCards?.length)
-            warnings.push({
-              code: "gift-cards-dropped",
-              message: "Gift cards were not carried over to the new market.",
-            });
-          // Old ref stays under the old scope; the new cart is stored under the new one.
-          if (result.ref) storage.set(newScope, result.ref);
-          return {
-            result,
-            warnings,
-            created: true,
-            request: { kind: "add", lines: present },
-            scope: newScope,
-          };
-        }
-
+        if (caps.marketSwitch === "in-place" && adapter.cart.setMarket)
+          return switchMarketInPlace(st, m, newScope, newCtx);
+        if (caps.marketSwitch === "replace") return switchMarketReplace(st, newScope, newCtx);
         // "none" (or in-place without the op): just re-key to the new scope.
         return {
           result: await getFor(newScope, newCtx),
@@ -776,25 +821,11 @@ export function makeCartSession<R extends CommerceRaw = CommerceRaw>(
       disposed = true;
       controller?.abort();
       for (const job of queue.splice(0)) job.reject(disposedError());
+      pumping = false;
+      flushIdleWaiters();
       listeners.clear();
     },
   };
-
-  // Mutations called after dispose reject instead of throwing synchronously.
-  for (const key of [
-    "add",
-    "remove",
-    "applyDiscount",
-    "removeDiscount",
-    "addGiftCard",
-    "removeGiftCard",
-    "setMarket",
-    "attachCustomer",
-  ] as const) {
-    const fn = session[key] as (...a: any[]) => Promise<CartMutationResult<R>>;
-    (session as any)[key] = (...args: any[]) =>
-      disposed ? Promise.reject(disposedError()) : fn(...args);
-  }
 
   return session;
 }

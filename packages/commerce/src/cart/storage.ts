@@ -1,5 +1,6 @@
 import { isServer } from "@solidjs/web";
 import { cookieStorage, type CookieOptions } from "@solid-primitives/storage";
+import { SERVER_CART_REF_DATA, normalizeCartRef, serverCartRef } from "../internal/shared.ts";
 import type { CartRef, Market } from "../types.ts";
 
 /**
@@ -43,14 +44,7 @@ export function scopeHash(scope: string): string {
 export function parseCartRef(raw: string | null | undefined): CartRef | null {
   if (!raw) return null;
   try {
-    const v = JSON.parse(raw);
-    return v &&
-      typeof v === "object" &&
-      typeof v.adapter === "string" &&
-      v.v === 1 &&
-      typeof v.data === "string"
-      ? { adapter: v.adapter, v: 1, data: v.data }
-      : null;
+    return normalizeCartRef(JSON.parse(raw));
   } catch {
     return null;
   }
@@ -75,6 +69,35 @@ export interface CookieCartRefStorageOptions {
 
 const DEFAULT_MAX_AGE = 60 * 60 * 24 * 14;
 
+function serializeAttrs(opts: NonNullable<CookieOptions>, maxAgeOverride?: number): string {
+  let out = "";
+  const maxAge = maxAgeOverride ?? opts.maxAge;
+  if (opts.domain) out += `; Domain=${opts.domain}`;
+  if (opts.path) out += `; Path=${opts.path}`;
+  if (maxAge !== undefined) out += `; Max-Age=${maxAge}`;
+  if (opts.sameSite) out += `; SameSite=${opts.sameSite}`;
+  if (opts.secure) out += "; Secure";
+  return out;
+}
+
+function writeResponseCookie(
+  headers: Headers,
+  key: string,
+  value: string,
+  opts: NonNullable<CookieOptions>,
+  remove: boolean,
+): void {
+  const current =
+    headers
+      .get("Set-Cookie")
+      ?.split(", ")
+      .filter(cookie => cookie && !cookie.startsWith(`${key}=`)) ?? [];
+  const next = remove
+    ? `${key}=${serializeAttrs(opts, 0)}; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
+    : `${key}=${value}${serializeAttrs(opts)}`;
+  headers.set("Set-Cookie", [...current, next].join(", "));
+}
+
 /**
  * Cart-ref storage in a cookie per market scope, built on `@solid-primitives/storage`'s
  * `cookieStorage`: during SSR it reads the request `Cookie` header and writes `Set-Cookie`
@@ -85,38 +108,54 @@ const DEFAULT_MAX_AGE = 60 * 60 * 24 * 14;
  */
 export function cookieCartRefStorage(o: CookieCartRefStorageOptions = {}): CartRefStorage {
   const name = o.name ?? (scope => `commerce_cart_${scopeHash(scope)}`);
-  const options = (): CookieOptions => {
-    const opts: NonNullable<CookieOptions> = {
-      path: o.path ?? "/",
-      maxAge: o.maxAge ?? DEFAULT_MAX_AGE,
-      sameSite: o.sameSite ?? "Lax",
-    };
-    if (o.secure !== undefined) opts.secure = o.secure;
-    if (o.domain !== undefined) opts.domain = o.domain;
-    if (o.getRequestHeaders) opts.getRequestHeaders = o.getRequestHeaders;
-    if (o.getResponseHeaders) opts.getResponseHeaders = o.getResponseHeaders;
-    return opts;
+  const opts: NonNullable<CookieOptions> = {
+    path: o.path ?? "/",
+    maxAge: o.maxAge ?? DEFAULT_MAX_AGE,
+    sameSite: o.sameSite ?? "Lax",
   };
-  // Where cookies are blocked (a sandboxed iframe, a strict privacy mode), `document.cookie`
-  // throws; keep refs in memory instead, so the cart still works for the page's lifetime.
+  if (o.secure !== undefined) opts.secure = o.secure;
+  if (o.domain !== undefined) opts.domain = o.domain;
+  if (o.getRequestHeaders) opts.getRequestHeaders = o.getRequestHeaders;
+  if (o.getResponseHeaders) opts.getResponseHeaders = o.getResponseHeaders;
+
+  // Where cookies are blocked or silently ignored (sandboxed iframes, strict privacy modes),
+  // keep refs in memory so the cart still works for the page's lifetime.
   const fallback = new Map<string, CartRef>();
   return {
     get(scope) {
+      const k = name(scope);
       try {
         // cookieStorage.getItem decodes once; values are written URI-encoded.
-        return parseCartRef(cookieStorage.getItem(name(scope), options()));
+        const fromCookie = parseCartRef(cookieStorage.getItem(k, opts));
+        return fromCookie ?? fallback.get(k) ?? null;
       } catch {
-        return fallback.get(name(scope)) ?? null;
+        return fallback.get(k) ?? null;
       }
     },
     set(scope, ref) {
+      const k = name(scope);
+      const encoded = ref ? encodeURIComponent(JSON.stringify(ref)) : "";
+      if (isServer && o.getResponseHeaders) {
+        writeResponseCookie(o.getResponseHeaders(), k, encoded, opts, !ref);
+        return;
+      }
       try {
-        if (ref)
-          cookieStorage.setItem(name(scope), encodeURIComponent(JSON.stringify(ref)), options());
-        else cookieStorage.removeItem(name(scope), options());
+        if (ref) {
+          cookieStorage.setItem(k, encoded, opts);
+          // Verify client-side write took effect; some sandboxed/private modes silently ignore writes.
+          if (!isServer) {
+            const persisted = parseCartRef(cookieStorage.getItem(k, opts));
+            if (persisted && persisted.data === ref.data && persisted.adapter === ref.adapter)
+              fallback.delete(k);
+            else fallback.set(k, ref);
+          }
+        } else {
+          fallback.delete(k);
+          cookieStorage.removeItem(k, opts);
+        }
       } catch {
-        if (ref) fallback.set(name(scope), ref);
-        else fallback.delete(name(scope));
+        if (ref) fallback.set(k, ref);
+        else fallback.delete(k);
       }
     },
   };
@@ -146,13 +185,21 @@ export function localCartRefStorage(o: LocalCartRefStorageOptions = {}): CartRef
   };
   return {
     get(scope) {
-      return parseCartRef(store()?.getItem(key(scope)));
+      try {
+        return parseCartRef(store()?.getItem(key(scope)));
+      } catch {
+        return null;
+      }
     },
     set(scope, ref) {
-      const s = store();
-      if (!s) return;
-      if (ref) s.setItem(key(scope), JSON.stringify(ref));
-      else s.removeItem(key(scope));
+      try {
+        const s = store();
+        if (!s) return;
+        if (ref) s.setItem(key(scope), JSON.stringify(ref));
+        else s.removeItem(key(scope));
+      } catch {
+        // Ignore QuotaExceededError / private-mode storage errors
+      }
     },
   };
 }
@@ -177,7 +224,7 @@ export function memoryCartRefStorage(initial?: Record<string, CartRef>): CartRef
 export const SERVER_MANAGED_REF: CartRef = Object.freeze({
   adapter: "remote",
   v: 1,
-  data: "server",
+  data: SERVER_CART_REF_DATA,
 }) as CartRef;
 
 /**
@@ -186,9 +233,7 @@ export const SERVER_MANAGED_REF: CartRef = Object.freeze({
  * "has" a cart and lets the server decide; `set` is a no-op.
  */
 export function serverManagedCartRef(o: { adapter?: string } = {}): CartRefStorage {
-  const ref: CartRef = o.adapter
-    ? { adapter: o.adapter, v: 1, data: "server" }
-    : SERVER_MANAGED_REF;
+  const ref: CartRef = o.adapter ? serverCartRef(o.adapter) : SERVER_MANAGED_REF;
   return {
     get: () => ({ ...ref }),
     set: () => {},

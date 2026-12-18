@@ -140,6 +140,10 @@ describe("decodeEncodedVariant v1", () => {
     ));
   it("un-terminated multi-level trailing index keeps its prefix", () =>
     expect(decodeEncodedVariant(`${P}0:1`)).toStrictEqual([[0, 1]]));
+  it("rejects excessive range expansion and invalid indices", () => {
+    expect(() => decodeEncodedVariant(`${P}0-999999,`)).toThrow(/exceeds/i);
+    expect(() => decodeEncodedVariant(`${P}abc,`)).toThrow(/Invalid/i);
+  });
 });
 
 // ---------------------------------------------------------------------------

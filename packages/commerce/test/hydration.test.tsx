@@ -55,6 +55,7 @@ afterEach(() => {
   result?.cleanup();
   result = undefined;
   localStorage.clear();
+  history.replaceState(null, "", "/");
 });
 
 const text = (id: string) => result!.container.querySelector(`#${id}`)?.textContent;
@@ -215,9 +216,8 @@ const requestStorage = { get: () => created.ref, set: () => {} };`,
     );
     // The server cannot see localStorage, and hydration must reproduce what it rendered.
     expect(result.html).toContain(">0<");
+    await settle();
     expectHydrated();
-    expect(text("wishlist")).toBe("0");
-    await nextFrame();
     expect(text("wishlist")).toBe("1");
   });
 
@@ -240,17 +240,16 @@ const requestStorage = { get: () => created.ref, set: () => {} };`,
       cwd,
       { stream: true },
     );
+    // Server rendered empty predictive search and empty wishlist.
+    expect(result.html).toContain('id="search">0<');
+    expect(result.html).toContain('id="wishlist">0<');
     await settle();
     expectHydrated();
     expect([text("selected"), text("count"), text("search"), text("wishlist")]).toEqual([
       JSON.stringify({ Size: "S", Color: "Grey" }),
       "3",
-      "0",
+      "1",
       "0",
     ]);
-    // Predictive search starts in the frame after hydration.
-    await nextFrame();
-    await settle();
-    expect(text("search")).toBe("1");
   });
 });

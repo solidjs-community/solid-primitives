@@ -1,16 +1,9 @@
-import {
-  action,
-  affects,
-  createMemo,
-  isHydrating,
-  refresh,
-  untrack,
-  type Accessor,
-} from "solid-js";
-import { afterHydration } from "@solid-primitives/utils";
+import { action, affects, createMemo, refresh, untrack, type Accessor } from "solid-js";
+import { isServer } from "@solidjs/web";
 import type { OpContext } from "./adapter.ts";
 import { useCommerce, type Commerce } from "./context.ts";
 import { CommerceError, isCommerceError } from "./errors.ts";
+import { computationContext, plainContext } from "./internal/reactive.ts";
 import type { Customer, LoginRequest, LoginStep, RegisterRequest } from "./types.ts";
 
 export interface CreateCustomerOptions {
@@ -84,18 +77,12 @@ function buildCustomer(commerce: Commerce<any>): CustomerApi {
   const ops = commerce.capabilities.customer ? commerce.adapter.customer : undefined;
   const caps = commerce.capabilities.customer || undefined;
 
-  const ctx = (): OpContext => {
-    const c: OpContext = { market: untrack(commerce.market) };
-    if (commerce.sessionStore) c.session = commerce.sessionStore;
-    return c;
-  };
+  const ctx = (): OpContext => plainContext(untrack(commerce.market), commerce.sessionStore);
 
   const customer = createMemo<Customer | null>(
     () => {
       if (!ops) return null;
-      // Nothing was served for this memo: render `null` and ask after hydration.
-      if (isHydrating()) return null;
-      return ops.get(ctx());
+      return ops.get(computationContext(untrack(commerce.market), commerce.sessionStore));
     },
     { name: "commerce.customer" },
   );
@@ -103,17 +90,8 @@ function buildCustomer(commerce: Commerce<any>): CustomerApi {
     name: "commerce.customer.isLoggedIn",
   });
 
-  if (ops && isHydrating())
-    afterHydration(() => {
-      let current: Customer | null | undefined;
-      try {
-        current = untrack(customer);
-      } catch {
-        return;
-      }
-      // A bare refresh is silent: served readers never flip to pending.
-      if (current === null) refresh(customer);
-    });
+  const serverOnlyError = () =>
+    new CommerceError("unsupported", "Customer mutations cannot run on the server.");
 
   /** Engine work + cart attach + listeners, run while cart mutations are held. */
   async function sessionWork<T>(
@@ -169,22 +147,28 @@ function buildCustomer(commerce: Commerce<any>): CustomerApi {
     customer,
     isLoggedIn,
     login(request, options) {
+      if (isServer) return Promise.reject(serverOnlyError());
       if (!ops || !caps?.login.includes(request.kind))
         return Promise.reject(unsupported(`Login (${request.kind})`));
       return stepAction(() => ops.login(request, ctx()), options?.navigate !== false);
     },
     completeLogin(params) {
+      if (isServer) return Promise.reject(serverOnlyError());
       if (!ops?.completeLogin) return Promise.reject(unsupported("Redirect login"));
       const p = typeof params === "string" ? new URLSearchParams(params) : params;
       return stepAction(() => ops.completeLogin!(p, ctx()), false);
     },
     logout() {
+      if (isServer) return Promise.reject(serverOnlyError());
       if (!ops) return Promise.reject(unsupported("Logout"));
       return logoutAction();
     },
   };
   if (ops?.register && caps?.register)
-    api.register = request => stepAction(() => ops.register!(request, ctx()), false);
+    api.register = request =>
+      isServer
+        ? Promise.reject(serverOnlyError())
+        : stepAction(() => ops.register!(request, ctx()), false);
   return api;
 }
 

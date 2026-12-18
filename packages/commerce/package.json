@@ -56,6 +56,19 @@
   "type": "module",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "testing": [
+        "./dist/testing/index.d.ts"
+      ],
+      "shopify": [
+        "./dist/adapters/shopify/index.d.ts"
+      ],
+      "medusa": [
+        "./dist/adapters/medusa/index.d.ts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "import": {

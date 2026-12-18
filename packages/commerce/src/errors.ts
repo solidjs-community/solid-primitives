@@ -9,6 +9,7 @@ export type CommerceErrorCode =
   | "out-of-stock"
   | "throttled"
   | "unsupported"
+  | "disposed"
   | "transport"
   | "engine"
   | (string & {});

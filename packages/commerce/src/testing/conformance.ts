@@ -174,7 +174,8 @@ export function runAdapterConformance(
       const id = added.cart!.lines.find(l => l.merchandiseId === merch1)!.id;
       const removed = await session.update([{ id, quantity: 0 }]);
       expect(removed.cart?.lines.some(l => l.id === id) ?? false).toBe(false);
-      expect(JSON.stringify(storage.get(marketScope(market)))).toBeTruthy();
+      if (adapter.capabilities.cart.identity === "ref")
+        expect(Boolean(storage.get(marketScope(market)))).toBe(Boolean(removed.cart));
       session.dispose();
     });
 

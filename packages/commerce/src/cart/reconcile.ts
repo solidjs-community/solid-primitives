@@ -1,3 +1,4 @@
+import { sameCode } from "../internal/shared.ts";
 import type { Cart, CartWarning, ID, LineInput, LineUpdate } from "../types.ts";
 import { sameLineKey } from "./project.ts";
 
@@ -8,8 +9,6 @@ export type ReconcileRequest =
   | { kind: "remove"; ids: ID[] }
   | { kind: "discount"; codes: string[] }
   | { kind: "other" };
-
-const sameCode = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /** Key used to decide whether a detected warning is already covered by an adapter-reported one. */
 function covers(reported: CartWarning, detected: CartWarning): boolean {
@@ -113,5 +112,13 @@ export function reconcileWarnings(
     }
   }
 
-  return mergeWarnings(reported, detected).slice(reported.length);
+  const out: CartWarning[] = [];
+  for (const w of detected) {
+    if (
+      !reported.some(r => covers(r, w)) &&
+      !out.some(o => o.code === w.code && o.message === w.message)
+    )
+      out.push(w);
+  }
+  return out;
 }

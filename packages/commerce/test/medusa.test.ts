@@ -652,10 +652,11 @@ describe("medusa mappings", () => {
     expect(moneyProblems(cart)).toEqual([]);
   });
 
-  it("includeRaw attaches engine payloads", async () => {
+  it("includeRaw attaches engine payloads with cart id scrubbed", async () => {
     const replay = staticReplay({ [`GET /store/carts/${ref.data}`]: () => json(cartFixture) });
     const res = await make(replay, { includeRaw: true }).cart.get(ref, usCtx());
-    expect((res.cart!.raw as any).id).toBe(ref.data);
+    expect((res.cart!.raw as any).id).toBe(res.cart!.publicId);
+    expect((res.cart!.raw as any).id).not.toBe(ref.data);
     expect((res.cart!.lines[0]!.raw as any).id).toBe("cali_01JC8XV1LINE00000000000001");
   });
 
@@ -1155,5 +1156,32 @@ describe("medusa customer", () => {
     session.set(MEDUSA_TOKEN_KEY, "expired");
     expect(await a.customer!.get(usCtx(session))).toBeNull();
     expect(session.map.has(MEDUSA_TOKEN_KEY)).toBe(false);
+  });
+
+  it("rejects plaintext http baseUrl unless allowInsecureLocalhost is set on loopback", () => {
+    expect(() => medusaAdapter({ baseUrl: "http://api.example.com", publishableKey: KEY })).toThrow(
+      /https/i,
+    );
+    expect(() => medusaAdapter({ baseUrl: "http://localhost:9000", publishableKey: KEY })).toThrow(
+      /https/i,
+    );
+    expect(() =>
+      medusaAdapter({
+        baseUrl: "http://localhost:9000",
+        publishableKey: KEY,
+        allowInsecureLocalhost: true,
+      }),
+    ).not.toThrow();
+  });
+
+  it("distinguishes missing line (not-found) from missing cart (cart-gone)", async () => {
+    const fake = makeFakeMedusa();
+    const a = make(fake);
+    const created = await a.cart.addLines(null, [{ merchandiseId: S_BLACK, quantity: 1 }], usCtx());
+    const missingLineErr = await a.cart
+      .updateLines(created.ref!, [{ id: "cali_nonexistent", quantity: 2 }], usCtx())
+      .catch(e => e);
+    expect(isCommerceError(missingLineErr, "not-found")).toBe(true);
+    expect(missingLineErr.lineId).toBe("cali_nonexistent");
   });
 });

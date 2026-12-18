@@ -213,18 +213,27 @@ function mapOptions(p: MedusaProduct): ProductOption[] {
   }));
 }
 
-export function mapProductSummary(p: MedusaProduct, o: MapOptions = {}): ProductSummary<MedusaRaw> {
-  const titles = optionTitles(p);
-  const variants = (p.variants ?? []).map(v => mapVariant(v, titles));
+function productSummaryFrom(
+  p: MedusaProduct,
+  variants: readonly Variant<MedusaRaw>[],
+  imageUrl: string | null | undefined,
+  o: MapOptions,
+): ProductSummary<MedusaRaw> {
   const out: ProductSummary<MedusaRaw> = { id: p.id, title: p.title };
   if (p.handle) out.slug = p.handle;
-  const image = img(p.thumbnail ?? p.images?.[0]?.url, p.title);
+  const image = img(imageUrl, p.title);
   if (image) out.image = image;
   const price = priceDisplayFrom(variants);
   if (price) out.price = price;
   if (variants.length) out.availableForSale = variants.some(v => v.availability.forSale);
   if (o.includeRaw) out.raw = p;
   return out;
+}
+
+export function mapProductSummary(p: MedusaProduct, o: MapOptions = {}): ProductSummary<MedusaRaw> {
+  const titles = optionTitles(p);
+  const variants = (p.variants ?? []).map(v => mapVariant(v, titles));
+  return productSummaryFrom(p, variants, p.thumbnail ?? p.images?.[0]?.url, o);
 }
 
 export function mapProduct(p: MedusaProduct, o: MapOptions = {}): Product<MedusaRaw> {
@@ -234,23 +243,15 @@ export function mapProduct(p: MedusaProduct, o: MapOptions = {}): Product<Medusa
     .sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0))
     .map(i => ({ url: i.url, alt: p.title }));
   const out: Product<MedusaRaw> = {
-    id: p.id,
-    title: p.title,
+    ...productSummaryFrom(p, variants, p.thumbnail ?? images[0]?.url, o),
     images,
     options: mapOptions(p),
     variants,
     // The Store API returns every variant of a product (no first-N truncation).
     variantsComplete: true,
   };
-  if (p.handle) out.slug = p.handle;
-  const image = img(p.thumbnail ?? images[0]?.url, p.title);
-  if (image) out.image = image;
-  const price = priceDisplayFrom(variants);
-  if (price) out.price = price;
-  if (variants.length) out.availableForSale = variants.some(v => v.availability.forSale);
   // Medusa product descriptions are plain text.
   if (p.description) out.description = { format: "text", value: p.description };
-  if (o.includeRaw) out.raw = p;
   return out;
 }
 
@@ -360,7 +361,7 @@ export function mapCart(c: MedusaCart, o: MapCartOptions = {}): Cart<MedusaRaw> 
     if (c.email) cart.buyer.email = c.email;
     if (country) cart.buyer.country = country.toUpperCase();
   }
-  if (o.includeRaw) cart.raw = c;
+  if (o.includeRaw) cart.raw = { ...c, id: cart.publicId };
   return cart;
 }
 

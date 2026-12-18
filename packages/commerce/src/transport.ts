@@ -8,8 +8,17 @@ import {
   type OpContext,
   type SessionStore,
 } from "./adapter.ts";
+import { marketScope } from "./cart/storage.ts";
 import { CommerceError, type CommerceErrorCode } from "./errors.ts";
+import {
+  SERVER_CART_REF_DATA,
+  memorySession,
+  normalizeCartRef,
+  serverCartRef,
+} from "./internal/shared.ts";
 import type { CartRef, CartResult, ID, Market } from "./types.ts";
+
+export { SERVER_CART_REF_DATA, serverCartRef };
 
 /**
  * Client → server bridge. Usually a single SolidStart `"use server"` function or
@@ -49,8 +58,8 @@ export interface CommerceHandlerOptions {
   allow: readonly CommerceOp[] | "all-cart-and-read";
   /** Builds the server session (usually httpOnly cookies) for a request. */
   session?: (request?: Request) => SessionStore;
-  /** Per-op argument validators. Throw to reject (non-`CommerceError`s become `invalid-input`). */
-  validate?: Partial<Record<CommerceOp, (args: unknown[]) => void>>;
+  /** Per-op argument validators (sync or async). Throw/reject to deny (`invalid-input`). */
+  validate?: Partial<Record<CommerceOp, (args: unknown[]) => void | Promise<void>>>;
   /**
    * Server-managed ref mode. The real `CartRef` lives only in the session; client-sent
    * refs are ignored and responses carry the sentinel `{ adapter, v: 1, data: "server" }`.
@@ -65,16 +74,6 @@ export interface CommerceHandlerOptions {
   /** Called with every failure before it is serialized (logging hook). */
   onError?: (error: unknown, op: string) => void;
 }
-
-/** Sentinel data of a server-managed cart ref. */
-export const SERVER_CART_REF_DATA = "server";
-
-/** The placeholder ref a client sees when the handler owns the real ref. */
-export const serverCartRef = (adapter: string): CartRef => ({
-  adapter,
-  v: 1,
-  data: SERVER_CART_REF_DATA,
-});
 
 /** Number of non-ctx arguments each op takes; extra client args are dropped. */
 const ARITY: Record<CommerceOp, number> = {
@@ -109,45 +108,50 @@ const ARITY: Record<CommerceOp, number> = {
 };
 
 const OP_SET: ReadonlySet<string> = new Set(COMMERCE_OPS);
+const STATEFUL_AUTH_OPS: ReadonlySet<string> = new Set([
+  "customer.login",
+  "customer.completeLogin",
+  "customer.register",
+  "customer.logout",
+]);
 const isCartOp = (op: CommerceOp) => op.startsWith("cart.");
 /** Cart ops whose first argument is a `CartRef`. */
 const takesRef = (op: CommerceOp) => isCartOp(op) && op !== "cart.create";
+/** Cart ops that accept a `null` cart ref. */
+const allowsNullRef = (op: CommerceOp) => op === "cart.get" || op === "cart.addLines";
 /** Cart ops that resolve a `CartResult` (everything but checkout). */
 const returnsCartResult = (op: CommerceOp) => isCartOp(op) && op !== "cart.checkout";
 
 const MARKET_KEYS = ["country", "language", "currencyCode", "channel"] as const;
+const MAX_MARKET_VALUE = 64;
+// Disallow control characters, `;`, and `=` so market fields cannot collide scopes or inject cookie attributes.
+const UNSAFE_MARKET_CHARS = /[\x00-\x1f\x7f;=]/;
 
 function sanitizeMarket(input: unknown): Market {
   if (input == null) return {};
-  if (typeof input !== "object") throw new CommerceError("invalid-input", "Invalid market");
+  if (typeof input !== "object" || Array.isArray(input))
+    throw new CommerceError("invalid-input", "Invalid market");
   const market: Market = {};
   for (const key of MARKET_KEYS) {
+    if (!Object.hasOwn(input, key)) continue;
     const value = (input as Record<string, unknown>)[key];
     if (value === undefined) continue;
-    if (typeof value !== "string")
+    if (
+      typeof value !== "string" ||
+      value.length > MAX_MARKET_VALUE ||
+      UNSAFE_MARKET_CHARS.test(value)
+    )
       throw new CommerceError("invalid-input", `Invalid market.${key}`);
     market[key] = value;
   }
   return market;
 }
 
-const isCartRef = (v: unknown): v is CartRef =>
-  !!v &&
-  typeof v === "object" &&
-  typeof (v as CartRef).adapter === "string" &&
-  (v as CartRef).v === 1 &&
-  typeof (v as CartRef).data === "string";
-
 const isSerialized = (e: unknown): e is SerializedCommerceError =>
   !!e && typeof e === "object" && (e as SerializedCommerceError).__commerceError === true;
 
-function memorySession(): SessionStore {
-  const map = new Map<string, string>();
-  return {
-    get: key => map.get(key),
-    set: (key, value) => void (value === undefined ? map.delete(key) : map.set(key, value)),
-  };
-}
+const sameRef = (a: CartRef | null, b: CartRef | null): boolean =>
+  !!a && !!b && a.adapter === b.adapter && a.v === b.v && a.data === b.data;
 
 /**
  * Runs an adapter on the server behind a single server function. The client talks to
@@ -158,28 +162,6 @@ function memorySession(): SessionStore {
  * - Errors are thrown as {@link SerializedCommerceError} plain objects.
  * - With `cartRef`, the real cart ref never leaves the server.
  *
- * ```ts
- * // SolidStart: src/lib/commerce.server.ts
- * const handler = makeCommerceHandler(shopifyAdapter({ ... }), {
- *   allow: "all-cart-and-read",
- *   session: () => cookieSession(getRequestEvent()!),
- *   cartRef: { get: s => parseRef(s.get("cart")), set: (s, r) => s.set("cart", r && JSON.stringify(r), { httpOnly: true }) },
- * });
- * export async function commerceFn(op: CommerceOp, payload: { args: unknown[]; market: Market }) {
- *   "use server";
- *   return handler(op, payload, getRequestEvent()?.request);
- * }
- *
- * // TanStack Start
- * export const commerceFn = createServerFn({ method: "POST" })
- *   .validator((d: { op: CommerceOp; payload: unknown }) => d)
- *   .handler(({ data }) => handler(data.op, data.payload, getWebRequest()));
- *
- * // client
- * const adapter = makeRemoteAdapter(shopifyCapabilities, commerceFn);
- * // TanStack: makeRemoteAdapter(caps, (op, payload) => commerceFn({ data: { op, payload } }))
- * ```
- *
  * @experimental
  */
 export function makeCommerceHandler(
@@ -189,21 +171,32 @@ export function makeCommerceHandler(
   if (o.cartRef && !o.session)
     throw new Error("[commerce] makeCommerceHandler: `cartRef` requires a `session` option");
 
-  const allowed: ReadonlySet<string> = new Set(
+  const allowList =
     o.allow === "all-cart-and-read"
       ? [...COMMERCE_OPS.filter(op => op.startsWith("cart.")), ...READ_OPS]
-      : o.allow,
-  );
+      : o.allow;
+  for (const op of allowList) {
+    if (!OP_SET.has(op))
+      throw new Error(`[commerce] makeCommerceHandler: unknown operation "${String(op)}" in allow`);
+  }
+  const allowed: ReadonlySet<string> = new Set(allowList);
+
+  if (!o.session && allowList.some(op => STATEFUL_AUTH_OPS.has(op)))
+    throw new Error(
+      "[commerce] makeCommerceHandler: stateful customer auth operations require a `session` option",
+    );
 
   return async (op, payload, request) => {
     let session: SessionStore | undefined;
     let market: Market = {};
+    let targetMarket: Market = market;
+    let managedInputRef: CartRef | null = null;
     const managed = o.cartRef;
 
-    const exposeRef = (result: CartResult): CartResult => {
+    const exposeRef = (result: CartResult, scopeMarket: Market = targetMarket): CartResult => {
       if (!managed || !result || typeof result !== "object" || !("ref" in result)) return result;
       // Without a session there is nowhere to keep the ref; never fall back to sending it.
-      if (session) managed.set(session, result.ref, market);
+      if (session) managed.set(session, result.ref, scopeMarket);
       return { ...result, ref: result.ref ? serverCartRef(adapter.name) : null };
     };
 
@@ -214,9 +207,14 @@ export function makeCommerceHandler(
       if (!fn) throw new CommerceError("unsupported", `Adapter does not implement ${op}`);
 
       const p = (payload ?? {}) as { args?: unknown; market?: unknown };
-      if (typeof p !== "object" || (p.args !== undefined && !Array.isArray(p.args)))
+      if (
+        typeof p !== "object" ||
+        Array.isArray(p) ||
+        (p.args !== undefined && !Array.isArray(p.args))
+      )
         throw new CommerceError("invalid-input", "Invalid payload");
       market = sanitizeMarket(p.market);
+      targetMarket = market;
 
       const arity = ARITY[op];
       const args: unknown[] = Array.from(
@@ -224,10 +222,15 @@ export function makeCommerceHandler(
         (_, i) => (p.args as unknown[] | undefined)?.[i],
       );
 
+      if (op === "cart.setMarket") {
+        args[1] = sanitizeMarket(args[1]);
+        targetMarket = args[1] as Market;
+      }
+
       const validator = o.validate?.[op];
       if (validator) {
         try {
-          validator(args);
+          await validator(args);
         } catch (e) {
           if (e instanceof CommerceError) throw e;
           throw new CommerceError(
@@ -242,13 +245,18 @@ export function makeCommerceHandler(
       if (takesRef(op)) {
         if (managed) {
           const ref = managed.get(session, market);
-          // cart.get / cart.addLines accept a null ref; everything else needs a cart.
-          if (!ref && op !== "cart.get" && op !== "cart.addLines")
-            throw new CommerceError("cart-gone", "No cart");
-          args[0] = ref ?? null;
-        } else if (args[0] != null && !isCartRef(args[0]))
-          throw new CommerceError("invalid-input", "Invalid cart ref", { field: "ref" });
-        else args[0] = args[0] ?? null;
+          if (!ref && !allowsNullRef(op)) throw new CommerceError("cart-gone", "No cart");
+          managedInputRef = ref ?? null;
+          args[0] = managedInputRef;
+        } else if (args[0] == null) {
+          if (!allowsNullRef(op)) throw new CommerceError("cart-gone", "No cart");
+          args[0] = null;
+        } else {
+          const clean = normalizeCartRef(args[0]);
+          if (!clean)
+            throw new CommerceError("invalid-input", "Invalid cart ref", { field: "ref" });
+          args[0] = clean;
+        }
       }
 
       if (op === "customer.completeLogin" && !(args[0] instanceof URLSearchParams)) {
@@ -260,22 +268,51 @@ export function makeCommerceHandler(
       const ctx: OpContext | Omit<OpContext, "market"> =
         op === "markets.list" ? { session } : { market, session };
       const result = await fn(...args, ctx);
-      return returnsCartResult(op) ? exposeRef(result as CartResult) : result;
+      if (!returnsCartResult(op)) return result;
+
+      const exposed = exposeRef(result as CartResult, targetMarket);
+      // After a cross-market in-place move succeeds, clear the source market's managed ref.
+      if (
+        managed &&
+        session &&
+        op === "cart.setMarket" &&
+        marketScope(market) !== marketScope(targetMarket)
+      ) {
+        managed.set(session, null, market);
+      }
+      return exposed;
     } catch (e) {
       o.onError?.(e, String(op));
       if (e instanceof CommerceError) {
         let partial: CartResult | undefined;
         if (e.partial) {
           try {
-            partial = exposeRef(e.partial);
+            partial = exposeRef(e.partial, market);
           } catch {
             partial = undefined;
           }
+        } else if (
+          managed &&
+          session &&
+          e.code === "cart-gone" &&
+          managedInputRef &&
+          sameRef(managed.get(session, market), managedInputRef)
+        ) {
+          // Clear stale managed ref on cart-gone so subsequent adds can create a fresh cart.
+          try {
+            managed.set(session, null, market);
+          } catch {
+            // ignore session write failure during error handling
+          }
         }
+        const safeMessage =
+          !o.exposeErrors && (e.code === "transport" || e.code === "engine")
+            ? "Commerce operation failed"
+            : e.message;
         throw {
           __commerceError: true,
           code: e.code,
-          message: e.message,
+          message: safeMessage,
           field: e.field,
           lineId: e.lineId,
           engineCode: e.engineCode,
@@ -342,6 +379,10 @@ export function makeRemoteAdapter<C extends Capabilities>(
       return result;
     })();
     if (!signal) return request;
+    if (signal.aborted) {
+      request.catch(() => {});
+      throw signal.reason;
+    }
     return new Promise<any>((resolve, reject) => {
       const onAbort = () => reject(signal.reason);
       signal.addEventListener("abort", onAbort, { once: true });
@@ -349,73 +390,72 @@ export function makeRemoteAdapter<C extends Capabilities>(
     });
   };
 
-  // `fwd(op, n)`: an op taking `n` args followed by ctx.
-  const fwd =
-    (op: CommerceOp, n: number) =>
-    (...a: any[]): Promise<any> =>
-      call(op, a.slice(0, n), (a[n] ?? {}) as OpContext);
+  // `fwd(op)`: derives non-ctx arity directly from `ARITY[op]`.
+  const fwd = (op: CommerceOp) => {
+    const n = ARITY[op];
+    return (...a: any[]): Promise<any> => call(op, a.slice(0, n), (a[n] ?? {}) as OpContext);
+  };
 
   const c = capabilities;
   const cart: CommerceAdapter["cart"] = {
-    get: fwd("cart.get", 1),
-    addLines: fwd("cart.addLines", 2),
-    updateLines: fwd("cart.updateLines", 2),
-    removeLines: fwd("cart.removeLines", 2),
-    checkout: fwd("cart.checkout", 1),
+    get: fwd("cart.get"),
+    addLines: fwd("cart.addLines"),
+    updateLines: fwd("cart.updateLines"),
+    removeLines: fwd("cart.removeLines"),
+    checkout: fwd("cart.checkout"),
   };
   if (c.cart.createEmpty || c.cart.identity === "ref" || c.cart.marketSwitch === "replace")
-    cart.create = fwd("cart.create", 1);
+    cart.create = fwd("cart.create");
   if (c.cart.discounts.max > 0) {
-    if (c.cart.discounts.mode === "replace")
-      cart.setDiscountCodes = fwd("cart.setDiscountCodes", 2);
+    if (c.cart.discounts.mode === "replace") cart.setDiscountCodes = fwd("cart.setDiscountCodes");
     else {
-      cart.addDiscountCode = fwd("cart.addDiscountCode", 2);
-      cart.removeDiscountCode = fwd("cart.removeDiscountCode", 2);
+      cart.addDiscountCode = fwd("cart.addDiscountCode");
+      cart.removeDiscountCode = fwd("cart.removeDiscountCode");
     }
   }
   if (c.cart.giftCards) {
-    cart.addGiftCard = fwd("cart.addGiftCard", 2);
-    cart.removeGiftCard = fwd("cart.removeGiftCard", 2);
+    cart.addGiftCard = fwd("cart.addGiftCard");
+    cart.removeGiftCard = fwd("cart.removeGiftCard");
   }
-  if (c.cart.marketSwitch === "in-place") cart.setMarket = fwd("cart.setMarket", 2);
+  if (c.cart.marketSwitch === "in-place") cart.setMarket = fwd("cart.setMarket");
   if (c.customer && c.customer.cartAssociation === "explicit")
-    cart.attachCustomer = fwd("cart.attachCustomer", 1);
+    cart.attachCustomer = fwd("cart.attachCustomer");
 
-  const product: CommerceAdapter["product"] = { get: fwd("product.get", 1) };
+  const product: CommerceAdapter["product"] = { get: fwd("product.get") };
   if (c.product.variantResolution === "server")
-    product.resolveVariant = fwd("product.resolveVariant", 2);
+    product.resolveVariant = fwd("product.resolveVariant");
 
   const catalog: CommerceAdapter["catalog"] = {
-    query: fwd("catalog.query", 1),
+    query: fwd("catalog.query"),
     // Optional on every engine; the server rejects with `unsupported` if absent.
-    dimensions: fwd("catalog.dimensions", 0),
+    dimensions: fwd("catalog.dimensions"),
   };
-  if (c.catalog.predictive) catalog.predictive = fwd("catalog.predictive", 1);
+  if (c.catalog.predictive) catalog.predictive = fwd("catalog.predictive");
 
   const adapter: CommerceAdapter = { name, capabilities: c, cart, product, catalog };
 
-  if (c.markets === "list") adapter.markets = { list: fwd("markets.list", 0) };
+  if (c.markets === "list") adapter.markets = { list: fwd("markets.list") };
 
   if (c.customer) {
     const customer: NonNullable<CommerceAdapter["customer"]> = {
-      login: fwd("customer.login", 1),
-      logout: fwd("customer.logout", 0),
-      get: fwd("customer.get", 0),
+      login: fwd("customer.login"),
+      logout: fwd("customer.logout"),
+      get: fwd("customer.get"),
     };
     if (c.customer.login.includes("redirect"))
       // URLSearchParams is not wire-safe; send the query string.
       customer.completeLogin = (params, ctx) =>
         call("customer.completeLogin", [params.toString()], ctx);
-    if (c.customer.register) customer.register = fwd("customer.register", 1);
+    if (c.customer.register) customer.register = fwd("customer.register");
     adapter.customer = customer;
   }
 
   if (c.wishlist)
     adapter.wishlist = {
-      list: fwd("wishlist.list", 0),
-      add: fwd("wishlist.add", 1),
-      remove: fwd("wishlist.remove", 2),
-      merge: fwd("wishlist.merge", 1),
+      list: fwd("wishlist.list"),
+      add: fwd("wishlist.add"),
+      remove: fwd("wishlist.remove"),
+      merge: fwd("wishlist.merge"),
     };
 
   return adapter as CommerceAdapter<C>;

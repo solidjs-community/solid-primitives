@@ -118,7 +118,6 @@ export function createCommerce<C extends Capabilities>(o: CreateCommerceOptions<
         return lazy.get(key) as any;
       },
       dispose: () => {
-        session!.dispose();
         dispose();
       },
     };
@@ -135,7 +134,8 @@ export type CommerceProviderProps =
 /**
  * Provides a commerce instance to descendants: pass a prebuilt `value`, or the
  * {@link createCommerce} options. `adapter`, `cartRefStorage` and `session` are read once;
- * `market` is reactive and, unlike a plain `createCommerce` market, wins over the market cookie.
+ * a static `market` object is overridden by the market cookie, while a reactive getter or
+ * accessor `market` wins over the cookie.
  *
  * ```tsx
  * <CommerceProvider adapter={adapter} market={{ country: "US" }}><App /></CommerceProvider>
@@ -146,13 +146,18 @@ export function CommerceProvider(props: CommerceProviderProps): Element {
   const value = untrack(() => {
     if (props.value) return props.value;
     const p = props as CreateCommerceOptions;
+    const desc = Object.getOwnPropertyDescriptor(p, "market");
+    const isReactive = !!desc?.get || typeof p.market === "function";
     const commerce = createCommerce({
       adapter: p.adapter,
-      market: () => (typeof p.market === "function" ? p.market() : p.market),
+      market: isReactive
+        ? () => (typeof p.market === "function" ? p.market() : p.market)
+        : p.market,
       ...(p.cartRefStorage ? { cartRefStorage: p.cartRefStorage } : {}),
       ...(p.session ? { session: p.session } : {}),
       ...(p.marketCookie !== undefined ? { marketCookie: p.marketCookie } : {}),
     });
+    onCleanup(() => commerce.dispose());
     return commerce;
   });
   return createComponent(CommerceCtx, {

@@ -6,7 +6,12 @@ import {
   type OpContext,
   type SessionStore,
 } from "../adapter.ts";
+import { sameLineKey } from "../cart/project.ts";
+import { decodeOffsetCursor, encodeOffsetCursor } from "../catalog/params.ts";
 import { CommerceError } from "../errors.ts";
+import { clampPageSize } from "../internal/http.ts";
+import { currencyFallbackWarning, memorySession, sameCode } from "../internal/shared.ts";
+import { priceDisplayFrom } from "../money.ts";
 import type {
   Cart,
   CartLine,
@@ -28,7 +33,6 @@ import type {
   Market,
   MarketOption,
   Money,
-  PriceDisplay,
   Product,
   ProductLookup,
   ProductSummary,
@@ -37,6 +41,9 @@ import type {
   Variant,
   WishlistItem,
 } from "../types.ts";
+import { sampleCollections, sampleMarkets, sampleProducts } from "./fixtures.ts";
+
+export { sampleCollections, sampleMarkets, sampleProducts } from "./fixtures.ts";
 
 // ---------------------------------------------------------------------------
 // Options
@@ -126,156 +133,6 @@ export const defaultMemoryCapabilities: Capabilities = {
   wishlist: "native",
   environment: "isomorphic",
 };
-
-// ---------------------------------------------------------------------------
-// Fixture catalog
-// ---------------------------------------------------------------------------
-
-const usd = (amount: string): Money => ({ amount, currencyCode: "USD" });
-
-/**
- * An inline SVG placeholder, so fixture images render offline and in demos without a real host.
- */
-function placeholderImage(title: string): string {
-  let hue = 0;
-  for (const ch of title) hue = (hue * 31 + ch.charCodeAt(0)) % 360;
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">` +
-    `<rect width="400" height="400" fill="hsl(${hue} 45% 88%)"/>` +
-    `<text x="200" y="215" font-family="system-ui,sans-serif" font-size="40" text-anchor="middle" fill="hsl(${hue} 35% 30%)">${title}</text>` +
-    `</svg>`;
-  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
-}
-
-function makeProduct(p: {
-  key: string;
-  title: string;
-  options: Record<string, string[]>;
-  price: string | ((sel: Selection) => string);
-  compareAt?: string;
-  unavailable?: (sel: Selection) => boolean;
-  stock?: (sel: Selection) => number | null | undefined;
-}): Product {
-  const names = Object.keys(p.options);
-  let combos: Selection[] = [{}];
-  for (const name of names)
-    combos = combos.flatMap(c => p.options[name]!.map(v => ({ ...c, [name]: v })));
-  const image = {
-    url: placeholderImage(p.title),
-    alt: p.title,
-    width: 800,
-    height: 800,
-  };
-  const variants: Variant[] = combos.map(sel => {
-    const values = names.map(n => sel[n]!);
-    const forSale = !p.unavailable?.(sel);
-    const quantity = p.stock?.(sel);
-    const v: Variant = {
-      id: ["var", p.key, ...values.map(s => s.toLowerCase())].join("_"),
-      sku: [p.key, ...values].join("-").toUpperCase(),
-      title: values.length ? values.join(" / ") : "Default",
-      selection: sel,
-      price: usd(typeof p.price === "function" ? p.price(sel) : p.price),
-      availability: {
-        forSale,
-        quantity: quantity === undefined ? undefined : quantity,
-        level: !forSale ? "out" : quantity != null && quantity <= 5 ? "low" : "in",
-      },
-      image,
-    };
-    if (p.compareAt) v.compareAt = usd(p.compareAt);
-    if (v.availability.quantity === undefined) delete v.availability.quantity;
-    return v;
-  });
-  return {
-    id: `prod_${p.key}`,
-    slug: p.key.replace(/_/g, "-"),
-    title: p.title,
-    image,
-    images: [image],
-    description: { format: "text", value: `${p.title} from the memory store.` },
-    options: names.map(name => ({
-      id: `opt_${p.key}_${name.toLowerCase()}`,
-      name,
-      values: p.options[name]!.map(label => ({
-        id: `${name.toLowerCase()}_${label.toLowerCase()}`,
-        label,
-      })),
-    })),
-    variants,
-    variantsComplete: true,
-    availableForSale: variants.some(v => v.availability.forSale),
-  };
-}
-
-/** Six fixture products with Size/Color options; some variants are unavailable or stock-limited. */
-export const sampleProducts: Product[] = [
-  makeProduct({
-    key: "classic_tee",
-    title: "Classic Tee",
-    options: { Size: ["S", "M", "L"], Color: ["Black", "White"] },
-    price: "25.00",
-    compareAt: "30.00",
-    unavailable: s => s.Size === "L" && s.Color === "White",
-  }),
-  makeProduct({
-    key: "hoodie",
-    title: "Hoodie",
-    options: { Size: ["S", "M", "L"], Color: ["Grey"] },
-    price: "60.00",
-    stock: s => (s.Size === "M" ? 3 : 50),
-  }),
-  makeProduct({ key: "cap", title: "Cap", options: { Color: ["Red", "Blue"] }, price: "20.00" }),
-  makeProduct({
-    key: "socks",
-    title: "Socks",
-    options: { Size: ["M", "L"] },
-    price: s => (s.Size === "M" ? "8.50" : "9.50"),
-  }),
-  makeProduct({ key: "tote_bag", title: "Tote Bag", options: {}, price: "15.00" }),
-  makeProduct({
-    key: "discontinued_mug",
-    title: "Discontinued Mug",
-    options: { Color: ["White"] },
-    price: "12.00",
-    unavailable: () => true,
-  }),
-];
-
-/** Collection handles for {@link sampleProducts}. */
-export const sampleCollections: Record<string, ID[]> = {
-  all: sampleProducts.map(p => p.id),
-  apparel: ["prod_classic_tee", "prod_hoodie", "prod_socks"],
-  accessories: ["prod_cap", "prod_tote_bag", "prod_discontinued_mug"],
-};
-
-/** Markets served by the memory engine. */
-export const sampleMarkets: MarketOption[] = [
-  {
-    id: "us",
-    label: "United States",
-    market: { country: "US", language: "en", currencyCode: "USD" },
-    currency: { code: "USD", symbol: "$" },
-  },
-  {
-    id: "ca",
-    label: "Canada",
-    market: { country: "CA", language: "en", currencyCode: "CAD" },
-    currency: { code: "CAD", symbol: "$" },
-  },
-  {
-    id: "gb",
-    label: "United Kingdom",
-    market: { country: "GB", language: "en", currencyCode: "GBP" },
-    currency: { code: "GBP", symbol: "£" },
-  },
-  {
-    id: "de",
-    label: "Germany",
-    market: { country: "DE", language: "de", currencyCode: "EUR" },
-    currency: { code: "EUR", symbol: "€" },
-  },
-];
 
 // ---------------------------------------------------------------------------
 // Engine money (the ENGINE may do arithmetic; the core may not)
@@ -370,10 +227,14 @@ function deepMerge<T>(base: T, over: unknown): T {
   return out as T;
 }
 
-const sameRecord = (a?: object, b?: object): boolean =>
-  JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b ?? {}).sort());
-
-const clone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
+const clone = <T>(v: T): T => {
+  if (v === undefined || v === null || typeof v !== "object") return v;
+  if (v instanceof URLSearchParams) return new URLSearchParams(v) as T;
+  if (Array.isArray(v)) return v.map(clone) as T;
+  const out: Record<string, unknown> = {};
+  for (const [k, val] of Object.entries(v)) out[k] = typeof val === "function" ? val : clone(val);
+  return out as T;
+};
 
 let instance = 0;
 const DEFAULT_DISCOUNTS: Record<string, { percent: number } | false> = {
@@ -381,7 +242,13 @@ const DEFAULT_DISCOUNTS: Record<string, { percent: number } | false> = {
   SAVE20: { percent: 20 },
   EXPIRED: false,
 };
-const rand = () => Math.random().toString(36).slice(2, 10);
+const rand = (): string => {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += bytes[i]!.toString(16).padStart(2, "0");
+  return out;
+};
 
 /**
  * In-memory reference engine with configurable capabilities, latency and fault injection.
@@ -627,6 +494,31 @@ export function makeMemoryAdapter(
         ];
   }
 
+  function applyQuantityLimit(
+    line: MemoryLine,
+    requested: number,
+    max: number,
+    warnings: CartWarning[],
+    currentFailure: CommerceError | undefined,
+  ): CommerceError | undefined {
+    if (requested <= max) {
+      line.quantity = requested;
+      return currentFailure;
+    }
+    if (o.stock === "error")
+      throw new CommerceError("out-of-stock", `Only ${max} available.`, { lineId: line.id });
+    line.quantity = max;
+    if (o.stock === "partial")
+      return (
+        currentFailure ??
+        new CommerceError("out-of-stock", `Only ${max} available.`, {
+          lineId: line.id,
+        })
+      );
+    warnings.push(...clampWarning(line.id, requested, max));
+    return currentFailure;
+  }
+
   function applyAdd(current: MemoryLine[], inputs: LineInput[]): Applied {
     const lines = current.map(l => ({ ...l }));
     const warnings: CartWarning[] = [];
@@ -648,15 +540,7 @@ export function makeMemoryAdapter(
         continue;
       }
       let line =
-        caps.cart.lineMerge === "merge"
-          ? lines.find(
-              l =>
-                l.merchandiseId === input.merchandiseId &&
-                sameRecord(l.attributes, input.attributes) &&
-                sameRecord(l.customizations, input.customizations) &&
-                l.parentLineId === input.parentLineId,
-            )
-          : undefined;
+        caps.cart.lineMerge === "merge" ? lines.find(l => sameLineKey(l, input)) : undefined;
       if (!line) {
         line = { id: nextId("line"), merchandiseId: input.merchandiseId, quantity: 0 };
         if (input.attributes) line.attributes = { ...input.attributes };
@@ -664,18 +548,13 @@ export function makeMemoryAdapter(
         if (input.parentLineId) line.parentLineId = input.parentLineId;
         lines.push(line);
       }
-      const requested = line.quantity + input.quantity;
-      const max = maxFor(entry.variant);
-      if (requested > max) {
-        if (o.stock === "error")
-          throw new CommerceError("out-of-stock", `Only ${max} available.`, { lineId: line.id });
-        line.quantity = max;
-        if (o.stock === "partial")
-          failure ??= new CommerceError("out-of-stock", `Only ${max} available.`, {
-            lineId: line.id,
-          });
-        else warnings.push(...clampWarning(line.id, requested, max));
-      } else line.quantity = requested;
+      failure = applyQuantityLimit(
+        line,
+        line.quantity + input.quantity,
+        maxFor(entry.variant),
+        warnings,
+        failure,
+      );
     }
     return { lines: lines.filter(l => l.quantity > 0), warnings, failure };
   }
@@ -700,15 +579,13 @@ export function makeMemoryAdapter(
         lines = lines.filter(l => l !== line);
         continue;
       }
-      const max = maxFor(variantIndex.get(line.merchandiseId)!.variant);
-      if (u.quantity > max) {
-        if (o.stock === "error")
-          throw new CommerceError("out-of-stock", `Only ${max} available.`, { lineId: u.id });
-        line.quantity = max;
-        if (o.stock === "partial")
-          failure ??= new CommerceError("out-of-stock", `Only ${max} available.`, { lineId: u.id });
-        else warnings.push(...clampWarning(u.id, u.quantity, max));
-      } else line.quantity = u.quantity;
+      failure = applyQuantityLimit(
+        line,
+        u.quantity,
+        maxFor(variantIndex.get(line.merchandiseId)!.variant),
+        warnings,
+        failure,
+      );
       if (u.attributes) line.attributes = { ...u.attributes };
     }
     return { lines, warnings, failure };
@@ -745,13 +622,7 @@ export function makeMemoryAdapter(
   }
 
   // ---- customer session ------------------------------------------------------------
-  const fallbackSession: SessionStore = (() => {
-    const m = new Map<string, string>();
-    return {
-      get: k => m.get(k),
-      set: (k, v) => void (v === undefined ? m.delete(k) : m.set(k, v)),
-    };
-  })();
+  const fallbackSession: SessionStore = memorySession();
   const SESSION_KEY = `${name}.customer`;
   const customerTokens = new Map<string, ID>();
   const sessionOf = (ctx?: { session?: SessionStore }) => ctx?.session ?? fallbackSession;
@@ -784,23 +655,8 @@ export function makeMemoryAdapter(
   const productFor = (p: Product, ctx: OpContext): Product => {
     const cur = currencyFor(ctx.market);
     const variants = p.variants.map(v => priced(v, cur));
-    return { ...p, variants, price: priceDisplay(variants) };
+    return { ...p, variants, price: priceDisplayFrom(variants) };
   };
-  function priceDisplay(variants: Variant[]): PriceDisplay | undefined {
-    const withPrice = variants.filter(v => v.price);
-    if (!withPrice.length) return undefined;
-    const sorted = withPrice
-      .slice()
-      .sort((a, b) => Number(toMinor(a.price!.amount) - toMinor(b.price!.amount)));
-    const min = sorted[0]!;
-    const max = sorted[sorted.length - 1]!;
-    if (toMinor(min.price!.amount) === toMinor(max.price!.amount)) {
-      const d: PriceDisplay = { kind: "single", price: min.price! };
-      if (min.compareAt) d.compareAt = min.compareAt;
-      return d;
-    }
-    return { kind: "range", min: min.price!, max: max.price! };
-  }
   const summary = (p: Product): ProductSummary => {
     const s: ProductSummary = { id: p.id, title: p.title };
     if (p.slug) s.slug = p.slug;
@@ -887,14 +743,19 @@ export function makeMemoryAdapter(
 
   function decodeCursor(cursor: string | undefined): number {
     if (!cursor) return 0;
-    const m =
-      caps.catalog.pagination === "offset" ? /^o:(\d+)$/.exec(cursor) : /^mc_(\d+)$/.exec(cursor);
+    if (caps.catalog.pagination === "offset") {
+      const n = decodeOffsetCursor(cursor);
+      if (n === undefined)
+        throw new CommerceError("invalid-input", `Invalid cursor ${cursor}.`, { field: "cursor" });
+      return n;
+    }
+    const m = /^mc_(\d+)$/.exec(cursor);
     if (!m)
       throw new CommerceError("invalid-input", `Invalid cursor ${cursor}.`, { field: "cursor" });
     return Number(m[1]);
   }
   const encodeCursor = (offset: number) =>
-    caps.catalog.pagination === "offset" ? `o:${offset}` : `mc_${offset}`;
+    caps.catalog.pagination === "offset" ? encodeOffsetCursor(offset) : `mc_${offset}`;
 
   function query(q: CatalogQuery, ctx: OpContext): CatalogPage {
     if (q.filters?.length && !q.collection && caps.catalog.filtersWithoutCollection === "none")
@@ -932,7 +793,7 @@ export function makeMemoryAdapter(
       else if (q.sort === "price-desc") items.sort((a, b) => Number(minPrice(b) - minPrice(a)));
       else if (q.sort === "title-asc") items.sort((a, b) => a.title.localeCompare(b.title));
     }
-    const first = Math.max(1, q.first ?? 12);
+    const first = clampPageSize(q.first, 12, 1000);
     const offset = decodeCursor(q.cursor);
     const cap = caps.catalog.maxOffset;
     const total = items.length;
@@ -1025,9 +886,7 @@ export function makeMemoryAdapter(
       "cart.setDiscountCodes",
       (ref: CartRef, codes: string[], _ctx: OpContext) => {
         const c = mustResolve(ref);
-        const unique = codes.filter(
-          (x, i) => codes.findIndex(y => y.toUpperCase() === x.toUpperCase()) === i,
-        );
+        const unique = codes.filter((x, i) => codes.findIndex(y => sameCode(y, x)) === i);
         if (unique.length > caps.cart.discounts.max)
           throw new CommerceError(
             "invalid-input",
@@ -1043,7 +902,7 @@ export function makeMemoryAdapter(
       "cart.addDiscountCode",
       (ref: CartRef, code: string, _ctx: OpContext) => {
         const c = mustResolve(ref);
-        if (c.codes.some(x => x.toUpperCase() === code.toUpperCase())) return commit(c);
+        if (c.codes.some(x => sameCode(x, code))) return commit(c);
         // Incremental engines reject (silently, unless reporting) codes they cannot apply.
         if (!discountFor(code)) return commit(c, codeWarning(code));
         if (c.codes.length >= caps.cart.discounts.max)
@@ -1060,7 +919,7 @@ export function makeMemoryAdapter(
       "cart.removeDiscountCode",
       (ref: CartRef, code: string, _ctx: OpContext) => {
         const c = mustResolve(ref);
-        c.codes = c.codes.filter(x => x.toUpperCase() !== code.toUpperCase());
+        c.codes = c.codes.filter(x => !sameCode(x, code));
         return commit(c);
       },
     );
@@ -1072,7 +931,7 @@ export function makeMemoryAdapter(
       const balance = giftBalances[code.toUpperCase()];
       if (balance === undefined)
         throw new CommerceError("invalid-input", "Unknown gift card.", { field: "code" });
-      if (!c.giftCards.some(g => g.code.toUpperCase() === code.toUpperCase()))
+      if (!c.giftCards.some(g => sameCode(g.code, code)))
         c.giftCards.push({ id: nextId("gc"), code, balanceMinor: toMinor(balance) });
       return commit(c);
     });
@@ -1089,11 +948,8 @@ export function makeMemoryAdapter(
       const warnings: CartWarning[] = [];
       c.market = { ...market };
       c.currencyCode = currencyFor(market);
-      if (market.currencyCode && market.currencyCode.toUpperCase() !== c.currencyCode)
-        warnings.push({
-          code: "currency-fallback",
-          message: `${market.currencyCode} is not supported; using ${c.currencyCode}.`,
-        });
+      const fallback = currencyFallbackWarning(market, c.currencyCode);
+      if (fallback) warnings.push(fallback);
       if (caps.cart.marketSwitchDropsDiscounts) c.codes = [];
       // The engine issues a new credential on a market change.
       c.secret = `${rand()}${rand()}`;
@@ -1153,7 +1009,8 @@ export function makeMemoryAdapter(
 
   if (caps.catalog.predictive)
     impl.catalog.predictive = wrap("catalog.predictive", (term: string, ctx: OpContext) => {
-      const t = term.toLowerCase();
+      const t = term.trim().toLowerCase();
+      if (!t) return { products: [], queries: [] };
       const hits = products.filter(p => p.title.toLowerCase().includes(t)).slice(0, 5);
       return {
         products: hits.map(p => summary(productFor(p, ctx))),
@@ -1202,7 +1059,9 @@ export function makeMemoryAdapter(
           if (!expected || params.get("state") !== expected)
             throw new CommerceError("unauthenticated", "Invalid OAuth state.");
           sessionOf(ctx).set(`${name}.oauth_state`, undefined);
-          return signIn([...state.customers.values()][0]!, ctx);
+          const first = [...state.customers.values()][0];
+          if (!first) throw new CommerceError("unauthenticated", "No customer account available.");
+          return signIn(first, ctx);
         },
       );
     if (cc.register)

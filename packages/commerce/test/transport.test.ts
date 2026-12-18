@@ -411,11 +411,33 @@ describe("allowlist", () => {
     expect(validate).toHaveBeenCalledWith([{ id: "x" }]);
   });
 
+  it("awaits async validators before calling the adapter", async () => {
+    const validate = vi.fn(async (args: unknown[]) => {
+      await Promise.resolve();
+      if (typeof (args[0] as any)?.slug !== "string") throw new Error("async slug required");
+    });
+    const { remote, seen } = setup({ validate: { "product.get": validate } });
+    await expect(remote.product.get({ id: "x" }, { market })).rejects.toMatchObject({
+      code: "invalid-input",
+      message: "async slug required",
+    });
+    expect(seen.ctx).toHaveLength(0);
+  });
+
+  it("rejects unknown ops in allow and stateful customer ops without a session", () => {
+    const { adapter } = fakeAdapter();
+    expect(() => makeCommerceHandler(adapter, { allow: ["not.an.op" as any] })).toThrow(/unknown/i);
+    expect(() => makeCommerceHandler(adapter, { allow: ["customer.login"] })).toThrow(/session/);
+  });
+
   it("rejects malformed payloads and refs", async () => {
     const { handler } = setup();
     await expect(handler("product.get", { args: "x" })).rejects.toMatchObject({
       code: "invalid-input",
     });
+    await expect(
+      handler("product.get", { args: [], market: { country: "US;evil" } }),
+    ).rejects.toMatchObject({ code: "invalid-input" });
     await expect(
       handler("product.get", { args: [], market: { country: 1 } }),
     ).rejects.toMatchObject({
@@ -573,6 +595,30 @@ describe("server-managed cart ref", () => {
     carts.clear();
     const res = await remote.cart.get(serverCartRef("fake"), { market });
     expect(res).toEqual({ cart: null, ref: null, warnings: [] });
+    expect(jar.get("cart:US")).toBeUndefined();
+  });
+
+  it("moves managed ref across markets on setMarket and clears source scope", async () => {
+    const { remote, jar } = managed();
+    const created = await remote.cart.addLines(null, [{ merchandiseId: "v1", quantity: 1 }], {
+      market,
+    });
+    expect(jar.get("cart:US")).toContain(SECRET);
+    const ca = { country: "CA" };
+    const moved = await remote.cart.setMarket!(created.ref!, ca, { market });
+    expect(moved.ref).toEqual(serverCartRef("fake"));
+    expect(jar.get("cart:CA")).toContain(SECRET);
+    expect(jar.get("cart:US")).toBeUndefined();
+  });
+
+  it("clears the stored ref when a mutation throws cart-gone", async () => {
+    const { remote, jar, carts } = managed();
+    await remote.cart.addLines(null, [{ merchandiseId: "v1", quantity: 1 }], { market });
+    expect(jar.get("cart:US")).toContain(SECRET);
+    carts.clear();
+    await expect(remote.cart.checkout(serverCartRef("fake"), { market })).rejects.toMatchObject({
+      code: "cart-gone",
+    });
     expect(jar.get("cart:US")).toBeUndefined();
   });
 

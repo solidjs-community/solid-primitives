@@ -18,7 +18,8 @@ import {
 } from "../../adapter.ts";
 import { CommerceError } from "../../errors.ts";
 import { gql } from "../../internal/gql.ts";
-import type { Fetch } from "../../internal/http.ts";
+import { clampPageSize, normalizeStoreDomain, type Fetch } from "../../internal/http.ts";
+import { assertCartRef, currencyFallbackWarning } from "../../internal/shared.ts";
 import type {
   CartRef,
   CartResult,
@@ -174,6 +175,7 @@ const MAX_DISCOUNT_CODES = 250;
 const MAX_PAGE = 250;
 const CART_GID = "gid://shopify/Cart/";
 const PRODUCT_GID = "gid://shopify/Product/";
+const API_VERSION_RE = /^(?:\d{4}-\d{2}|unstable)$/;
 
 /**
  * Shopify Storefront API adapter.
@@ -189,13 +191,21 @@ const PRODUCT_GID = "gid://shopify/Product/";
 export function shopifyAdapter(
   o: ShopifyAdapterOptions,
 ): CommerceAdapter<ShopifyCapabilities, ShopifyRaw> {
-  const domain = o.storeDomain.replace(/^https?:\/\//, "").replace(/\/+$/, "");
-  const url = `https://${domain}/api/${o.apiVersion ?? SHOPIFY_DEFAULT_API_VERSION}/graphql.json`;
+  const domain = normalizeStoreDomain(o.storeDomain);
+  const apiVersion = o.apiVersion ?? SHOPIFY_DEFAULT_API_VERSION;
+  if (!API_VERSION_RE.test(apiVersion))
+    throw new CommerceError("invalid-input", `Invalid Shopify apiVersion: "${apiVersion}"`, {
+      field: "apiVersion",
+    });
+  const url = `https://${domain}/api/${apiVersion}/graphql.json`;
   const tokenless = !o.storefrontToken && !o.privateToken;
   const linesFirst = o.linesFirst ?? (tokenless ? 30 : 100);
   const variantsFirst = o.variantsFirst ?? 100;
   const pageSize = o.pageSize ?? 24;
   const inventory = !!o.inventory;
+  const productByHandleQuery = doc.productQuery("handle", inventory);
+  const productByIdQuery = doc.productQuery("id", inventory);
+  const variantByOptionsQuery = doc.variantBySelectedOptionsQuery(inventory);
   const mapOpts: map.MapOptions = { includeRaw: o.includeRaw };
 
   if (o.privateToken && typeof window !== "undefined")
@@ -236,15 +246,13 @@ export function shopifyAdapter(
       headers: headers(),
       signal,
       fetch: o.fetch,
+      label: "shopify",
     });
     return data;
   };
 
-  const refData = (ref: CartRef): string => {
-    if (ref?.adapter !== map.SHOPIFY_ADAPTER_NAME || ref.v !== 1 || !ref.data?.startsWith(CART_GID))
-      throw new CommerceError("invalid-input", "Not a Shopify cart ref", { field: "ref" });
-    return ref.data;
-  };
+  const refData = (ref: CartRef): string =>
+    assertCartRef(ref, map.SHOPIFY_ADAPTER_NAME, d => d.startsWith(CART_GID));
 
   const truncated = (c: SCart): CartWarning[] =>
     c.lines.pageInfo?.hasNextPage
@@ -346,8 +354,22 @@ export function shopifyAdapter(
     if (q.price?.min !== undefined || q.price?.max !== undefined) {
       // PriceRangeFilter takes Floats; this is an engine filter value, not a total.
       const price: Record<string, number> = {};
-      if (q.price.min !== undefined) price.min = Number(q.price.min);
-      if (q.price.max !== undefined) price.max = Number(q.price.max);
+      if (q.price.min !== undefined) {
+        const min = Number(q.price.min);
+        if (!Number.isFinite(min))
+          throw new CommerceError("invalid-input", `Invalid min price: ${q.price.min}`, {
+            field: "price",
+          });
+        price.min = min;
+      }
+      if (q.price.max !== undefined) {
+        const max = Number(q.price.max);
+        if (!Number.isFinite(max))
+          throw new CommerceError("invalid-input", `Invalid max price: ${q.price.max}`, {
+            field: "price",
+          });
+        price.max = max;
+      }
       out.push({ price });
     }
     return out;
@@ -382,7 +404,8 @@ export function shopifyAdapter(
   };
 
   const query = async (q: CatalogQuery, ctx: OpContext): Promise<CatalogPage<map.ShopifyRaw>> => {
-    const first = Math.max(1, Math.min(MAX_PAGE, Math.trunc(q.first ?? pageSize)));
+    const first = clampPageSize(q.first, pageSize, MAX_PAGE);
+    const term = q.term?.trim() ?? "";
     const filters = productFilters(q);
     const paging = { first, ...(q.cursor ? { after: q.cursor } : {}) };
     const items = (nodes: (SProductCard | Record<string, never>)[]) =>
@@ -390,7 +413,7 @@ export function shopifyAdapter(
         .filter((n): n is SProductCard => !!(n as SProductCard).id)
         .map(n => map.productSummary(n, mapOpts));
 
-    if (q.collection && q.term)
+    if (q.collection && term)
       throw new CommerceError(
         "unsupported",
         "Shopify cannot search within a collection; query the collection with filters, or search without one.",
@@ -421,11 +444,11 @@ export function shopifyAdapter(
       };
     }
 
-    if (q.term || filters.length) {
+    if (term || filters.length) {
       const data = await run<{ search: Conn & { totalCount: number; productFilters: SFilter[] } }>(
         doc.SEARCH_PRODUCTS_QUERY,
         {
-          query: q.term ?? "",
+          query: term,
           ...paging,
           ...(filters.length ? { productFilters: filters } : {}),
           ...sortFor("search", q.sort),
@@ -539,12 +562,9 @@ export function shopifyAdapter(
               next,
             )
           : await getCart(ref, next);
-        const wanted = market.currencyCode?.toUpperCase();
-        if (res.cart && wanted && res.cart.currencyCode !== wanted)
-          res.warnings.push({
-            code: "currency-fallback",
-            message: `The cart is priced in ${res.cart.currencyCode}; ${wanted} is not available for ${market.country ?? "this market"}.`,
-          });
+        if (!res.cart) throw new CommerceError("cart-gone", "The cart no longer exists.");
+        const fallback = currencyFallbackWarning(market, res.cart.currencyCode);
+        if (fallback) res.warnings.push(fallback);
         return res;
       },
       async checkout(ref, ctx) {
@@ -561,9 +581,8 @@ export function shopifyAdapter(
     product: {
       async get(lookup, ctx) {
         if ("id" in lookup && !lookup.id.startsWith(PRODUCT_GID)) return null;
-        const by = "slug" in lookup ? "handle" : "id";
         const data = await run<{ product: SProduct | null }>(
-          doc.productQuery(by, inventory),
+          "slug" in lookup ? productByHandleQuery : productByIdQuery,
           {
             ...("slug" in lookup ? { handle: lookup.slug } : { id: lookup.id }),
             variantsFirst,
@@ -576,7 +595,7 @@ export function shopifyAdapter(
       async resolveVariant(productId, selection, ctx) {
         if (!productId.startsWith(PRODUCT_GID)) return null;
         const data = await run<{ product: { variantBySelectedOptions: SVariant | null } | null }>(
-          doc.variantBySelectedOptionsQuery(inventory),
+          variantByOptionsQuery,
           {
             id: productId,
             selectedOptions: Object.entries(selection).map(([name, value]) => ({ name, value })),

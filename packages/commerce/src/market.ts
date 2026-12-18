@@ -1,7 +1,6 @@
-import { action, createMemo, createSignal, untrack, type Accessor } from "solid-js";
+import { action, createMemo, createSignal, onCleanup, untrack, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 import { cookieStorage } from "@solid-primitives/storage";
-import { createServerSafeSignal, INTERNAL_OPTIONS } from "@solid-primitives/utils";
 import type { CommerceAdapter, SessionStore } from "./adapter.ts";
 import { CommerceError } from "./errors.ts";
 import type { CartMutationResult, CartSession } from "./cart/session.ts";
@@ -83,23 +82,35 @@ export function createMarket(
 
   const [market, setMarket] =
     typeof initial === "function"
-      ? createSignal<Market>(() => initial(), { ...INTERNAL_OPTIONS, equals: sameMarket })
-      : createServerSafeSignal<Market>((cookie && readCookie(cookie)) || initial, {
-          ...INTERNAL_OPTIONS,
+      ? createSignal<Market>(() => initial(), { equals: sameMarket, name: "commerce.market" })
+      : createSignal<Market>((cookie && readCookie(cookie)) || initial, {
           equals: sameMarket,
+          name: "commerce.market",
         });
 
   const adapter = o.adapter;
   const markets: Accessor<MarketOption[] | undefined> =
     adapter?.capabilities.markets === "list" && adapter.markets
-      ? (createMemo(() => adapter.markets!.list(o.session ? { session: o.session } : {}), {
-          lazy: true,
-          name: "commerce.markets",
-        }) as Accessor<MarketOption[]>)
+      ? (createMemo(
+          () => {
+            const controller = new AbortController();
+            onCleanup(() => controller.abort());
+            return adapter.markets!.list(
+              o.session
+                ? { session: o.session, signal: controller.signal }
+                : { signal: controller.signal },
+            );
+          },
+          {
+            lazy: true,
+            name: "commerce.markets",
+          },
+        ) as Accessor<MarketOption[]>)
       : () => undefined;
 
   /** The target market once the cart has moved, until the committed write lands. */
   let inflight: Market | undefined;
+  let switchQueue: Promise<unknown> | undefined;
   const peek = (): Market => inflight ?? untrack(market);
 
   const run = action(function* (m: Market) {
@@ -128,18 +139,35 @@ export function createMarket(
     return result;
   });
 
-  async function switchMarket(next: Market): Promise<CartMutationResult> {
-    if (isServer) throw new CommerceError("unsupported", "switchMarket cannot run on the server.");
+  function switchMarket(next: Market): Promise<CartMutationResult> {
+    if (isServer)
+      return Promise.reject(
+        new CommerceError("unsupported", "switchMarket cannot run on the server."),
+      );
     const m = cleanMarket(next) ?? {};
     const cart = o.cart?.();
-    const work = async () => {
-      try {
-        return await run(m);
-      } finally {
-        inflight = undefined;
-      }
+    const start = () => {
+      const work = async () => {
+        try {
+          return await run(m);
+        } finally {
+          inflight = undefined;
+        }
+      };
+      return cart ? cart.holdActions(work) : work();
     };
-    return cart ? cart.holdActions(work) : work();
+    // Start synchronously when idle so `cart.holdActions` engages before caller code continues.
+    const p = switchQueue ? switchQueue.then(start, start) : start();
+    const done = p.then(
+      () => {
+        if (switchQueue === done) switchQueue = undefined;
+      },
+      () => {
+        if (switchQueue === done) switchQueue = undefined;
+      },
+    );
+    switchQueue = done;
+    return p;
   }
 
   return { market, markets, switchMarket, peek };

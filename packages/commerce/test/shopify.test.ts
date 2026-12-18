@@ -612,6 +612,17 @@ describe("shopify capabilities", () => {
   it("match the implemented operations", () => {
     expect(checkCapabilities(make())).toEqual([]);
   });
+
+  it("validates storeDomain, apiVersion, and numeric price bounds", async () => {
+    expect(() => shopifyAdapter({ storeDomain: "http://mock.shop" })).toThrow();
+    expect(() => shopifyAdapter({ storeDomain: "mock.shop/evil" })).toThrow();
+    expect(() => shopifyAdapter({ storeDomain: STORE, apiVersion: "../admin" })).toThrow();
+    const a = make();
+    await expect(a.catalog.query({ price: { min: "not-a-number" } }, ctx)).rejects.toMatchObject({
+      code: "invalid-input",
+      field: "price",
+    });
+  });
 });
 
 runAdapterConformance(

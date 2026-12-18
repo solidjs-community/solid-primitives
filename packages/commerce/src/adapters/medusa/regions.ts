@@ -1,3 +1,4 @@
+import { raceSignal } from "../../internal/shared.ts";
 import type { Market, MarketOption } from "../../types.ts";
 
 /** The subset of a Medusa v2 `StoreRegion` the adapter reads (`GET /store/regions?fields=*countries`). */
@@ -80,24 +81,24 @@ export function regionsToMarketOptions(regions: readonly MedusaRegion[]): Market
 export interface RegionCache {
   list(signal?: AbortSignal): Promise<MedusaRegion[]>;
   resolve(market: Market, signal?: AbortSignal): Promise<string | undefined>;
-  find(id: string, signal?: AbortSignal): Promise<MedusaRegion | undefined>;
 }
 
 /** @internal */
 export function makeRegionCache(
-  load: (signal?: AbortSignal) => Promise<MedusaRegion[]>,
+  load: () => Promise<MedusaRegion[]>,
   pick: RegionForMarket = defaultRegionForMarket,
 ): RegionCache {
   let cached: Promise<MedusaRegion[]> | undefined;
   const list = (signal?: AbortSignal) => {
+    if (signal?.aborted) return raceSignal(Promise.resolve([]), signal);
     if (!cached) {
-      const p = load(signal);
+      const p = load();
       cached = p;
       p.catch(() => {
         if (cached === p) cached = undefined;
       });
     }
-    return cached;
+    return raceSignal(cached, signal);
   };
   return {
     list,
@@ -107,9 +108,6 @@ export function makeRegionCache(
       if (pick === defaultRegionForMarket && !market.country && !market.currencyCode)
         return market.channel;
       return pick(market, await list(signal));
-    },
-    async find(id, signal) {
-      return (await list(signal)).find(r => r.id === id);
     },
   };
 }

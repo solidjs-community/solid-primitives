@@ -1,17 +1,19 @@
 import {
   action,
+  affects,
   createMemo,
-  createStore,
-  isHydrating,
+  createSignal,
   refresh,
   untrack,
   type Accessor,
 } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { afterHydration, tryOnCleanup } from "@solid-primitives/utils";
+import { tryOnCleanup } from "@solid-primitives/utils";
 import type { OpContext, WishlistBackend } from "./adapter.ts";
 import { useCommerce, type Commerce } from "./context.ts";
 import { createCustomer, onSessionChange } from "./customer.ts";
+import { CommerceError } from "./errors.ts";
+import { computationContext, plainContext } from "./internal/reactive.ts";
 import type { ID, WishlistItem } from "./types.ts";
 
 /** Minimal `Storage` shape (`localStorage`, `sessionStorage`, or a test fake). */
@@ -160,10 +162,10 @@ export interface WishlistApi {
 /**
  * Reactive wishlist. Not optimistic: items update when the backend answers.
  *
- * The local list loads after hydration (`afterHydration`), so the server and the hydrating client
- * both render an empty list. The engine list loads through an async memo (served by SSR). With
- * the default `"auto"` backend, a login merges the anonymous local list into the engine's once
- * and clears the local one.
+ * The local list uses `ssrSource: "client"` with an empty initial value, so the server and the
+ * hydrating client both render an empty list and the stored list loads once hydration completes.
+ * The engine list loads through an async memo (served by SSR). With the default `"auto"` backend,
+ * a login merges the anonymous local list into the engine's once and clears the local one.
  *
  * ```ts
  * const wishlist = createWishlist();
@@ -172,7 +174,6 @@ export interface WishlistApi {
  */
 export function createWishlist(o: CreateWishlistOptions = {}): WishlistApi {
   const commerce = o.commerce ?? useCommerce();
-  const customer = createCustomer({ commerce });
   const choice = o.backend ?? "auto";
   const engine = commerce.capabilities.wishlist ? commerce.adapter.wishlist : undefined;
 
@@ -187,20 +188,19 @@ export function createWishlist(o: CreateWishlistOptions = {}): WishlistApi {
   const remoteBackend: WishlistBackend | undefined =
     typeof choice === "object" ? (isLocalBackend(choice) ? undefined : choice) : engine;
 
+  // Only instantiate the customer session when "auto" mode can actually switch to a remote backend.
+  const customer = choice === "auto" && remoteBackend ? createCustomer({ commerce }) : undefined;
+
   const useRemote = createMemo<boolean>(
     () => {
       if (!remoteBackend) return false;
-      if (choice === "auto") return customer.isLoggedIn();
+      if (choice === "auto") return !!customer?.isLoggedIn();
       return choice !== "local";
     },
     { name: "commerce.wishlist.remote" },
   );
 
-  const ctx = (): OpContext => {
-    const c: OpContext = { market: untrack(commerce.market) };
-    if (commerce.sessionStore) c.session = commerce.sessionStore;
-    return c;
-  };
+  const ctx = (): OpContext => plainContext(untrack(commerce.market), commerce.sessionStore);
 
   // ---- engine list: async memo, primed by mutations to avoid a re-read --------------
   let primed: WishlistItem[] | undefined;
@@ -212,43 +212,43 @@ export function createWishlist(o: CreateWishlistOptions = {}): WishlistApi {
         primed = undefined;
         return p;
       }
-      return remoteBackend!.list(ctx());
+      return remoteBackend!.list(
+        computationContext(untrack(commerce.market), commerce.sessionStore),
+      );
     },
     { name: "commerce.wishlist.engine" },
   );
 
-  // ---- local list: plain store, loaded on the client only -----------------------------
-  const [state, setState] = createStore<{ items: WishlistItem[] }>({ items: [] });
+  // ---- local list: writable derived signal, client-only after hydration -------------
   let localGen = 0;
+  const [localItems, setLocalItems] = createSignal<WishlistItem[]>(
+    () => {
+      const gen = localGen;
+      return local.list(ctx()).then(
+        list => (gen === localGen ? list : untrack(localItems)),
+        () => untrack(localItems),
+      );
+    },
+    { ssrSource: "client", loadingValue: [], name: "commerce.wishlist.local" },
+  );
   const setLocal = (list: WishlistItem[]) => {
     localGen++;
-    setState(d => {
-      d.items = list;
-    });
+    setLocalItems(list);
   };
-  const loadLocal = () => {
-    const gen = localGen;
-    void local.list(ctx()).then(
-      list => {
-        if (gen === localGen) setLocal(list); // a mutation answered first: keep its list
-      },
-      () => {},
-    );
-  };
-  if (!isServer) {
-    if (isHydrating()) afterHydration(loadLocal);
-    else loadLocal();
-  }
 
-  const items = createMemo<WishlistItem[]>(() => (useRemote() ? (remote() ?? []) : state.items), {
+  const items = createMemo<WishlistItem[]>(() => (useRemote() ? (remote() ?? []) : localItems()), {
     name: "commerce.wishlist.items",
   });
   const keys = createMemo(() => new Set(items().map(i => itemKey(i.productId, i.variantId))));
-  const count = createMemo(() => items().length);
+  const count: Accessor<number> = () => items().length;
+
+  const serverOnlyError = () =>
+    new CommerceError("unsupported", "Wishlist mutations cannot run on the server.");
 
   // ---- mutations --------------------------------------------------------------------------
   const mutate = action(function* (run: (backend: WishlistBackend) => Promise<WishlistItem[]>) {
     const remoteMode = untrack(useRemote);
+    if (remoteMode) affects(remote);
     const list: WishlistItem[] = yield run(remoteMode ? remoteBackend! : local);
     if (remoteMode) {
       primed = list;
@@ -258,12 +258,15 @@ export function createWishlist(o: CreateWishlistOptions = {}): WishlistApi {
   });
 
   const add = (productId: ID, variantId?: ID) => {
+    if (isServer) return Promise.reject(serverOnlyError());
     const item: WishlistItem = { productId, addedAt: Date.now() };
     if (variantId !== undefined) item.variantId = variantId;
     return mutate(b => b.add(item, ctx()));
   };
-  const remove = (productId: ID, variantId?: ID) =>
-    mutate(b => b.remove(productId, variantId, ctx()));
+  const remove = (productId: ID, variantId?: ID) => {
+    if (isServer) return Promise.reject(serverOnlyError());
+    return mutate(b => b.remove(productId, variantId, ctx()));
+  };
 
   // ---- login merge ------------------------------------------------------------------------
   if (choice === "auto" && remoteBackend) {
