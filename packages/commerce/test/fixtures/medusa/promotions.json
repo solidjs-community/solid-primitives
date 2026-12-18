@@ -1,0 +1,16 @@
+{
+  "promotions": [
+    {
+      "id": "promo_01JC8XT4SUMMER10000000000",
+      "code": "SUMMER10",
+      "is_automatic": false,
+      "application_method": { "value": 10, "type": "percentage", "currency_code": null }
+    },
+    {
+      "id": "promo_01JC8XT5AUTOFREESHIP00000",
+      "code": "AUTO-FREESHIP",
+      "is_automatic": true,
+      "application_method": { "value": 0, "type": "fixed", "currency_code": "usd" }
+    }
+  ]
+}

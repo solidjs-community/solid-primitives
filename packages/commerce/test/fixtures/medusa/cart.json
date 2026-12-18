@@ -1,0 +1,147 @@
+{
+  "cart": {
+    "id": "cart_01JC8XV0RECORDED00000000",
+    "currency_code": "usd",
+    "email": "jane@example.com",
+    "region_id": "reg_01JC8XN2D5ZK1Y8M3QH7P4T6NA",
+    "created_at": "2025-01-14T12:00:00.000Z",
+    "updated_at": "2025-01-14T12:05:00.000Z",
+    "completed_at": null,
+    "total": 27,
+    "subtotal": 30,
+    "tax_total": 0,
+    "discount_total": 3,
+    "discount_subtotal": 3,
+    "discount_tax_total": 0,
+    "original_total": 30,
+    "original_tax_total": 0,
+    "item_total": 27,
+    "item_subtotal": 30,
+    "item_tax_total": 0,
+    "original_item_total": 30,
+    "original_item_subtotal": 30,
+    "original_item_tax_total": 0,
+    "shipping_total": 0,
+    "shipping_subtotal": 0,
+    "shipping_tax_total": 0,
+    "original_shipping_tax_total": 0,
+    "original_shipping_subtotal": 0,
+    "original_shipping_total": 0,
+    "credit_line_subtotal": 0,
+    "credit_line_tax_total": 0,
+    "credit_line_total": 0,
+    "metadata": null,
+    "sales_channel_id": "sc_01JC8XMZDEFAULT0000000000",
+    "shipping_address_id": null,
+    "billing_address_id": null,
+    "customer_id": "cus_01JC8XS7EXAMPLE0000000000",
+    "region": {
+      "id": "reg_01JC8XN2D5ZK1Y8M3QH7P4T6NA",
+      "name": "North America",
+      "currency_code": "usd",
+      "automatic_taxes": true,
+      "countries": [
+        {
+          "iso_2": "us",
+          "iso_3": "usa",
+          "num_code": "840",
+          "name": "UNITED STATES",
+          "display_name": "United States"
+        }
+      ]
+    },
+    "customer": {
+      "id": "cus_01JC8XS7EXAMPLE0000000000",
+      "email": "jane@example.com",
+      "groups": []
+    },
+    "shipping_address": null,
+    "billing_address": null,
+    "shipping_methods": [],
+    "credit_lines": [],
+    "payment_collection": null,
+    "promotions": [
+      {
+        "id": "promo_01JC8XT4SUMMER10000000000",
+        "code": "SUMMER10",
+        "is_automatic": false,
+        "application_method": { "value": 10, "type": "percentage", "currency_code": null }
+      },
+      {
+        "id": "promo_01JC8XT5AUTOFREESHIP00000",
+        "code": "AUTO-FREESHIP",
+        "is_automatic": true,
+        "application_method": { "value": 0, "type": "fixed", "currency_code": "usd" }
+      }
+    ],
+    "items": [
+      {
+        "id": "cali_01JC8XV1LINE00000000000001",
+        "cart_id": "cart_01JC8XV0RECORDED00000000",
+        "title": "S / Black",
+        "subtitle": "Medusa T-Shirt",
+        "thumbnail": "https://medusa-public-images.s3.eu-west-1.amazonaws.com/tee-black-front.png",
+        "quantity": 2,
+        "variant_id": "variant_01JC8XR1TSHIRTSBLK000000001",
+        "product_id": "prod_01JC8XR0TSHIRT00000000000",
+        "product_title": "Medusa T-Shirt",
+        "product_description": "Reimagine the feeling of a classic T-shirt.",
+        "product_subtitle": null,
+        "product_type": null,
+        "product_type_id": null,
+        "product_collection": "Summer",
+        "product_handle": "t-shirt",
+        "variant_sku": "SHIRT-S-BLACK",
+        "variant_barcode": null,
+        "variant_title": "S / Black",
+        "requires_shipping": true,
+        "is_discountable": true,
+        "is_tax_inclusive": false,
+        "is_giftcard": false,
+        "unit_price": 15,
+        "compare_at_unit_price": 20,
+        "metadata": { "gift_note": "Happy birthday", "engraving_lines": 2 },
+        "created_at": "2025-01-14T12:01:00.000Z",
+        "updated_at": "2025-01-14T12:05:00.000Z",
+        "tax_lines": [],
+        "adjustments": [
+          {
+            "id": "caliadj_01JC8XV2",
+            "code": "SUMMER10",
+            "promotion_id": "promo_01JC8XT4SUMMER10000000000",
+            "amount": 3,
+            "is_tax_inclusive": false
+          }
+        ],
+        "total": 27,
+        "subtotal": 30,
+        "tax_total": 0,
+        "discount_total": 3,
+        "discount_tax_total": 0,
+        "original_total": 30,
+        "original_subtotal": 30,
+        "original_tax_total": 0,
+        "item_total": 27,
+        "item_subtotal": 30,
+        "item_tax_total": 0,
+        "product": {
+          "id": "prod_01JC8XR0TSHIRT00000000000",
+          "handle": "t-shirt",
+          "title": "Medusa T-Shirt",
+          "collection_id": "pcol_01JC8XQ3H2J4K6L8M0N2P4Q6RS",
+          "type_id": null,
+          "categories": [],
+          "tags": []
+        },
+        "variant": {
+          "id": "variant_01JC8XR1TSHIRTSBLK000000001",
+          "title": "S / Black",
+          "sku": "SHIRT-S-BLACK",
+          "manage_inventory": true,
+          "allow_backorder": false,
+          "product_id": "prod_01JC8XR0TSHIRT00000000000"
+        }
+      }
+    ]
+  }
+}

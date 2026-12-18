@@ -1,0 +1,57 @@
+{
+  "regions": [
+    {
+      "id": "reg_01JC8XN2D5ZK1Y8M3QH7P4T6NA",
+      "name": "North America",
+      "currency_code": "usd",
+      "automatic_taxes": true,
+      "metadata": null,
+      "created_at": "2025-01-14T10:12:03.511Z",
+      "updated_at": "2025-01-14T10:12:03.511Z",
+      "countries": [
+        {
+          "iso_2": "us",
+          "iso_3": "usa",
+          "num_code": "840",
+          "name": "UNITED STATES",
+          "display_name": "United States"
+        },
+        {
+          "iso_2": "ca",
+          "iso_3": "can",
+          "num_code": "124",
+          "name": "CANADA",
+          "display_name": "Canada"
+        }
+      ]
+    },
+    {
+      "id": "reg_01JC8XN2F0B3RW2V9K5E1M8QZD",
+      "name": "Europe",
+      "currency_code": "eur",
+      "automatic_taxes": true,
+      "metadata": null,
+      "created_at": "2025-01-14T10:12:03.602Z",
+      "updated_at": "2025-01-14T10:12:03.602Z",
+      "countries": [
+        {
+          "iso_2": "de",
+          "iso_3": "deu",
+          "num_code": "276",
+          "name": "GERMANY",
+          "display_name": "Germany"
+        },
+        {
+          "iso_2": "fr",
+          "iso_3": "fra",
+          "num_code": "250",
+          "name": "FRANCE",
+          "display_name": "France"
+        }
+      ]
+    }
+  ],
+  "count": 2,
+  "offset": 0,
+  "limit": 100
+}

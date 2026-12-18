@@ -1,0 +1,30 @@
+{
+  "cart_not_found": {
+    "status": 404,
+    "body": { "type": "not_found", "message": "Cart id not found: cart_01JC8XZZZZ" }
+  },
+  "product_not_found": {
+    "status": 404,
+    "body": { "type": "not_found", "message": "Product with id: prod_missing was not found" }
+  },
+  "promotion_invalid": {
+    "status": 400,
+    "body": { "type": "invalid_data", "message": "The promotion code EXPIRED is invalid" }
+  },
+  "identity_exists": {
+    "status": 401,
+    "body": { "type": "unauthorized", "message": "Identity with email already exists" }
+  },
+  "invalid_credentials": {
+    "status": 401,
+    "body": { "type": "unauthorized", "message": "Invalid email or password" }
+  },
+  "unauthorized": { "status": 401, "body": { "type": "unauthorized", "message": "Unauthorized" } },
+  "insufficient_inventory": {
+    "status": 400,
+    "body": {
+      "type": "not_allowed",
+      "message": "Variant variant_01JC8XR1TSHIRTSBLK000000001 does not have the required inventory"
+    }
+  }
+}
