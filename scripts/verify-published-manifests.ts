@@ -21,10 +21,14 @@
 //   2. imports of any package the manifest does not declare as a dependency, peer dependency or
 //      optional dependency (e.g. dist importing `@solid-primitives/utils` while it is not a
 //      dependency). Consumers cannot resolve it under strict installs (pnpm, Yarn PnP).
+//   3. dependency code bundled into dist (a `node_modules/` folder in the tarball). tsdown inlines
+//      any import that isn't declared in `dependencies`/`peerDependencies`, so a devDependency-only
+//      `@solidjs/web` got bundled with the browser build's `isServer = false` baked in, and the
+//      primitives ran client code on the server. Declare the package as a peer instead.
 // It also guards the published `exports` map:
-//   3. every file an export condition points at must exist in the tarball (a `solid` condition
+//   4. every file an export condition points at must exist in the tarball (a `solid` condition
 //      pointing at a never-built `dist/index.jsx` broke every bundler that resolves it).
-//   4. a package whose DOM build calls `template(...)` (JSX creating DOM elements) must route the
+//   5. a package whose DOM build calls `template(...)` (JSX creating DOM elements) must route the
 //      server conditions (`node`, `worker`, `deno`) to its `dist/server` build: the DOM build calls
 //      `template(...)` at module scope, which throws "Client-only API called on the server side"
 //      the moment the package is imported during SSR. The server build is produced by the second
@@ -95,6 +99,18 @@ function* walk(dir: string): Generator<string> {
   }
 }
 
+/** Relative paths of every `node_modules` directory below `root` (not descending into them). */
+function findNodeModules(root: string, dir = root): string[] {
+  const found: string[] = [];
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    const full = path.join(dir, entry.name);
+    if (entry.name === "node_modules") found.push(path.relative(root, full));
+    else found.push(...findNodeModules(root, full));
+  }
+  return found;
+}
+
 type PackedPackage = { name: string; version: string; filename: string };
 
 const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "verify-manifests-"));
@@ -116,6 +132,7 @@ const failures: string[] = [];
 const distFailures: string[] = [];
 const undeclaredFailures: string[] = [];
 const exportsFailures: string[] = [];
+const bundledFailures: string[] = [];
 
 // Solid 1.x packages are not checked until they are migrated (see scripts/utils/unmigrated-packages.ts)
 const checked = packed.filter(pkg => !isUnmigratedPackage(pkg.name));
@@ -153,6 +170,10 @@ for (const pkg of checked) {
 
   const distDir = path.join(packageDir, "dist");
   if (!fs.existsSync(distDir)) continue;
+
+  for (const bundled of findNodeModules(path.join(extractDir, "package"))) {
+    bundledFailures.push(`${pkg.name}@${pkg.version} ships ${bundled}`);
+  }
 
   const declared = new Set([
     manifest.name,
@@ -247,9 +268,18 @@ if (exportsFailures.length > 0) {
   );
 }
 
+if (bundledFailures.length > 0) {
+  failed = true;
+  console.error("Built output bundles dependency code:\n");
+  for (const f of bundledFailures) console.error(`  - ${f}`);
+  console.error(
+    '\nThe build inlines imports of packages that are not dependencies or peerDependencies. Declare them (e.g. `"@solidjs/web": "catalog:peer"`) so they stay external.\n',
+  );
+}
+
 fs.rmSync(tmpDir, { recursive: true, force: true });
 if (failed) process.exit(1);
 
 console.log(
-  `Verified ${checked.length} packed packages (${packed.length - checked.length} unmigrated skipped): no unresolved workspace protocols, no removed Solid subpaths, no undeclared imports in dist, no broken exports maps.`,
+  `Verified ${checked.length} packed packages (${packed.length - checked.length} unmigrated skipped): no unresolved workspace protocols, no removed Solid subpaths, no undeclared imports or bundled dependencies in dist, no broken exports maps.`,
 );
