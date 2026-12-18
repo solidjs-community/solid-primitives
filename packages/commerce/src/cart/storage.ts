@@ -87,15 +87,17 @@ function writeResponseCookie(
   opts: NonNullable<CookieOptions>,
   remove: boolean,
 ): void {
-  const current =
-    headers
-      .get("Set-Cookie")
-      ?.split(", ")
-      .filter(cookie => cookie && !cookie.startsWith(`${key}=`)) ?? [];
+  const existing =
+    typeof headers.getSetCookie === "function"
+      ? headers.getSetCookie()
+      : (headers.get("Set-Cookie")?.split(", ") ?? []);
+  const kept = existing.filter(cookie => cookie && !cookie.startsWith(`${key}=`));
   const next = remove
     ? `${key}=${serializeAttrs(opts, 0)}; Expires=Thu, 01 Jan 1970 00:00:00 GMT`
     : `${key}=${value}${serializeAttrs(opts)}`;
-  headers.set("Set-Cookie", [...current, next].join(", "));
+  headers.delete("Set-Cookie");
+  for (const cookie of kept) headers.append("Set-Cookie", cookie);
+  headers.append("Set-Cookie", next);
 }
 
 /**

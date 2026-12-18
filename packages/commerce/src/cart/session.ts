@@ -135,7 +135,7 @@ function linkSignal(a?: AbortSignal, b?: AbortSignal): AbortSignal | undefined {
 }
 
 /**
- * Create a cart session over an adapter. Non-reactive and SSR/Node-safe; `createCart`
+ * Create a cart session over an adapter. Non-reactive, SSR-safe, and runtime-agnostic; `createCart`
  * wires it into Solid.
  *
  * ```ts

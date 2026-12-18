@@ -804,7 +804,7 @@ function makeRemoteAdapter<C extends Capabilities>(capabilities: C, transport: C
 
 // Example (SolidStart)
 // server.ts
-const handler = makeCommerceHandler(shopifyAdapter({ storeDomain, privateToken: process.env.SHOPIFY_PRIVATE_TOKEN }), {
+const handler = makeCommerceHandler(shopifyAdapter({ storeDomain, privateToken: SHOPIFY_PRIVATE_TOKEN }), {
   allow: "all-cart-and-read",
   session: () => cookieSession(getRequestEvent()!),
   cartRef: {

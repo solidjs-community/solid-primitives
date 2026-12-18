@@ -75,13 +75,17 @@ export function normalizeCartRef(v: unknown): CartRef | null {
   return { adapter: r.adapter, v: 1, data: r.data };
 }
 
+const abortError = (): Error =>
+  typeof DOMException !== "undefined"
+    ? new DOMException("Aborted", "AbortError")
+    : Object.assign(new Error("Aborted"), { name: "AbortError" });
+
 /** Races a shared promise against a caller-specific `AbortSignal` without aborting the underlying work. */
 export function raceSignal<T>(promise: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return promise;
-  if (signal.aborted)
-    return Promise.reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+  if (signal.aborted) return Promise.reject(signal.reason ?? abortError());
   return new Promise<T>((resolve, reject) => {
-    const onAbort = () => reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+    const onAbort = () => reject(signal.reason ?? abortError());
     signal.addEventListener("abort", onAbort, { once: true });
     promise.then(
       v => {

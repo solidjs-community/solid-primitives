@@ -244,7 +244,7 @@ const DEFAULT_DISCOUNTS: Record<string, { percent: number } | false> = {
 };
 const rand = (): string => {
   const bytes = new Uint8Array(8);
-  crypto.getRandomValues(bytes);
+  globalThis.crypto.getRandomValues(bytes);
   let out = "";
   for (let i = 0; i < bytes.length; i++) out += bytes[i]!.toString(16).padStart(2, "0");
   return out;

@@ -1,5 +1,5 @@
 /**
- * Pure (non-reactive, SSR/Node-safe) variant resolution and option-matrix helpers.
+ * Pure (non-reactive, SSR-safe, runtime-agnostic) variant resolution and option-matrix helpers.
  * Option names and value labels are matched with exact case; nothing is lowercased.
  */
 import type { ID, OptionValue, Product, Selection, Variant } from "../types.ts";
