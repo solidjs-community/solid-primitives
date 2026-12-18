@@ -1,10 +1,4 @@
-import {
-  afterHydration,
-  createHydratableSignal,
-  createServerSafeSignal,
-  onClientSettled,
-  createHydrationSettled,
-} from "../src/index.js";
+import { afterHydration, createHydratableSignal, createServerSafeSignal } from "../src/index.js";
 import { describe, expect, test, vi } from "vitest";
 
 describe("API doesn't break in SSR", () => {
@@ -17,17 +11,6 @@ describe("API doesn't break in SSR", () => {
   test("afterHydration() never runs on the server", async () => {
     const fn = vi.fn();
     afterHydration(fn);
-    await new Promise(resolve => setTimeout(resolve, 20));
-    expect(fn).not.toHaveBeenCalled();
-  });
-
-  test("createHydrationSettled() is true on the server (no hydration in progress)", () => {
-    expect(createHydrationSettled()()).toBe(true);
-  });
-
-  test("onClientSettled() never runs on the server", async () => {
-    const fn = vi.fn();
-    onClientSettled(fn);
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(fn).not.toHaveBeenCalled();
   });

@@ -52,27 +52,29 @@ describe("keyboard hydration", () => {
       import.meta.dirname,
     ));
 
-  // #1199 acceptance case, expected to fail for now: a key hold created outside hydration (a
-  // module-level root runs before hydrate()) with the key already held is an already-live
-  // source. Solid has no snapshot of the server's `false` for it, so a read while hydrating
-  // returns the live `true` and the server's text stays. Reads made while hydrating must return
-  // `false`, and readers must switch to the live value once their claim is done.
-  it.fails("#1199: createKeyHold created before hydration, key already held", async () => {
+  // Already-live singleton: when the shared key listener is already active and a key is held
+  // before hydrate(), each consumer's view still reads the server value during hydration and
+  // switches to the live held key in onSettled.
+  it("useCurrentlyHeldKey and createKeyHold match the server when a key is already held before hydration", async () => {
+    const g = globalThis as any;
     try {
       await expectPrimitiveHydrates(
         {
           imports: `import { createRoot, flush, untrack } from "solid-js";
-import { createKeyHold } from "@solid-primitives/keyboard";
-const held = createRoot(() => createKeyHold("Alt"));
-if (typeof window !== "undefined") {
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt" }));
-  flush();
-}`,
-          setup: `(globalThis as any).__keyHoldHydrating = untrack(held);
+import { createKeyHold, useCurrentlyHeldKey } from "@solid-primitives/keyboard";
+createRoot(dispose => {
+  if (typeof window !== "undefined") {
+    (globalThis as any).__disposeKeyRoot = dispose;
+    useCurrentlyHeldKey();
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Alt" }));
+    flush();
+  }
+});`,
+          setup: `const held = createKeyHold("Alt");
+  (globalThis as any).__keyHoldHydrating = untrack(held);
   (globalThis as any).__keyHold = held;`,
           body: `<b id="held">{String(held())}</b>`,
           inspect: container => {
-            const g = globalThis as any;
             const hydrating = g.__keyHoldHydrating;
             const held = g.__keyHold as () => boolean;
             delete g.__keyHoldHydrating;
@@ -87,6 +89,8 @@ if (typeof window !== "undefined") {
       );
     } finally {
       press("Alt", "keyup");
+      g.__disposeKeyRoot?.();
+      delete g.__disposeKeyRoot;
     }
   });
 });

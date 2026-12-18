@@ -1,10 +1,17 @@
-import { type Accessor, createEffect, createSignal, onCleanup, untrack } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createSignal,
+  isHydrating,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
 import { access, INTERNAL_OPTIONS, type MaybeAccessor, noop } from "@solid-primitives/utils";
 import { makeEventListener } from "@solid-primitives/event-listener";
 import { makeFavicon } from "./favicon.ts";
 import { resolveFaviconHref, type FaviconController, type FaviconOptions } from "./link.ts";
-import { createHydratedValue } from "./hydration.ts";
 
 export type FaviconColorScheme = "light" | "dark";
 
@@ -82,17 +89,25 @@ export function createFaviconScheme(
   icons: MaybeAccessor<FaviconSchemeIcons>,
   options: FaviconOptions = {},
 ): { href: Accessor<string>; scheme: Accessor<FaviconColorScheme> } {
+  const hydrating = !isServer && isHydrating();
+  const [resolved, setResolved] = createSignal(!isServer && !hydrating, INTERNAL_OPTIONS);
+  const mql = isServer ? undefined : window.matchMedia("(prefers-color-scheme: dark)");
+  const [scheme, setScheme] = createSignal<FaviconColorScheme>(
+    isServer || hydrating ? SERVER_SCHEME : mql!.matches ? "dark" : "light",
+    INTERNAL_OPTIONS,
+  );
+
+  onSettled(() => {
+    if (!hydrating || !mql) return;
+    setScheme(mql.matches ? "dark" : "light");
+    setResolved(true);
+  });
+
   if (isServer) {
     // Lazy, like `createFavicon`'s `() => access(href)` — re-reads `icons` on every call rather
     // than capturing a stale snapshot, in case it's a reactive accessor.
-    return { href: () => access(icons)[SERVER_SCHEME], scheme: () => SERVER_SCHEME };
+    return { href: () => access(icons)[SERVER_SCHEME], scheme };
   }
-
-  const mql = window.matchMedia("(prefers-color-scheme: dark)");
-  const [scheme, setScheme] = createSignal<FaviconColorScheme>(
-    mql.matches ? "dark" : "light",
-    INTERNAL_OPTIONS,
-  );
 
   // `untrack` — this initial read must not happen as a top-level tracked read (it isn't inside
   // JSX, a memo, or an effect's compute phase), or Solid's dev-mode diagnostics flag it as
@@ -101,16 +116,13 @@ export function createFaviconScheme(
   const favicon = makeFavicon(initialIcons[untrack(scheme)], options);
   // Derived, not mirrored: the applied href is a pure function of `icons` and `scheme`, so it
   // lands in the same flush as `scheme` (a mirror written from the effect would show the new
-  // scheme next to the previous href for one flush). Plain getters, not memos: a client-only memo
-  // would take a hydration id the server never took (#1181). While hydrating both read what the
-  // server rendered — it can't query `prefers-color-scheme` or resolve hrefs.
-  const href = createHydratedValue(
-    () => access(icons)[SERVER_SCHEME],
-    () => resolveFaviconHref(access(icons)[scheme()]),
-  );
-  const returnedScheme = createHydratedValue(() => SERVER_SCHEME, scheme);
+  // scheme next to the previous href for one flush).
+  const href = () => {
+    const raw = access(icons)[scheme()];
+    return resolved() ? resolveFaviconHref(raw) : raw;
+  };
 
-  makeEventListener<{ change: MediaQueryListEvent }>(mql, "change", event => {
+  makeEventListener<{ change: MediaQueryListEvent }>(mql!, "change", event => {
     setScheme(event.matches ? "dark" : "light");
   });
 
@@ -126,5 +138,5 @@ export function createFaviconScheme(
 
   onCleanup(favicon.dispose);
 
-  return { href, scheme: returnedScheme };
+  return { href, scheme };
 }

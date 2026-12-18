@@ -105,20 +105,16 @@ export default function App() {
       expect(result.consoleMessages).toEqual([]);
       expect(result.container.querySelector<HTMLElement>("#sib")!.dataset.hydrated).toBe("yes");
       const pageCount = g.__pgCount as () => number;
-      // The server rendered no pages; the hydrating client read the same, and requested nothing
-      // during hydration.
+      // The server rendered no pages; the hydrating client read the same during hydration, then
+      // requested the browser default of one page in onSettled.
       expect(g.__pgAtHydration).toBe(0);
-      expect(pageCount()).toBe(0);
-      expect(requested).toEqual([]);
-      // In the next frame, the browser default of one page applies.
-      await frames.flush();
-      flush();
       expect(pageCount()).toBe(1);
       expect(result.container.querySelector("#count")!.textContent).toBe("1");
       expect(result.container.querySelectorAll(".pg")).toHaveLength(1);
       expect(requested).toEqual([0]);
     } finally {
       result.cleanup();
+      void frames;
       vi.unstubAllGlobals();
       delete g.__pgRequested;
       delete g.__pgCount;

@@ -70,37 +70,6 @@ describe("createBreakpoints hydration: matches.key", () => {
   });
 });
 
-// Breakpoints created outside hydration (a module-level root runs before hydrate()) already hold
-// the live state. While hydrating, reads must return the server's fallback, and the text must
-// still switch to the live state once hydration ends, though the store never changes again.
-describe("createBreakpoints hydration: created before hydrate()", () => {
-  it("renders the fallback while hydrating, then the live state", async () => {
-    matching = ["640px", "1024px"];
-    result = await renderHydrationRoundTrip(
-      `
-import { createRoot, untrack } from "solid-js";
-import { createBreakpoints } from "@solid-primitives/media";
-const matches = createRoot(() => createBreakpoints({ sm: "640px", lg: "1024px" }));
-export default function App() {
-  (globalThis as any).__breakpointKey = untrack(() => String(matches.key) + "," + matches.lg);
-  return <><b id="key">{String(matches.key)}</b><i id="lg">{String(matches.lg)}</i><p ref={el => { el.dataset.bound = "yes"; }}>after</p></>;
-}
-`,
-      import.meta.dirname,
-    );
-    expect(result.consoleMessages).toEqual([]);
-    expect(result.container.querySelector("p")?.dataset.bound).toBe("yes");
-    expect(result.html).toContain(">undefined</b>");
-    expect((globalThis as any).__breakpointKey).toBe("undefined,false");
-    // The switch is scheduled when hydration ends (a microtask after hydrate()).
-    await Promise.resolve();
-    await Promise.resolve();
-    flush();
-    expect(result.container.querySelector("#key")!.textContent).toBe("lg");
-    expect(result.container.querySelector("#lg")!.textContent).toBe("true");
-  });
-});
-
 // The live state is applied a frame after the hydration pass that created the breakpoints. A
 // reader served the fallback must switch then, even while another boundary keeps hydration in
 // progress (`holdHydration` stands in for it).

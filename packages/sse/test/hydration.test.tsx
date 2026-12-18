@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { flush, untrack } from "solid-js";
-import { expectPrimitiveHydrates } from "../../../scripts/test-utils/hydration-harness.ts";
+import {
+  expectPrimitiveHydrates,
+  renderHydrationRoundTrip,
+} from "../../../scripts/test-utils/hydration-harness.ts";
 
 // jsdom has no EventSource, so the fixtures pass a `source` factory (ignored by the server stub)
 // returning a stub handle that stays CONNECTING. `__sseSend` lets a fixture deliver a message
@@ -58,7 +61,6 @@ describe("sse hydration: values read during render", () => {
       {
         imports,
         setup: `const sse = createSSE("/events", { source, initialValue: "init" });
-  (globalThis as any).__sseSend?.("live");
   (globalThis as any).__sse = sse;
   (globalThis as any).__sseHydrating = [sse.readyState(), sse.data()];`,
         body: `<b id="v">{sse.readyState()}/{sse.data()}</b>`,
@@ -66,32 +68,46 @@ describe("sse hydration: values read during render", () => {
           const sse = take<{ readyState: () => number; data: () => string }>("__sse");
           expect(take<unknown[]>("__sseHydrating")).toEqual([2, "init"]);
           flush();
+          expect(container.querySelector("#v")!.textContent).toBe("0/init");
+          const send = take<(data: string) => void>("__sseSend");
+          send("live");
+          flush();
           expect(container.querySelector("#v")!.textContent).toBe("0/live");
           expect(untrack(sse.readyState)).toBe(0);
           expect(untrack(sse.data)).toBe("live");
-          take("__sseSend");
         },
       },
       import.meta.dirname,
     ));
 
-  it("createSSEStream stays pending while hydrating, then reads the live value", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { NotReadyError } from "solid-js";\n${imports}`,
-        setup: `const data = createSSEStream("/events", { source });
-  (globalThis as any).__sseSend?.("live");
+  it("createSSEStream stays pending while hydrating, then reads the live value", async () => {
+    const result = await renderHydrationRoundTrip(
+      `import { NotReadyError, untrack } from "solid-js";
+${imports}
+export default function App() {
+  const data = createSSEStream("/events", { source });
   (globalThis as any).__sseData = data;
   let hydrating = "value";
-  try { data(); } catch (e) { hydrating = e instanceof NotReadyError ? "pending" : "error"; }
-  (globalThis as any).__sseHydrating = hydrating;`,
-        inspect: () => {
-          const data = take<() => string>("__sseData");
-          expect(take<string>("__sseHydrating")).toBe("pending");
-          expect(untrack(data)).toBe("live");
-          take("__sseSend");
-        },
-      },
+  try { untrack(data); } catch (e) { hydrating = e instanceof NotReadyError ? "pending" : "error"; }
+  (globalThis as any).__sseHydrating = hydrating;
+  return <p id="hydration-sibling" ref={el => (el.dataset.hydrated = "yes")}>after</p>;
+}`,
       import.meta.dirname,
-    ));
+    );
+    try {
+      expect(result.consoleMessages).toEqual([]);
+      expect(
+        result.container.querySelector<HTMLElement>("#hydration-sibling")!.dataset.hydrated,
+      ).toBe("yes");
+      const data = take<() => string>("__sseData");
+      expect(take<string>("__sseHydrating")).toBe("pending");
+      const send = take<(data: string) => void>("__sseSend");
+      send("live");
+      await new Promise(resolve => setTimeout(resolve, 0));
+      flush();
+      expect(untrack(data)).toBe("live");
+    } finally {
+      result.cleanup();
+    }
+  });
 });

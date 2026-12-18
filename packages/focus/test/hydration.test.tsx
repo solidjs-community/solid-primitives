@@ -1,5 +1,4 @@
 import { afterEach, describe, it, expect } from "vitest";
-import { flush } from "solid-js";
 import {
   expectPrimitiveHydrates,
   renderHydrationRoundTrip,
@@ -89,81 +88,6 @@ describe("focus hydration: values read during render", () => {
           expect(hydrating).toBe(false);
           expect(isFocused()).toBe(true);
           expect(container.querySelector("#focused")!.textContent).toBe("true");
-        },
-      },
-      import.meta.dirname,
-    ));
-});
-
-// Primitives created outside hydration (a module-level root runs before hydrate()). Reads made
-// while hydrating must still return the server's value, and readers must switch to the live value
-// once hydration ends, even if nothing else changes (the read tracks the hydration end). Elements
-// created at module scope stand in for server-rendered ones that existed before hydration.
-describe("focus hydration: primitives created before hydration", () => {
-  it("createRovingScope's active updates its readers when hydration ends", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { createRoot, flush, untrack } from "solid-js";
-import { createRovingScope } from "@solid-primitives/focus";
-let box: HTMLElement | undefined;
-if (typeof document !== "undefined") {
-  box = document.body.appendChild(document.createElement("div"));
-  box.innerHTML = '<button id="ma">a</button><button id="mb">b</button>';
-}
-const [scope, disposeScope] = createRoot(dispose => [createRovingScope(() => box, { selector: "button" }), dispose] as const);
-flush();`,
-        setup: `(globalThis as any).__rovingHydrating = untrack(scope.active);
-  (globalThis as any).__rovingModule = { scope, disposeScope, box };`,
-        body: `<b id="active">{scope.active()?.id ?? "none"}</b>`,
-        inspect: container => {
-          const g = globalThis as any;
-          const hydrating = g.__rovingHydrating;
-          const { scope, disposeScope, box } = g.__rovingModule;
-          delete g.__rovingHydrating;
-          delete g.__rovingModule;
-          try {
-            flush();
-            expect(hydrating).toBeUndefined();
-            expect(scope.active()?.id).toBe("ma");
-            expect(container.querySelector("#active")!.textContent).toBe("ma");
-          } finally {
-            disposeScope();
-            box.remove();
-          }
-        },
-      },
-      import.meta.dirname,
-    ));
-
-  it("createFocusSignal updates its readers when hydration ends", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { createRoot, flush, untrack } from "solid-js";
-import { createFocusSignal } from "@solid-primitives/focus";
-const input = typeof document === "undefined" ? undefined : document.body.appendChild(document.createElement("input"));
-const [isFocused, disposeFocus] = createRoot(dispose => [createFocusSignal(() => input), dispose] as const);
-flush();
-input?.focus();
-flush();`,
-        setup: `(globalThis as any).__focusHydrating = untrack(isFocused);
-  (globalThis as any).__focusModule = { isFocused, disposeFocus, input };`,
-        body: `<b id="focused">{String(isFocused())}</b>`,
-        inspect: container => {
-          const g = globalThis as any;
-          const hydrating = g.__focusHydrating;
-          const { isFocused, disposeFocus, input } = g.__focusModule;
-          delete g.__focusHydrating;
-          delete g.__focusModule;
-          try {
-            flush();
-            expect(hydrating).toBe(false);
-            expect(isFocused()).toBe(true);
-            expect(container.querySelector("#focused")!.textContent).toBe("true");
-          } finally {
-            disposeFocus();
-            input.blur();
-            input.remove();
-          }
         },
       },
       import.meta.dirname,

@@ -4,4 +4,4 @@
 
 fix(idle): stop `createIdleTimer` from shifting hydration ids (#1181)
 
-`createIdleTimer` started its timer from an `onSettled` created only on the client, so every element rendered after it failed to hydrate, and an idle indicator rendered after it never updated. It now uses `onClientSettled`, which takes no hydration id.
+`createIdleTimer` created its signals and `onSettled` only on the client, shifting hydration ids of later siblings. They are now created on both sides so server and client ids stay aligned.

@@ -49,16 +49,15 @@ describe("refs hydration", () => {
       import.meta.dirname,
     ));
 
-  // The documented way to render an element property in a server-rendered app: the server's
-  // items have no `localName`, so render it only once hydration has settled.
-  it("resolveFirst's element properties render once hydration has settled", () =>
+  it("resolveFirst hydrates and exposes element properties after onSettled", () =>
     expectPrimitiveHydrates(
       {
-        imports: `import { resolveFirst } from "@solid-primitives/refs";
-import { createHydrationSettled } from "@solid-primitives/utils";`,
-        setup: `const settled = createHydrationSettled();
+        imports: `import { createSignal, onSettled } from "solid-js";
+import { resolveFirst } from "@solid-primitives/refs";`,
+        setup: `const [mounted, setMounted] = createSignal(false);
+  onSettled(() => void setMounted(true));
   const child = resolveFirst(() => <span id="c">child</span>);`,
-        body: `<b id="v">{settled() ? child()?.localName : ""}</b>{child()}`,
+        body: `<b id="v">{mounted() ? child()?.localName : ""}</b>{child()}`,
         inspect: container => {
           expect(container.querySelector("#c")).not.toBeNull();
           expect(container.querySelector("#v")!.textContent).toBe("span");

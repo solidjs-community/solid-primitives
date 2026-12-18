@@ -1,9 +1,16 @@
-import { type Accessor, createEffect, createSignal, onCleanup, untrack } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createSignal,
+  isHydrating,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
 import { access, INTERNAL_OPTIONS, type MaybeAccessor, noop } from "@solid-primitives/utils";
 import { makeFavicon } from "./favicon.ts";
-import type { FaviconController, FaviconOptions } from "./link.ts";
-import { createHydratedValue } from "./hydration.ts";
+import type { FaviconOptions } from "./link.ts";
 
 /** Loads `src` into an `Image`, resolving once it's decoded (or rejecting on error). */
 export function loadImage(src: string): Promise<HTMLImageElement> {
@@ -88,16 +95,19 @@ export function createCanvasFavicon<Value, Options extends FaviconOptions>(
   render: (href: string, value: Value, options: Options) => Promise<string>,
 ): Accessor<string> {
   if (isServer) {
+    onSettled(noop);
     return () => access(href);
   }
 
+  const hydrating = isHydrating();
+  const initialHref = untrack(() => access(href));
   // `untrack` — read outside JSX/a memo/an effect's compute phase would otherwise trip Solid's
   // `STRICT_READ_UNTRACKED` dev diagnostic.
-  const favicon = makeFavicon(
-    untrack(() => access(href)),
-    options,
+  const favicon = makeFavicon(initialHref, options);
+  const [current, setCurrent] = createSignal(
+    hydrating ? initialHref : favicon.href,
+    INTERNAL_OPTIONS,
   );
-  const [current, setCurrent] = createSignal(favicon.href, INTERNAL_OPTIONS);
 
   let requestId = 0;
   const redraw = (h: string, v: Value): void => {
@@ -120,9 +130,17 @@ export function createCanvasFavicon<Value, Options extends FaviconOptions>(
       // Client-only (the server returns above): take no hydration id (#1181).
       { transparent: true },
     );
-  } else {
+  } else if (!hydrating) {
     redraw(href, value);
   }
+
+  onSettled(() => {
+    if (!hydrating) return;
+    setCurrent(favicon.href);
+    if (typeof href !== "function" && typeof value !== "function") {
+      redraw(href, value);
+    }
+  });
 
   onCleanup(() => {
     // Invalidate any redraw still in flight first, reusing the same `requestId` guard `redraw`
@@ -132,6 +150,5 @@ export function createCanvasFavicon<Value, Options extends FaviconOptions>(
     favicon.dispose();
   });
 
-  // While hydrating, read the raw `href` the server rendered, not the resolved or drawn one.
-  return createHydratedValue(() => access(href), current);
+  return current;
 }

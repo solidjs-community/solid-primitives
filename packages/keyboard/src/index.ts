@@ -7,8 +7,30 @@ import {
   access,
   tryOnCleanup,
 } from "@solid-primitives/utils";
-import { type Accessor, createEffect, createMemo, createSignal, untrack } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createMemo,
+  createSignal,
+  isHydrating,
+  onSettled,
+  untrack,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
+
+// Per-consumer view over a shared singleton root: keeps one set of window listeners across the
+// app while giving each caller its own signal + onSettled so claiming readers see the server
+// value even when a key was already held before hydration.
+function createConsumerView<T>(useLive: () => Accessor<T>, fallback: T): Accessor<T> {
+  const hydrating = !isServer && isHydrating();
+  const [ready, setReady] = createSignal(!isServer && !hydrating, INTERNAL_OPTIONS);
+  onSettled(() => {
+    if (hydrating) setReady(true);
+  });
+  if (isServer) return () => fallback;
+  const live = useLive();
+  return () => (ready() ? live() : fallback);
+}
 
 export type ModifierKey = "Alt" | "Control" | "Meta" | "Shift";
 export type KbdKey = ModifierKey | (string & {});
@@ -174,9 +196,7 @@ function isEditableTarget(target: EventTarget | null): boolean {
  * );
  * ```
  */
-export const useKeyDownEvent: ReturnType<
-  typeof createSingletonRoot<Accessor<KeyboardEvent | null>>
-> = /*#__PURE__*/ createSingletonRoot<Accessor<KeyboardEvent | null>>(() => {
+const _useKeyDownEvent = /*#__PURE__*/ createSingletonRoot<Accessor<KeyboardEvent | null>>(() => {
   if (isServer) {
     return () => null;
   }
@@ -190,6 +210,10 @@ export const useKeyDownEvent: ReturnType<
 
   return event;
 });
+
+export const useKeyDownEvent: ReturnType<
+  typeof createSingletonRoot<Accessor<KeyboardEvent | null>>
+> = () => createConsumerView(_useKeyDownEvent, null);
 
 /**
  * Provides a signal with the list of currently held keys, ordered from least recent to most recent.
@@ -213,78 +237,81 @@ export const useKeyDownEvent: ReturnType<
  * );
  * ```
  */
-export const useKeyDownList: ReturnType<typeof createSingletonRoot<Accessor<string[]>>> =
-  /*#__PURE__*/ createSingletonRoot<Accessor<string[]>>(() => {
-    if (isServer) {
-      return () => [];
+const EMPTY_KEYS: string[] = [];
+const _useKeyDownList = /*#__PURE__*/ createSingletonRoot<Accessor<string[]>>(() => {
+  if (isServer) {
+    return () => EMPTY_KEYS;
+  }
+
+  const [pressedKeys, setPressedKeys] = createSignal<string[]>([], INTERNAL_OPTIONS);
+  const recorder = createKeyRecorder();
+  const reset = () => {
+    recorder.clear();
+    setPressedKeys([]);
+  };
+
+  makeEventListener(window, "keydown", e => {
+    // e.key may be undefined when used with <datalist> el
+    // gh issue: https://github.com/solidjs-community/solid-primitives/issues/246
+    if (e.repeat || typeof e.key !== "string" || isLockKey(e.key)) return;
+
+    const key = e.key.toUpperCase(),
+      currentKeys = pressedKeys();
+
+    if (currentKeys.includes(key)) return;
+
+    recorder.down(e, key);
+    const keys = [...currentKeys, key];
+
+    // if the modifier is pressed before we start listening
+    // we should add it to the list
+    if (
+      currentKeys.length === 0 &&
+      key !== "ALT" &&
+      key !== "CONTROL" &&
+      key !== "META" &&
+      key !== "SHIFT"
+    ) {
+      if (e.shiftKey) keys.unshift("SHIFT");
+      if (e.altKey) keys.unshift("ALT");
+      if (e.ctrlKey) keys.unshift("CONTROL");
+      if (e.metaKey) keys.unshift("META");
     }
 
-    const [pressedKeys, setPressedKeys] = createSignal<string[]>([], INTERNAL_OPTIONS);
-    const recorder = createKeyRecorder();
-    const reset = () => {
-      recorder.clear();
-      setPressedKeys([]);
-    };
-
-    makeEventListener(window, "keydown", e => {
-      // e.key may be undefined when used with <datalist> el
-      // gh issue: https://github.com/solidjs-community/solid-primitives/issues/246
-      if (e.repeat || typeof e.key !== "string" || isLockKey(e.key)) return;
-
-      const key = e.key.toUpperCase(),
-        currentKeys = pressedKeys();
-
-      if (currentKeys.includes(key)) return;
-
-      recorder.down(e, key);
-      const keys = [...currentKeys, key];
-
-      // if the modifier is pressed before we start listening
-      // we should add it to the list
-      if (
-        currentKeys.length === 0 &&
-        key !== "ALT" &&
-        key !== "CONTROL" &&
-        key !== "META" &&
-        key !== "SHIFT"
-      ) {
-        if (e.shiftKey) keys.unshift("SHIFT");
-        if (e.altKey) keys.unshift("ALT");
-        if (e.ctrlKey) keys.unshift("CONTROL");
-        if (e.metaKey) keys.unshift("META");
-      }
-
-      setPressedKeys(keys);
-    });
-
-    // Capture phase: an app handler calling stopPropagation() on keyup must not leave keys stuck.
-    makeEventListener(
-      window,
-      "keyup",
-      e => {
-        if (typeof e.key !== "string" || isLockKey(e.key)) return;
-        const key = recorder.up(e);
-        // macOS never fires keyup for other keys held down together with Meta —
-        // only Meta's own keyup arrives — so its release must clear everything,
-        // or the other keys' stale state corrupts the next press.
-        // See https://github.com/solidjs-community/solid-primitives/issues/269
-        if (isModifierStillHeld(key, e)) return;
-        if (key === "META") {
-          reset();
-        } else {
-          setPressedKeys(prev => prev.filter(_key => _key !== key));
-        }
-      },
-      { capture: true },
-    );
-
-    makeEventListener(window, "blur", reset);
-    makeEventListener(window, "contextmenu", e => {
-      e.defaultPrevented || reset();
-    });
-
-    return pressedKeys;
+    setPressedKeys(keys);
   });
+
+  // Capture phase: an app handler calling stopPropagation() on keyup must not leave keys stuck.
+  makeEventListener(
+    window,
+    "keyup",
+    e => {
+      if (typeof e.key !== "string" || isLockKey(e.key)) return;
+      const key = recorder.up(e);
+      // macOS never fires keyup for other keys held down together with Meta —
+      // only Meta's own keyup arrives — so its release must clear everything,
+      // or the other keys' stale state corrupts the next press.
+      // See https://github.com/solidjs-community/solid-primitives/issues/269
+      if (isModifierStillHeld(key, e)) return;
+      if (key === "META") {
+        reset();
+      } else {
+        setPressedKeys(prev => prev.filter(_key => _key !== key));
+      }
+    },
+    { capture: true },
+  );
+
+  makeEventListener(window, "blur", reset);
+  makeEventListener(window, "contextmenu", e => {
+    e.defaultPrevented || reset();
+  });
+
+  return pressedKeys;
+});
+
+export const useKeyDownList: ReturnType<typeof createSingletonRoot<Accessor<string[]>>> = () =>
+  createConsumerView(_useKeyDownList, EMPTY_KEYS);
 
 /**
  * Provides a signal with the currently held single key. Pressing any other key at the same time will reset the signal to `null`.
@@ -307,23 +334,26 @@ export const useKeyDownList: ReturnType<typeof createSingletonRoot<Accessor<stri
  * );
  * ```
  */
-export const useCurrentlyHeldKey: ReturnType<typeof createSingletonRoot<Accessor<string | null>>> =
-  /*#__PURE__*/ createSingletonRoot<Accessor<string | null>>(() => {
-    if (isServer) {
-      return () => null;
-    }
+const _useCurrentlyHeldKey = /*#__PURE__*/ createSingletonRoot<Accessor<string | null>>(() => {
+  if (isServer) {
+    return () => null;
+  }
 
-    const keys = useKeyDownList();
-    let prevKeys = untrack(keys);
+  const keys = _useKeyDownList();
+  let prevKeys = untrack(keys);
 
-    return createMemo(() => {
-      const _keys = keys();
-      const prev = prevKeys;
-      prevKeys = _keys;
-      if (prev.length === 0 && _keys.length === 1) return _keys[0]!;
-      return null;
-    });
+  return createMemo(() => {
+    const _keys = keys();
+    const prev = prevKeys;
+    prevKeys = _keys;
+    if (prev.length === 0 && _keys.length === 1) return _keys[0]!;
+    return null;
   });
+});
+
+export const useCurrentlyHeldKey: ReturnType<
+  typeof createSingletonRoot<Accessor<string | null>>
+> = () => createConsumerView(_useCurrentlyHeldKey, null);
 
 /**
  * Provides a signal with a sequence of currently held keys, as they were pressed down and up.
@@ -347,21 +377,25 @@ export const useCurrentlyHeldKey: ReturnType<typeof createSingletonRoot<Accessor
  * );
  * ```
  */
-export const useKeyDownSequence: ReturnType<typeof createSingletonRoot<Accessor<string[][]>>> =
-  /*#__PURE__*/ createSingletonRoot<Accessor<string[][]>>(() => {
-    if (isServer) {
-      return () => [];
-    }
+const EMPTY_SEQUENCE: string[][] = [];
+const _useKeyDownSequence = /*#__PURE__*/ createSingletonRoot<Accessor<string[][]>>(() => {
+  if (isServer) {
+    return () => EMPTY_SEQUENCE;
+  }
 
-    const keys = useKeyDownList();
+  const keys = _useKeyDownList();
 
-    // createMemo's second arg is options (not initialValue). The prev
-    // parameter starts as undefined; handle it with a fallback.
-    return createMemo((prev: string[][] | undefined) => {
-      if (keys().length === 0) return [];
-      return [...(prev ?? []), keys()];
-    });
+  // createMemo's second arg is options (not initialValue). The prev
+  // parameter starts as undefined; handle it with a fallback.
+  return createMemo((prev: string[][] | undefined) => {
+    if (keys().length === 0) return [];
+    return [...(prev ?? []), keys()];
   });
+});
+
+export const useKeyDownSequence: ReturnType<
+  typeof createSingletonRoot<Accessor<string[][]>>
+> = () => createConsumerView(_useKeyDownSequence, EMPTY_SEQUENCE);
 
 /**
  * Provides a `boolean` signal indicating if provided {@link key} is currently being held down.
@@ -390,13 +424,13 @@ export function createKeyHold(
   key: KbdKey,
   options: { preventDefault?: boolean } = {},
 ): Accessor<boolean> {
+  const heldKey = useCurrentlyHeldKey();
   if (isServer) {
     return () => false;
   }
 
   key = key.toUpperCase();
   const { preventDefault = true } = options;
-  const heldKey = useCurrentlyHeldKey();
 
   if (preventDefault) {
     // Use a direct event listener for synchronous preventDefault — signal reads in event
@@ -409,9 +443,7 @@ export function createKeyHold(
   }
 
   // Transparent: a plain memo would take a hydration id the server stub never took, shifting the
-  // ids of every later element (#1181). It reads the live key state, as before #1181: a key held
-  // after hydration starts reaches claiming readers as Solid's snapshot of the server-time state,
-  // and replays to them afterwards. A key already held before hydrate() isn't covered (#1199).
+  // ids of every later element (#1181).
   return createMemo(() => heldKey() === key, { transparent: true });
 }
 

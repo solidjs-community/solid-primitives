@@ -67,7 +67,7 @@ function createCameras(): Accessor<MediaDeviceInfo[]>;
 
 All four primitives:
 
-- Are SSR-safe — return an empty array on the server. While a reader claims server-rendered DOM it gets that empty array, then the enumerated devices once its own claim is over; readers that are already interactive see the live list while other streamed boundaries are still hydrating. A list enumerated before hydration (e.g. created in a module-level `createRoot`) that never changes again reaches a reader that claimed with the empty array once the page's hydration ends.
+- Are SSR-safe — return an empty array on the server.
 - Require no arguments.
 - Subscribe to [`devicechange`](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/devicechange_event) events and clean up automatically via `onCleanup`.
 

@@ -1,26 +1,13 @@
-import {
-  renderHydrationRoundTrip,
-  expectPrimitiveHydrates,
-} from "../../../scripts/test-utils/hydration-harness.ts";
+import { renderHydrationRoundTrip } from "../../../scripts/test-utils/hydration-harness.ts";
 import { stubAnimationFrames } from "../../../scripts/test-utils/animation-frames.ts";
 import { afterEach, describe, test, expect, assert, vi } from "vitest";
-import {
-  createEffect,
-  createRenderEffect,
-  createRoot,
-  createSignal,
-  createStore,
-  flush,
-  onSettled,
-} from "solid-js";
+import { createEffect, createRoot, createSignal, createStore, flush } from "solid-js";
 import {
   handleDiffArray,
   arrayEquals,
   asArray,
   createHydratableSignal,
   afterHydration,
-  onClientSettled,
-  createHydrationSettled,
   createServerSafeSignal,
   wrapSetter,
   globalRegistry,
@@ -390,155 +377,5 @@ describe("asArray", () => {
   test("returns an empty array for undefined and null", () => {
     expect(asArray(undefined)).toEqual([]);
     expect(asArray(null)).toEqual([]);
-  });
-});
-
-describe("onClientSettled", () => {
-  test("runs once after the flush settles, and its cleanup runs on dispose", () => {
-    const [count, setCount] = createSignal(0);
-    const calls: string[] = [];
-    const dispose = createRoot(dispose => {
-      onClientSettled(() => {
-        calls.push(`run ${count()}`);
-        return () => calls.push("cleanup");
-      });
-      return dispose;
-    });
-    expect(calls).toEqual([]);
-    flush();
-    expect(calls).toEqual(["run 0"]);
-    // reads inside fn are not tracked: it runs once, like onSettled
-    setCount(1);
-    flush();
-    expect(calls).toEqual(["run 0"]);
-    dispose();
-    expect(calls).toEqual(["run 0", "cleanup"]);
-  });
-
-  test("runs at the same point in the flush as onSettled", () => {
-    const order = (settle: (fn: () => void) => void) => {
-      const log: string[] = [];
-      const dispose = createRoot(dispose => {
-        createEffect(
-          () => undefined,
-          () => {
-            log.push("A");
-          },
-        );
-        settle(() => {
-          log.push("settled");
-        });
-        createEffect(
-          () => undefined,
-          () => {
-            log.push("B");
-          },
-        );
-        createRenderEffect(
-          () => undefined,
-          () => {
-            log.push("R");
-          },
-        );
-        return dispose;
-      });
-      flush();
-      dispose();
-      return log;
-    };
-    expect(order(onClientSettled)).toEqual(order(onSettled));
-  });
-
-  test("runs without an owner", () => {
-    const fn = vi.fn();
-    onClientSettled(fn);
-    flush();
-    expect(fn).toHaveBeenCalledTimes(1);
-  });
-
-  test("takes no hydration id, so later siblings still hydrate", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { createSignal } from "solid-js";
-import { onClientSettled } from "@solid-primitives/utils";`,
-        setup: `const [settled, setSettled] = createSignal(false);
-  onClientSettled(() => {
-    setSettled(true);
-  });`,
-        body: `<b id="settled">{String(settled())}</b>`,
-        inspect: container => expect(container.querySelector("#settled")!.textContent).toBe("true"),
-      },
-      import.meta.dirname,
-    ));
-});
-
-describe("createHydrationSettled", () => {
-  test("is always true outside hydration", () => {
-    createRoot(dispose => {
-      expect(createHydrationSettled()()).toBe(true);
-      dispose();
-    });
-    expect(createHydrationSettled()()).toBe(true);
-  });
-
-  const imports = `import { untrack } from "solid-js";
-import { isServer } from "@solidjs/web";
-import { createHydrationSettled } from "@solid-primitives/utils";`;
-  // Used as documented: on the client path only, so the server renders "server". Records the value
-  // read while the component is created (i.e. while claiming the server's DOM) and exposes the
-  // accessor so the test can check it settles.
-  const setup = `const settled = isServer ? () => false : createHydrationSettled();
-  ((globalThis as any).__settledReads ??= []).push(untrack(settled));
-  if (!isServer) (globalThis as any).__settled = settled;`;
-  const body = `<b id="value">{settled() ? "client" : "server"}</b>`;
-
-  test("is false while hydrating, then flips once hydration ends", async () => {
-    (globalThis as any).__settledReads = [];
-    await expectPrimitiveHydrates(
-      {
-        imports,
-        setup,
-        body,
-        inspect: container => {
-          // The read made while claiming the server's DOM matched the server...
-          expect((globalThis as any).__settledReads).toEqual([false]);
-          // ...and the accessor flipped once hydration ended, updating the server's text.
-          expect((globalThis as any).__settled()).toBe(true);
-          expect(container.querySelector("#value")!.textContent).toBe("client");
-        },
-      },
-      import.meta.dirname,
-    );
-    delete (globalThis as any).__settledReads;
-    delete (globalThis as any).__settled;
-  });
-
-  test("inside a streamed <Loading> boundary", async () => {
-    (globalThis as any).__settledReads = [];
-    await expectPrimitiveHydrates(
-      {
-        imports: `import { Loading, createMemo } from "solid-js";\n${imports}`,
-        setup: `const data = createMemo(async () => {
-    await new Promise(r => setTimeout(r, 10));
-    return "loaded";
-  });
-  function Inner() {
-    ${setup}
-    return ${body};
-  }`,
-        body: `<Loading fallback={<i id="fallback">loading</i>}><span id="data">{data()}</span><Inner /></Loading>`,
-        options: { stream: true },
-        inspect: container => {
-          expect((globalThis as any).__settledReads).toEqual([false]);
-          expect((globalThis as any).__settled()).toBe(true);
-          expect(container.querySelector("#fallback")).toBeNull();
-          expect(container.querySelector("#data")!.textContent).toBe("loaded");
-          expect(container.querySelector("#value")!.textContent).toBe("client");
-        },
-      },
-      import.meta.dirname,
-    );
-    delete (globalThis as any).__settledReads;
-    delete (globalThis as any).__settled;
   });
 });

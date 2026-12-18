@@ -99,38 +99,6 @@ export default function App() {
       import.meta.dirname,
     ));
 
-  // A timer created outside hydration (a module-level root runs before hydrate()) is already
-  // running. Reads made while hydrating must still return the server's idle state, and readers
-  // must switch to the live state once hydration ends, even if the timer doesn't change again.
-  it("createPausableTimer created before hydration updates its readers when hydration ends", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { createRoot, flush, untrack } from "solid-js";
-${imports}
-const [shared, disposeShared] = createRoot(dispose => [createPausableTimer(() => {}, 5000), dispose] as const);
-flush();`,
-        setup: `(globalThis as any).__timerShared = {
-    shared,
-    disposeShared,
-    hydrating: untrack(shared.isActive),
-  };`,
-        body: `<b id="active">{String(shared.isActive())}</b>`,
-        inspect: container => {
-          const { shared, disposeShared, hydrating } = (globalThis as any).__timerShared;
-          delete (globalThis as any).__timerShared;
-          try {
-            flush();
-            expect(hydrating).toBe(false);
-            expect(shared.isActive()).toBe(true);
-            expect(container.querySelector("#active")!.textContent).toBe("true");
-          } finally {
-            disposeShared();
-          }
-        },
-      },
-      import.meta.dirname,
-    ));
-
   it("createPausableTimer with autoStart: false matches the server and starts on demand", () =>
     expectPrimitiveHydrates(
       {
@@ -154,4 +122,47 @@ flush();`,
       },
       import.meta.dirname,
     ));
+
+  // If the tab is hidden during hydration, the timer claims the server's idle state (`false`,
+  // `false`), starts and immediately pauses on settle (`false`, `true`), and resumes once the
+  // document becomes visible again.
+  it("createPausableTimer with pauseWhenHidden pauses on settle when hidden and resumes on visible", async () => {
+    const originalVisibility = Object.getOwnPropertyDescriptor(document, "visibilityState");
+    let state: DocumentVisibilityState = "hidden";
+    Object.defineProperty(document, "visibilityState", {
+      configurable: true,
+      get: () => state,
+    });
+    try {
+      await expectPrimitiveHydrates(
+        {
+          imports: `import { untrack } from "solid-js";\n${imports}`,
+          setup: `const timer = createPausableTimer(() => {}, 5000, { pauseWhenHidden: true });
+  (globalThis as any).__hiddenTimer = {
+    timer,
+    hydrating: [untrack(timer.isActive), untrack(timer.isPaused)],
+  };`,
+          body: `<b id="active">{String(timer.isActive())}</b><b id="paused">{String(timer.isPaused())}</b>`,
+          inspect: container => {
+            const { timer, hydrating } = (globalThis as any).__hiddenTimer;
+            delete (globalThis as any).__hiddenTimer;
+            expect(hydrating).toEqual([false, false]);
+            expect(container.querySelector("#active")!.textContent).toBe("false");
+            expect(container.querySelector("#paused")!.textContent).toBe("true");
+            state = "visible";
+            document.dispatchEvent(new Event("visibilitychange"));
+            flush();
+            expect(container.querySelector("#active")!.textContent).toBe("true");
+            expect(container.querySelector("#paused")!.textContent).toBe("false");
+            timer.stop();
+          },
+        },
+        import.meta.dirname,
+      );
+    } finally {
+      if (originalVisibility)
+        Object.defineProperty(document, "visibilityState", originalVisibility);
+      else delete (document as any).visibilityState;
+    }
+  });
 });

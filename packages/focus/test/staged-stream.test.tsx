@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { flush } from "solid-js";
+import { affects, createRoot, flush } from "solid-js";
+import { createFocusSignal, createRovingScope } from "../src/index.ts";
 import {
   expectInvariant,
   runReaderScenario,
@@ -184,5 +185,78 @@ export default function App() {
     } finally {
       stream.cleanup();
     }
+  });
+
+  // Structural branching: <Show when={isFocused()}> hydrates cleanly across shell and streamed
+  // boundaries, preserving sibling server DOM and toggling on focus/blur.
+  it("<Show when={isFocused()}> hydrates cleanly across shell and streamed boundaries", async () => {
+    const stream = await renderStagedStream(
+      `import { createMemo, Loading, Show } from "solid-js";
+${focusModule}
+const wait = (ms: number, v: string) => new Promise<string>(r => setTimeout(() => r(v), ms));
+const g = globalThis as any;
+g.__sibs = {};
+function Indicator(props: { id: string; focused: () => boolean }) {
+  return (
+    <section id={props.id}>
+      <Show when={props.focused()} fallback={<i class="status">blurred</i>}>
+        <b class="status">focused</b>
+      </Show>
+      <p id={"sib-" + props.id} ref={el => (g.__sibs[props.id] = el)}>after</p>
+    </section>
+  );
+}
+export default function App() {
+  const focused = createFocusSignal(() => input);
+  const a = createMemo(async () => wait(30, "A"));
+  const b = createMemo(async () => wait(300, "B"));
+  return (
+    <div>
+      <Indicator id="shell" focused={focused} />
+      <Loading fallback={<i>a…</i>}><i>{a()}</i><Indicator id="a" focused={focused} /></Loading>
+      <Loading fallback={<i>b…</i>}><i>{b()}</i><Indicator id="b" focused={focused} /></Loading>
+    </div>
+  );
+}`,
+      import.meta.dirname,
+    );
+    const g = globalThis as any;
+    expect(stream.chunks.length).toBe(4);
+    await stream.hydrateShell();
+    try {
+      const shellSib = document.getElementById("sib-shell");
+      expect(g.__sibs.shell).toBe(shellSib);
+      expect(stream.container.querySelector("#shell .status")!.textContent).toBe("blurred");
+      focusInput();
+      expect(stream.container.querySelector("#shell .status")!.textContent).toBe("focused");
+
+      for (const name of ["a", "b"] as const) {
+        let serverSib: Element | null = null;
+        await stream.deliver(() => (serverSib = document.getElementById(`sib-${name}`)));
+        flush();
+        expect(g.__sibs[name]).toBe(serverSib);
+        expect(stream.container.querySelector(`#${name} .status`)!.textContent).toBe("focused");
+      }
+
+      document.getElementById("focus-probe")!.blur();
+      flush();
+      expect(stream.container.querySelector("#shell .status")!.textContent).toBe("blurred");
+      expect(stream.container.querySelector("#a .status")!.textContent).toBe("blurred");
+      expect(stream.container.querySelector("#b .status")!.textContent).toBe("blurred");
+      expect(stream.consoleMessages).toEqual([]);
+    } finally {
+      delete g.__sibs;
+      stream.cleanup();
+    }
+  });
+
+  it("createFocusSignal and createRovingScope().active are real Solid sources accepted by affects()", () => {
+    createRoot(dispose => {
+      const focused = createFocusSignal(() => undefined);
+      const scope = createRovingScope(() => undefined);
+      expect(() => affects(focused)).not.toThrow();
+      expect(() => affects(scope.active)).not.toThrow();
+      dispose();
+    });
   });
 });

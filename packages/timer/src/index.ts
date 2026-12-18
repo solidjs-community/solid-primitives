@@ -1,6 +1,7 @@
 import {
   createSignal,
   onCleanup,
+  onSettled,
   createEffect,
   untrack,
   isHydrating,
@@ -13,7 +14,6 @@ import {
  * @module
  */
 import { isServer } from "@solidjs/web";
-import { createHydrationEndTracker } from "@solid-primitives/utils";
 
 /** A delay in milliseconds, or an {@link Accessor} of one, `false` to disable the timer. */
 export type TimeoutSource = number | Accessor<number | false>;
@@ -414,12 +414,14 @@ export const createPausableTimer = (
   options: PausableTimerOptions = {},
 ): ReactivePausableTimer => {
   const read = typeof delay === "function" ? delay : () => delay;
+  const hydrating = !isServer && isHydrating();
   const [version, setVersion] = createSignal(0, { ownedWrite: true });
   const bump = () => void setVersion(v => v + 1);
   const timer = makePausableTimer(() => {
     untrack(fn);
     bump();
   }, untrack(read));
+  const initialRemaining = timer.remaining();
 
   const wrap =
     <A extends unknown[]>(f: (...args: A) => void) =>
@@ -442,6 +444,7 @@ export const createPausableTimer = (
   });
 
   if (isServer) {
+    onSettled(noop);
     return {
       start: noop,
       pause: noop,
@@ -449,30 +452,11 @@ export const createPausableTimer = (
       stop: noop,
       clear: noop,
       reset: noop,
-      remaining: () => timer.remaining(),
+      remaining: () => initialRemaining,
       isActive: () => false,
       isPaused: () => false,
     };
   }
-
-  // The server's timer never starts: it rendered "inactive" with the full delay remaining. The
-  // client's starts below, so a read made while hydrating returns the server's state (Solid
-  // doesn't patch server-rendered text that differs while hydrating).
-  const trackHydrationEnd = createHydrationEndTracker();
-  const serverRemaining = timer.remaining();
-  const track =
-    <T>(f: () => T, serverValue: T): Accessor<T> =>
-    () => {
-      // The live state is read before the branch, so a reader served the server's state also
-      // tracks the timer and re-runs on its next start, pause, resume or reset.
-      version();
-      const live = f();
-      if (!isHydrating()) return live;
-      // Re-runs the reader when hydration ends even if the timer doesn't change again (e.g. a
-      // timer created outside hydration, in a module-level root).
-      trackHydrationEnd();
-      return serverValue;
-    };
 
   onCleanup(timer.stop);
   if (typeof delay === "function") {
@@ -487,6 +471,7 @@ export const createPausableTimer = (
     );
   }
 
+  let startAuto: VoidFunction | undefined;
   if (options.pauseWhenHidden && typeof document !== "undefined") {
     const sync = () => {
       if (document.visibilityState === "hidden") {
@@ -504,12 +489,33 @@ export const createPausableTimer = (
     document.addEventListener("visibilitychange", sync);
     onCleanup(() => document.removeEventListener("visibilitychange", sync));
     if (options.autoStart !== false) {
-      timer.start();
-      sync();
+      startAuto = () => {
+        timer.start();
+        sync();
+      };
     }
   } else if (options.autoStart !== false) {
-    timer.start();
+    startAuto = () => {
+      timer.start();
+    };
   }
+
+  // Outside hydration, start synchronously so immediate reads see the live state.
+  // While hydrating, keep the timer idle until onSettled so claiming readers match the server
+  // (and late streamed boundaries see Solid's version === 0 snapshot until they replay).
+  if (!hydrating) startAuto?.();
+  onSettled(() => {
+    if (!hydrating || !startAuto) return;
+    startAuto();
+    bump();
+  });
+
+  const track =
+    <T>(f: () => T, serverValue: T): Accessor<T> =>
+    () => {
+      const v = version();
+      return hydrating && v === 0 ? serverValue : f();
+    };
 
   return {
     start,
@@ -518,7 +524,7 @@ export const createPausableTimer = (
     stop,
     clear: stop,
     reset: wrap(timer.reset),
-    remaining: track(timer.remaining, serverRemaining),
+    remaining: track(timer.remaining, initialRemaining),
     isActive: track(timer.isActive, false),
     isPaused: track(timer.isPaused, false),
   };

@@ -441,7 +441,6 @@ scope.focusLast();
 - Nested scopes are independent. An item belongs to the closest scope container above it, and outer scopes release the items of inner scopes (and re-adopt them when the inner scope is disposed).
 - Arrow/Home/End are ignored inside text fields, with modifier keys held, and for events that were already `preventDefault`ed. Original `tabindex` attributes are restored on `dispose()` / cleanup.
 - `makeRovingScope` returns the scope including `dispose()`; use it when you manage the lifetime yourself. On the server both are inert.
-- While hydrating a server-rendered page, `createRovingScope`'s `active()` reads `undefined` in the markup being hydrated, as on the server, and reports the active item once that markup has hydrated. Parts of the page that are already interactive see the active item while streamed `<Loading>` boundaries are still pending.
 
 ### Difference to `createFocusGroup`
 
@@ -524,8 +523,6 @@ render(() => <Demo />, document.getElementById("app")!);
 ## `createFocusSignal`
 
 `createFocusSignal` returns a boolean signal that tracks whether an element is focused.
-
-On the server it reads `false`. While hydrating, the markup being hydrated reads `false` (even if the element already has focus) and switches to the live state once it has hydrated. Parts of the page that are already interactive read the live state while streamed `<Loading>` boundaries are still pending.
 
 ```tsx repl
 import { render } from "@solidjs/web";

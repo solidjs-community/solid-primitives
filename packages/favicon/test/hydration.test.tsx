@@ -182,46 +182,6 @@ describe("favicon hydration: values read during render", () => {
   );
 });
 
-// A primitive created outside hydration (a module-level root runs before hydrate()). Reads made
-// while hydrating must still return the server's value, and readers must switch to the client's
-// own value once hydration ends, even when that value never changes afterwards.
-describe("favicon hydration: created outside hydration", () => {
-  it("createFavicon in a module-level root switches to the resolved href", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { createRoot } from "solid-js";
-${imports}
-const href = createRoot(() => createFavicon("/module.svg"));`,
-        setup: ``,
-        body: `<b id="href">{href()}</b>`,
-        inspect: container => {
-          flush();
-          expect(container.querySelector("#href")!.textContent).toBe(resolved("/module.svg"));
-        },
-      },
-      import.meta.dirname,
-    ));
-
-  it("createFaviconScheme in a module-level root switches to the client's scheme", () => {
-    setPrefersColorScheme("dark");
-    return expectPrimitiveHydrates(
-      {
-        imports: `import { createRoot } from "solid-js";
-${imports}
-const favicon = createRoot(() => createFaviconScheme({ light: "/ml.svg", dark: "/md.svg" }));`,
-        setup: ``,
-        body: `<b id="scheme">{favicon.scheme()}</b><i id="href">{favicon.href()}</i>`,
-        inspect: container => {
-          flush();
-          expect(container.querySelector("#scheme")!.textContent).toBe("dark");
-          expect(container.querySelector("#href")!.textContent).toBe(resolved("/md.svg"));
-        },
-      },
-      import.meta.dirname,
-    );
-  });
-});
-
 // `holdHydration` keeps the page's hydration in progress, as a pending streamed boundary does.
 // The reader claims the server DOM with the server's frame and `false` (covered by "values read
 // during render" above), but once its own claim is over it is interactive: it must show the

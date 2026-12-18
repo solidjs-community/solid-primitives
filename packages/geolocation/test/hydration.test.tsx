@@ -114,12 +114,10 @@ describe("geolocation hydration: values read during render", () => {
       import.meta.dirname,
     ));
 
-  // A streamed <Loading> boundary can still be hydrating after the first fix arrives. Until
-  // hydration settles every read must return what the server rendered: the seed, `null`/`false`
-  // without one, and no error. `holdHydration` keeps hydration in progress, as a pending boundary
-  // does. Never leave hydration held for the rest of the worker (isolate: false).
+  // An interactive reader stays live when a GPS fix arrives even while another boundary keeps
+  // hydration in progress (`holdHydration` stands in for a pending streamed boundary).
   const held =
-    (setup: string, body: string, during: string, after: string, fix = () => deliverFix(20, 10)) =>
+    (setup: string, body: string, after: string, fix = () => deliverFix(20, 10)) =>
     async () => {
       try {
         await expectPrimitiveHydrates(
@@ -130,7 +128,7 @@ describe("geolocation hydration: values read during render", () => {
             body,
             inspect: container => {
               fix();
-              expect(container.querySelector("#value")!.textContent).toBe(during);
+              expect(container.querySelector("#value")!.textContent).toBe(after);
               (globalThis as any).__releaseHydration();
               delete (globalThis as any).__releaseHydration;
               flush();
@@ -146,21 +144,19 @@ describe("geolocation hydration: values read during render", () => {
     };
 
   it(
-    "a seeded watcher keeps the seed while hydration is held, even after a fix",
+    "a seeded watcher updates an interactive reader while another boundary is pending",
     held(
       `const { location } = createGeolocationWatcher(true, {}, ${seed});`,
       `<b id="value">{location().latitude}</b>`,
-      "10",
       "20",
     ),
   );
 
   it(
-    "a watcher's error stays null while hydration is held",
+    "a watcher's error updates an interactive reader while another boundary is pending",
     held(
       `const { error } = createGeolocationWatcher(true, {}, ${seed});`,
       `<b id="value">{String(error()?.code ?? null)}</b>`,
-      "null",
       "1",
       () => {
         for (const cb of errorWatchers.splice(0)) cb({ code: 1, message: "denied" } as any);
@@ -170,22 +166,20 @@ describe("geolocation hydration: values read during render", () => {
   );
 
   it(
-    "createDistance keeps null while hydration is held, even after a fix",
+    "createDistance updates an interactive reader while another boundary is pending",
     held(
       `const distance = createDistance(${target});`,
       `<b id="value">{String(distance())}</b>`,
-      "null",
       "0",
       () => deliverFix(10, 10),
     ),
   );
 
   it(
-    "a seeded createWithinRadius keeps the seed's answer while hydration is held",
+    "a seeded createWithinRadius updates an interactive reader while another boundary is pending",
     held(
       `const nearby = createWithinRadius(${target}, 500, { initialLocation: ${seed} });`,
       `<b id="value">{String(nearby())}</b>`,
-      "true",
       "false",
     ),
   );

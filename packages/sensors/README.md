@@ -82,7 +82,7 @@ function createAccelerometer(
 type AccelerometerReading = DeviceMotionEventAcceleration | null;
 ```
 
-**SSR:** Returns `() => undefined` on the server — no event listeners are attached. That's also the client's value until the first motion event, so a server-rendered reading hydrates as-is.
+**SSR:** Returns `() => undefined` on the server — no event listeners are attached.
 
 ## Gyroscope
 
@@ -373,7 +373,7 @@ function BatteryIndicator() {
 function createBattery(): Accessor<BatteryReading | undefined>;
 ```
 
-**SSR:** Returns `() => undefined`, the same value the client reads until the Battery Status API resolves, so a server-rendered reading hydrates as-is.
+**SSR:** Returns `() => undefined`.
 
 ## Throttling
 

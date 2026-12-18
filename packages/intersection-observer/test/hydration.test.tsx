@@ -1,5 +1,5 @@
 import { describe, it, beforeAll, afterAll, expect } from "vitest";
-import { flush, NotReadyError } from "solid-js";
+import { flush } from "solid-js";
 import { expectPrimitiveHydrates } from "../../../scripts/test-utils/hydration-harness.ts";
 
 // jsdom has no IntersectionObserver. Install a recording stub (so tests can fire it after
@@ -112,12 +112,10 @@ describe("intersection-observer hydration: values read during render", () => {
           const isVisible = (globalThis as any).__ioIsVisible as (el: Element) => boolean;
           delete (globalThis as any).__ioIsVisible;
 
-          // An element first read after hydration suspends, as in a client-only app.
-          const other = document.createElement("div");
-          expect(() => isVisible(other)).toThrow(NotReadyError);
-
           // Another element's report re-runs the hydrated reader; it must keep the server's value
           // rather than flip to pending (and swap in the fallback).
+          const other = document.createElement("div");
+          expect(isVisible(other)).toBe(false);
           observers.at(-1)!.callback([{ target: other, isIntersecting: true } as any], {} as any);
           flush();
           expect(container.querySelector("#fallback")).toBeNull();
@@ -177,35 +175,8 @@ describe("intersection-observer hydration: values read during render", () => {
     expect(errors).toEqual([]);
   });
 
-  // Created while hydrating but not read until afterwards: nothing was rendered from it, so it
-  // suspends like in a client-only app instead of reporting the server's value forever.
-  it("createVisibilityObserver first read after hydration suspends", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { createSignal } from "solid-js";\n${imports}`,
-        setup: `const [el, setEl] = createSignal<HTMLDivElement>();
-  (globalThis as any).__ioVisible = createVisibilityObserver(el);
-  (globalThis as any).__ioIsVisible = createIntersectionObserver(() => (el() ? [el()!] : []))[1];`,
-        body: `<div id="target" ref={setEl}>target</div>`,
-        inspect: container => {
-          const target = container.querySelector("#target")!;
-          const visible = (globalThis as any).__ioVisible as () => boolean;
-          const isVisible = (globalThis as any).__ioIsVisible as (el: Element) => boolean;
-          delete (globalThis as any).__ioVisible;
-          delete (globalThis as any).__ioIsVisible;
-          expect(() => visible()).toThrow(NotReadyError);
-          expect(() => isVisible(target)).toThrow(NotReadyError);
-          reportAllVisible();
-          expect(visible()).toBe(true);
-          expect(isVisible(target)).toBe(true);
-        },
-      },
-      import.meta.dirname,
-    ));
-
-  // A streamed <Loading> boundary can still be hydrating after the observer first reports. Until
-  // hydration settles, reads must keep returning the server's `false`, then switch to the live
-  // value. `holdHydration` keeps hydration in progress, as a pending boundary does.
+  // An interactive reader updates as soon as the observer reports, even while another boundary
+  // keeps hydration in progress (`holdHydration` stands in for a pending streamed boundary).
   const held = (fixture: { imports: string; setup: string; body: string }) => async () => {
     try {
       await expectPrimitiveHydrates(
@@ -216,7 +187,7 @@ describe("intersection-observer hydration: values read during render", () => {
           body: fixture.body,
           inspect: container => {
             reportAllVisible();
-            expect(container.querySelector("#value")!.textContent).toBe("hidden");
+            expect(container.querySelector("#value")!.textContent).toBe("visible");
             (globalThis as any).__releaseHydration();
             delete (globalThis as any).__releaseHydration;
             flush();
@@ -233,7 +204,7 @@ describe("intersection-observer hydration: values read during render", () => {
   };
 
   it(
-    "isVisible keeps the server's value until hydration settles, even once reported",
+    "isVisible updates an interactive reader while another boundary is pending",
     held({
       imports,
       setup: `const [els, setEls] = createSignal<Element[]>([]);
@@ -245,7 +216,7 @@ describe("intersection-observer hydration: values read during render", () => {
   );
 
   it(
-    "createVisibilityObserver keeps the server's value until hydration settles, even once reported",
+    "createVisibilityObserver updates an interactive reader while another boundary is pending",
     held({
       imports,
       setup: `const [el, setEl] = createSignal<HTMLDivElement>();
@@ -253,99 +224,5 @@ describe("intersection-observer hydration: values read during render", () => {
       body: `<div ref={setEl}>target</div>
       <Show when={visible()} fallback={<b id="value">hidden</b>}><b id="value">visible</b></Show>`,
     }),
-  );
-
-  // An observer created outside hydration (a module-level root runs before hydrate()) has no
-  // hydration to wait for, so its `createHydrationSettled()` is always true. Reads made while
-  // hydrating must still return the server's `false`, then update on the observer's report.
-  const moduleLevel = (moduleCode: string, body: string) => () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { Loading, Show, createRoot, createSignal } from "solid-js";
-${imports}
-${moduleCode}`,
-        setup: ``,
-        body: `${body}`,
-        inspect: container => {
-          expect(container.querySelector("#fallback")).toBeNull();
-          expect(container.querySelector("#value")!.textContent).toBe("hidden");
-          reportAllVisible();
-          expect(container.querySelector("#value")!.textContent).toBe("visible");
-        },
-      },
-      import.meta.dirname,
-    );
-
-  it(
-    "isVisible of an observer created before hydration reads false while hydrating",
-    moduleLevel(
-      `const [els, setEls] = createSignal<Element[]>([]);
-const [, isVisible] = createRoot(() => createIntersectionObserver(els));
-let el: HTMLDivElement | undefined;`,
-      `<div ref={e => { el = e; setEls([e]); }}>target</div>
-      <Loading fallback={<i id="fallback">loading</i>}>
-        <Show when={!!el && isVisible(el)} fallback={<b id="value">hidden</b>}><b id="value">visible</b></Show>
-      </Loading>`,
-    ),
-  );
-
-  it(
-    "createVisibilityObserver created before hydration reads false while hydrating",
-    moduleLevel(
-      `const [el, setEl] = createSignal<HTMLDivElement>();
-const visible = createRoot(() => createVisibilityObserver(el));`,
-      `<div ref={setEl}>target</div>
-      <Loading fallback={<i id="fallback">loading</i>}>
-        <Show when={visible()} fallback={<b id="value">hidden</b>}><b id="value">visible</b></Show>
-      </Loading>`,
-    ),
-  );
-
-  // Such an observer may already have reported before hydrate() (it watches an element that existed
-  // first), with no later report. Its readers must still switch to the live value once hydration
-  // ends. A detached element stands in for the server-rendered one the module observes.
-  const reportedBeforeHydration = (moduleCode: string, body: string) => async () => {
-    (globalThis as any).__ioReport = (el: Element) => {
-      observers.at(-1)!.callback([{ target: el, isIntersecting: true } as any], {} as any);
-    };
-    try {
-      await expectPrimitiveHydrates(
-        {
-          imports: `import { Show, createRoot, flush } from "solid-js";
-${imports}
-const probe = typeof document === "undefined" ? undefined : document.createElement("div");
-${moduleCode}
-flush();
-if (probe) (globalThis as any).__ioReport?.(probe);
-flush();`,
-          setup: ``,
-          body,
-          inspect: container => {
-            // No further reports: hydration ending alone must update the reader.
-            flush();
-            expect(container.querySelector("#value")!.textContent).toBe("visible");
-          },
-        },
-        import.meta.dirname,
-      );
-    } finally {
-      delete (globalThis as any).__ioReport;
-    }
-  };
-
-  it(
-    "isVisible of an observer that reported before hydration updates when hydration ends",
-    reportedBeforeHydration(
-      `const [, isVisible] = createRoot(() => createIntersectionObserver(() => (probe ? [probe] : [])));`,
-      `<Show when={!!probe && isVisible(probe)} fallback={<b id="value">hidden</b>}><b id="value">visible</b></Show>`,
-    ),
-  );
-
-  it(
-    "createVisibilityObserver that reported before hydration updates when hydration ends",
-    reportedBeforeHydration(
-      `const visible = createRoot(() => createVisibilityObserver(() => probe));`,
-      `<Show when={visible()} fallback={<b id="value">hidden</b>}><b id="value">visible</b></Show>`,
-    ),
   );
 });

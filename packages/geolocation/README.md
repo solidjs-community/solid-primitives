@@ -260,7 +260,7 @@ const { location } = createGeolocationWatcher(true, undefined, data()?.ipCoords)
 When a seed is provided:
 
 - **Server** — `location()` / `distance()` / `within()` return values derived from the seed instead of throwing or returning `null`/`false`.
-- **Client** — the seed is the starting value; the GPS watcher overwrites it as soon as the first fix arrives. No `<Loading>` suspension occurs if the seed is present. While a server-rendered page is still hydrating (including streamed `<Loading>` boundaries), GPS fixes and errors are held back, so every primitive keeps reading what the server rendered; they apply once hydration has finished. Fixes are held back only while hydration is in progress, so a watcher created before `hydrate()` runs (for example in a module-level `createRoot`) that already has a fix is read with that fix; create watchers inside the app to keep them hydration-safe.
+- **Client** — the seed is the starting value; the GPS watcher overwrites it as soon as the first fix arrives. No `<Loading>` suspension occurs if the seed is present.
 - Fields beyond `latitude`/`longitude` (`accuracy`, `altitude`, `heading`, `speed`) are `0` or `null` until real GPS data arrives.
 
 ---

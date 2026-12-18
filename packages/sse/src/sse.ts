@@ -1,20 +1,15 @@
 import {
   onCleanup,
+  onSettled,
   createSignal,
   createTrackedEffect,
   untrack,
   NotReadyError,
   isHydrating,
-  runWithOwner,
 } from "solid-js";
 import type { Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import {
-  access,
-  createHydrationEndTracker,
-  onClientSettled,
-  type MaybeAccessor,
-} from "@solid-primitives/utils";
+import { access, noop, type MaybeAccessor } from "@solid-primitives/utils";
 
 // `transparent` is honoured at runtime by createTrackedEffect, but its option type doesn't
 // declare it.
@@ -245,6 +240,7 @@ export const createSSE = <T = string>(
   options: CreateSSEOptions<T> = {},
 ): SSEReturn<T> => {
   if (isServer) {
+    onSettled(noop);
     return {
       source: () => undefined,
       data:
@@ -294,45 +290,11 @@ export const createSSE = <T = string>(
     { transparent: true },
   );
 
-  const [readyState, setReadyState] = createSignal<SSEReadyStateValue>(SSEReadyState.CONNECTING, {
-    ownedWrite: true,
-  });
-
-  // Solid doesn't patch text that differs while hydrating, so a read while hydrating (the shell's
-  // `hydrate()`, or a streamed boundary's claim) returns what the server stub rendered (CLOSED,
-  // and `initialValue` or pending), even when the connection has already moved on or a message
-  // has arrived. It doesn't wait for the whole page: each reader reads the live sources before
-  // the branch, so it re-runs with the live values once its own claim is over (a boundary that
-  // claims later reads Solid's snapshot of them and replays). `readyState` already differs from
-  // the server's CLOSED when nothing has changed yet, so `passSettled` also re-runs its readers
-  // once the hydration pass that created it settles (`isHydrating()` is read outside
-  // `runWithOwner(null)`, where it would always be `false`). Created outside hydration (e.g. in a
-  // module-level root), readers served the server's values re-run when hydration ends.
-  const trackHydrationEnd = createHydrationEndTracker();
   const hydrating = isHydrating();
-  const [passSettled, setPassSettled] = runWithOwner(null, () =>
-    createSignal(!hydrating, { ownedWrite: true }),
+  const [readyState, setReadyState] = createSignal<SSEReadyStateValue>(
+    hydrating ? SSEReadyState.CLOSED : SSEReadyState.CONNECTING,
+    { ownedWrite: true },
   );
-  if (hydrating) onClientSettled(() => void setPassSettled(true));
-  const serveServerValue = () => {
-    if (!isHydrating()) return false;
-    trackHydrationEnd();
-    return true;
-  };
-  const servedReadyState = (): SSEReadyStateValue => {
-    passSettled();
-    const live = readyState();
-    return serveServerValue() ? SSEReadyState.CLOSED : live;
-  };
-  const servedData = (): T => {
-    rawData();
-    terminalError();
-    if (serveServerValue()) {
-      if (options.initialValue !== undefined) return options.initialValue;
-      throw new NotReadyError("SSE awaiting first message");
-    }
-    return data();
-  };
 
   const reconnectConfig: SSEReconnectOptions =
     options.reconnect === true
@@ -423,7 +385,10 @@ export const createSSE = <T = string>(
     connect(currentUrl);
   };
 
-  connect(untrack(() => access(url)));
+  if (!hydrating) connect(untrack(() => access(url)));
+  onSettled(() => {
+    if (hydrating) connect(untrack(() => access(url)));
+  });
 
   // createTrackedEffect runs synchronously so the reactive subscription
   // to `url` is established immediately. The prevUrl guard prevents a
@@ -454,17 +419,7 @@ export const createSSE = <T = string>(
     currentCleanup = undefined;
   });
 
-  // Copy `data`'s own properties (Solid's refresh symbol), so `refresh()` and `affects()` still
-  // reach it through the gate.
-  // Interim: during hydration Solid may refresh a value the gate doesn't report yet. To be
-  // replaced by returning a real source (#1199).
-  return {
-    source,
-    data: Object.assign(servedData, data),
-    readyState: servedReadyState,
-    close,
-    reconnect,
-  };
+  return { source, data, readyState, close, reconnect };
 };
 
 /** Options for `makeSSEAsyncIterable` and `createSSEStream`. */
@@ -588,11 +543,13 @@ export const createSSEStream = <T = string>(
   options: CreateSSEStreamOptions<T> = {},
 ): Accessor<T> => {
   if (isServer) {
+    onSettled(noop);
     return () => {
       throw new NotReadyError("SSE not available on server");
     };
   }
 
+  const hydrating = isHydrating();
   const [rawData, setRawData] = createSignal<T | NotSet>(NOT_SET, { ownedWrite: true });
   const [terminalError, setTerminalError] = createSignal<Event | undefined>(undefined, {
     ownedWrite: true,
@@ -609,21 +566,6 @@ export const createSSEStream = <T = string>(
     },
     { transparent: true },
   );
-
-  // The server rendered the pending state: stay pending while hydrating, even if a message has
-  // already arrived, so a streamed <Loading> boundary claims the fallback it was rendered with.
-  // The sources are read before the branch, so readers re-run once their own claim is over. See
-  // `servedData` in createSSE.
-  const trackHydrationEnd = createHydrationEndTracker();
-  const servedData = (): T => {
-    rawData();
-    terminalError();
-    if (isHydrating()) {
-      trackHydrationEnd();
-      throw new NotReadyError("SSE stream awaiting first message");
-    }
-    return data();
-  };
 
   let currentReturn: (() => void) | undefined;
 
@@ -647,7 +589,10 @@ export const createSSEStream = <T = string>(
     void consume();
   };
 
-  startStream(untrack(() => access(url)));
+  if (!hydrating) startStream(untrack(() => access(url)));
+  onSettled(() => {
+    if (hydrating) startStream(untrack(() => access(url)));
+  });
 
   if (typeof url === "function") {
     let prevUrl = untrack(url);
@@ -674,8 +619,5 @@ export const createSSEStream = <T = string>(
     currentReturn = undefined;
   });
 
-  // Copy `data`'s own properties (Solid's refresh symbol); see createSSE.
-  // Interim: during hydration Solid may refresh a value the gate doesn't report yet. To be
-  // replaced by returning a real source (#1199).
-  return Object.assign(servedData, data);
+  return data;
 };

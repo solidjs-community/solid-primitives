@@ -99,13 +99,8 @@ export type ResolveChildrenReturn<T extends object> = Accessor<T | T[] | null> &
  * ```ts
  * Accessor<T | T[] | null> & { toArray: () => T[] }
  * ```
- * On the server the resolved items are compiled JSX objects, not DOM elements: in server-rendered
- * apps, don't render values read from their properties (e.g. `localName`) until hydration has
- * settled, or the hydrated DOM keeps the server's `undefined`.
- *
  * @example
  * ```tsx
- * // client-rendered app
  * function Button(props: ParentProps) {
  *   const children = resolveElements(() => props.children)
  *   return <For each={children.toArray()}>
@@ -178,13 +173,8 @@ export function getFirstChild<T extends object>(
  * ```ts
  * Accessor<T | null>
  * ```
- * On the server the resolved item is a compiled JSX object, not a DOM element: in server-rendered
- * apps, don't render values read from its properties (e.g. `localName`) until hydration has
- * settled, or the hydrated DOM keeps the server's `undefined`.
- *
  * @example
  * ```tsx
- * // client-rendered app
  * function Button(props: ParentProps) {
  *  const child = resolveFirst(() => props.children)
  *  return <div>{child()?.localName}: {child()}</div>

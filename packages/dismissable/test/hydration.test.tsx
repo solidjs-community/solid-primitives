@@ -1,9 +1,8 @@
 import { describe, it, expect } from "vitest";
-import { flush } from "solid-js";
 import { expectPrimitiveHydrates } from "../../../scripts/test-utils/hydration-harness.ts";
 
-// The server returns a stub and creates no reactive nodes; on the client the layer's effect is
-// transparent and `isTop` is a plain getter, so hydration ids line up (#1181).
+// The server returns a stub and creates no reactive nodes; on the client the layer's effect and
+// `isTop` memo are transparent, so hydration ids line up (#1181).
 const imports = `import { createSignal } from "solid-js";
 import { createDismissableLayer } from "@solid-primitives/dismissable";`;
 
@@ -39,40 +38,6 @@ describe("dismissable hydration", () => {
           expect(hydrating).toBe(false);
           expect(isTop()).toBe(true);
           expect(container.querySelector("#top")!.textContent).toBe("true");
-        },
-      },
-      import.meta.dirname,
-    ));
-
-  // A layer created outside hydration (a module-level root runs before hydrate()) is already on
-  // top. Reads made while hydrating must still return the server's `false`, and readers must
-  // switch to the live value once hydration ends, even if the layer stack doesn't change again.
-  it("createDismissableLayer created before hydration updates isTop's readers when hydration ends", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { createRoot, flush, untrack } from "solid-js";
-import { createDismissableLayer } from "@solid-primitives/dismissable";
-const layerEl = typeof document === "undefined" ? undefined : document.body.appendChild(document.createElement("div"));
-const [layer, disposeLayer] = createRoot(dispose => [createDismissableLayer({ ref: () => layerEl, onDismiss: () => {} }), dispose] as const);
-flush();`,
-        setup: `(globalThis as any).__dismissableHydrating = untrack(layer.isTop);
-  (globalThis as any).__dismissableLayer = { layer, disposeLayer, layerEl };`,
-        body: `<b id="top">{String(layer.isTop())}</b>`,
-        inspect: container => {
-          const g = globalThis as any;
-          const hydrating = g.__dismissableHydrating;
-          const { layer, disposeLayer, layerEl } = g.__dismissableLayer;
-          delete g.__dismissableHydrating;
-          delete g.__dismissableLayer;
-          try {
-            flush();
-            expect(hydrating).toBe(false);
-            expect(layer.isTop()).toBe(true);
-            expect(container.querySelector("#top")!.textContent).toBe("true");
-          } finally {
-            disposeLayer();
-            layerEl.remove();
-          }
         },
       },
       import.meta.dirname,

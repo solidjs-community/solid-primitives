@@ -1,11 +1,6 @@
-import { createEffect, createMemo, isHydrating, type Accessor } from "solid-js";
+import { createEffect, createMemo, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import {
-  access,
-  createHydrationEndTracker,
-  noop,
-  type MaybeAccessor,
-} from "@solid-primitives/utils";
+import { access, noop, type MaybeAccessor } from "@solid-primitives/utils";
 import { makeEventListener } from "@solid-primitives/event-listener";
 import { makeInteractOutside } from "@solid-primitives/interaction";
 import {
@@ -302,33 +297,15 @@ export function createDismissableLayer(
     { transparent: true },
   );
 
-  // While hydrating, `isTop` returns the server stub's `false`, which is what the server rendered.
-  // The live value is read before the branch, so a reader served `false` also tracks the layer
-  // stack and re-runs with the live value on its next change. `trackHydrationEnd()` re-runs it when
-  // hydration ends even if the stack doesn't change again (e.g. a layer created outside hydration,
-  // in a module-level root).
-  const trackHydrationEnd = createHydrationEndTracker();
-  // The live value is a transparent memo: it takes no hydration id (#1181), and dedupes, so `isTop`
-  // readers don't re-run on every unrelated layer push or pop. The gate is a plain getter around it,
-  // because a memo created before hydration would serve its cached live value while hydrating.
-  const liveTop = createMemo(
+  // Client-only (the server returned above), so transparent: takes no hydration id (#1181).
+  // Starts at `false` (`current` is unset until the effect runs after commit), matching the server.
+  const isTop = createMemo(
     () => {
       stack();
       return !!current && getTopLayer() === current.layer;
     },
     { transparent: true },
   );
-  const isTop = () => {
-    const live = liveTop();
-    if (!isHydrating()) return live;
-    trackHydrationEnd();
-    return false;
-  };
-  // Copy the source accessor's own properties (Solid's refresh symbol), so `refresh()` and
-  // `affects()` still reach it through the gate.
-  // Interim: during hydration Solid may refresh a value the gate doesn't report yet. To be
-  // replaced by returning a real source (#1199).
-  Object.assign(isTop, liveTop);
 
   return { dismiss: (reason, event) => current?.dismiss(reason, event), isTop };
 }

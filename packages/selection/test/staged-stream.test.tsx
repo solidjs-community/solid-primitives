@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { affects, createRoot } from "solid-js";
+import { createSelection } from "../src/index.ts";
 import {
   expectInvariant,
   runReaderScenario,
@@ -51,4 +53,12 @@ describe("selection hydration value invariant (staged stream)", () => {
       );
       await check(report, setupRead);
     });
+
+  it("createSelection accessor is a real Solid source accepted by affects()", () => {
+    createRoot(dispose => {
+      const [selection] = createSelection();
+      expect(() => affects(selection)).not.toThrow();
+      dispose();
+    });
+  });
 });

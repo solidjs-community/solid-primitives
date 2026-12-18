@@ -304,10 +304,6 @@ And during hydration, if you were to update the shared state before the hydratio
 
 The API is experimental, and likely to change or be merged into `createSingletonRoot` in the future.
 
-### Hydration
-
-`createSingletonRoot`, `createHydratableSingletonRoot` and `createRootPool` create their roots lazily, on first call. When one of them is created inside a component, it also creates an owner right away (on the server and the client alike), and the roots are created under that owner in call order. That keeps their hydration ids stable even when they're first called from a descendant scope, such as `<Show>` or `<For>`. Created at module level, they have no owner and their roots are detached.
-
 ## `createRootPool`
 
 Creates a pool of roots, that can be reused. Useful for creating components that are mounted and unmounted frequently.

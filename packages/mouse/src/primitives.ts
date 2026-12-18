@@ -3,11 +3,10 @@ import { createDerivedStaticStore, createStaticStore } from "@solid-primitives/s
 import {
   afterHydration,
   asAccessor,
-  onClientSettled,
   type MaybeAccessor,
   type Position,
 } from "@solid-primitives/utils";
-import { type Accessor, createEffect, createSignal } from "solid-js";
+import { type Accessor, createEffect, createSignal, onSettled } from "solid-js";
 import { sharedConfig } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
 import {
@@ -157,10 +156,9 @@ export function createPositionToElement(
   // During hydration, measure in the frame after hydration: onSettled would measure inside
   // hydrate() (forcing a layout flush), and its owner would shift later siblings' hydration ids.
   if (isHydrating) afterHydration(() => setShouldFallback(false));
-  // In a client-only render, a ref target isn't populated until mount. onClientSettled, not
-  // onSettled: this path runs on the client only, so it must not take a hydration id (#1181).
+  // In a client-only render, a ref target isn't populated until mount.
   else if (isFn)
-    onClientSettled(() => {
+    onSettled(() => {
       setShouldFallback(false);
     });
 

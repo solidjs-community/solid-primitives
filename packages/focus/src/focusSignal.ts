@@ -1,10 +1,9 @@
-import { type Accessor, createEffect, createSignal, isHydrating, untrack } from "solid-js";
+import { type Accessor, createEffect, createSignal, untrack } from "solid-js";
 import { isServer } from "@solidjs/web";
 import {
   type FalsyValue,
   type MaybeAccessor,
   access,
-  createHydrationEndTracker,
   INTERNAL_OPTIONS,
 } from "@solid-primitives/utils";
 import { makeEventListener } from "@solid-primitives/event-listener";
@@ -85,17 +84,5 @@ export function createFocusSignal(target: MaybeAccessor<Element | FalsyValue>): 
     },
     { transparent: true },
   );
-  // The server rendered `false`. A read made while hydrating (a claim of server DOM) serves that
-  // (the element may already have focus) and tracks the hydration end, so a reader created
-  // outside hydration (e.g. in a module-level root) still re-runs with the live state when it
-  // ends. Other reads, like an already-hydrated shell while streamed boundaries are still pending,
-  // get the live state. `isActive()` is read first so a reader served `false` still re-runs when
-  // the focus changes.
-  const trackHydrationEnd = createHydrationEndTracker();
-  return () => {
-    const active = isActive();
-    if (!isHydrating()) return active;
-    trackHydrationEnd();
-    return false;
-  };
+  return isActive;
 }

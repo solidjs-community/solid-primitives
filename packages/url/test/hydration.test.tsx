@@ -48,19 +48,4 @@ setLocationFallback(${JSON.stringify(serverHref)});`,
       },
       import.meta.dirname,
     ));
-
-  // Created outside hydration (a module-level root), reads made while hydrating must still
-  // return the server's value, and re-run afterwards.
-  it("a module-level createLocationState reads the server's value while hydrating", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { createRoot, untrack } from "solid-js";
-import { createLocationState } from "@solid-primitives/url";
-const [state] = createRoot(() => createLocationState(${JSON.stringify(serverHref)}));`,
-        setup: `(globalThis as any).__locationHydrating = untrack(() => ${read});`,
-        body: `<b id="v">{${read}}</b>`,
-        inspect,
-      },
-      import.meta.dirname,
-    ));
 });

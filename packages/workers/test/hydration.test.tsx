@@ -280,32 +280,3 @@ export default function App() {
     }
   });
 });
-
-// #1199 acceptance case, expected to fail for now (GabbeV, #1183): a query created before
-// hydrate() (in a module-level root) and already resolved is an already-live source. The server
-// rendered `undefined`; the hydrating read returns 42, which Solid doesn't patch into the text.
-describe("workers: query created before hydrate()", () => {
-  it.fails("#1199: an already resolved module-level query", async () => {
-    const g = globalThis as any;
-    const r = await renderHydrationRoundTrip(
-      `import { createRoot, Loading, resolve } from "solid-js";
-import { createWorkerQuery } from "@solid-primitives/workers";
-import { isServer } from "@solidjs/web";
-const q = createRoot(d => { (globalThis as any).__disposeQuery = d; return createWorkerQuery(async () => 42); });
-if (!isServer) await resolve(q);
-export default function App() {
-  return <div><Loading fallback="pending"><b>{String(q())}</b></Loading></div>;
-}`,
-      import.meta.dirname,
-    );
-    try {
-      flush();
-      expect(r.consoleMessages).toEqual([]);
-      expect(r.container.textContent).toBe("42");
-    } finally {
-      r.cleanup();
-      g.__disposeQuery?.();
-      delete g.__disposeQuery;
-    }
-  });
-});

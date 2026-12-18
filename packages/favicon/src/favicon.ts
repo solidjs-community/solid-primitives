@@ -1,13 +1,20 @@
-import { type Accessor, createEffect, onCleanup, untrack } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createSignal,
+  isHydrating,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
-import { access, type MaybeAccessor, noop } from "@solid-primitives/utils";
+import { access, INTERNAL_OPTIONS, type MaybeAccessor, noop } from "@solid-primitives/utils";
 import {
   bindFaviconLink,
   resolveFaviconHref,
   type FaviconController,
   type FaviconOptions,
 } from "./link.ts";
-import { createHydratedValue } from "./hydration.ts";
 
 /**
  * Sets the document's favicon to `href`, restoring whatever href (or absence of a link element)
@@ -43,6 +50,12 @@ export function createFavicon(
   href: MaybeAccessor<string>,
   options: FaviconOptions = {},
 ): Accessor<string> {
+  const hydrating = !isServer && isHydrating();
+  const [resolved, setResolved] = createSignal(!isServer && !hydrating, INTERNAL_OPTIONS);
+  onSettled(() => {
+    if (hydrating) setResolved(true);
+  });
+
   if (isServer) {
     return () => access(href);
   }
@@ -56,13 +69,8 @@ export function createFavicon(
   );
   // Derived from `href`, not mirrored out of the <link> after the effect writes it: a consumer
   // reading this together with whatever changed `href` sees both in the same flush, and JSX/effects
-  // that read it track `href`. A plain getter, not a memo: it's cheap, and a memo here (client-only)
-  // would take a hydration id the server never took (#1181). While hydrating it reads the raw
-  // `href` the server rendered: the server has no `document.baseURI` to resolve it against.
-  const current = createHydratedValue(
-    () => access(href),
-    () => resolveFaviconHref(access(href)),
-  );
+  // that read it track `href`.
+  const current = () => (resolved() ? resolveFaviconHref(access(href)) : access(href));
 
   if (typeof href === "function") {
     // `defer: true` — the initial value was already applied synchronously above via `makeFavicon`.

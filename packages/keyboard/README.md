@@ -236,8 +236,6 @@ const pressing = createKeyHold("Alt", { preventDefault: false });
 <p>Is pressing Alt? {pressing() ? "YES" : "NO"}</p>;
 ```
 
-On the server it reads `false`. On the client it reads the live key state. A key pressed after hydration started reaches readers hydrating server-rendered content as `false`, then their live state, through Solid's snapshot of the server-time state. A key already held when a module-level key hold was created before `hydrate()` isn't reflected yet (#1199).
-
 ## `createShortcut`
 
 Creates a keyboard shortcut observer. The provided callback will be called when the specified keys are pressed.

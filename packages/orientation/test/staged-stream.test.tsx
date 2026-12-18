@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { flush } from "solid-js";
+import { affects, createRoot, flush } from "solid-js";
+import { createOrientation } from "../src/index.ts";
 import {
   expectInvariant,
   runReaderScenario,
   type ReaderReport,
 } from "../../../scripts/test-utils/reader-scenario.ts";
+import { renderStagedStream } from "../../../scripts/test-utils/staged-stream-harness.ts";
 
 // The server renders the defaults (0, "portrait-primary"). Rotate the stubbed screen once the
 // shell hydrated, so the client value differs while both boundaries are pending. Tests share a
@@ -73,33 +75,68 @@ describe("orientation hydration value invariant (staged stream)", () => {
       await check(report, setupRead);
     });
 
-  // Pinned: a boundary that creates its own createOrientation after the rotation never sees the
-  // value change, so a reader served the defaults during its claim re-runs only once the whole
-  // page has hydrated (the hydration-end tracker). Boundary `a` keeps the server's defaults while
-  // `b` is pending. The page-wide settled() gate behaved the same here; #1199 tracks a per-claim
-  // signal. It isn't stuck: every reader is live at the end.
+  // A boundary that creates its own createOrientation starts at the server defaults and syncs
+  // to the live orientation in onSettled, without waiting for other pending boundaries.
   for (const setupRead of [true, false])
-    it(`pinned: a boundary's own createOrientation waits for the page (setup read: ${setupRead})`, async () => {
+    it(`a boundary's own createOrientation holds the invariant (setup read: ${setupRead})`, async () => {
       const report = await run(
         `const read = show(createOrientation());
   const makeLateRead = () => show(createOrientation());`,
         setupRead,
       );
-      expect(report.consoleMessages).toEqual([]);
-      expect(report.shell).toEqual({
-        reusedServerNode: true,
-        textWhilePending: LIVE,
-        clickWhilePending: LIVE,
-      });
-      expect(report.a.reusedServerNode).toBe(true);
-      expect(report.a.reads).toEqual([[true, SERVER]]);
-      expect(report.a.textAfterResume).toBe(SERVER);
-      expect(report.b.reusedServerNode).toBe(true);
-      expect(report.b.reads).toEqual([
-        [true, SERVER],
-        [false, LIVE],
-      ]);
-      expect(report.b.textAfterResume).toBe(LIVE);
-      expect(report.final).toEqual({ shell: LIVE, a: LIVE, b: LIVE, click: LIVE });
+      await expectInvariant(report, { server: SERVER, live: LIVE });
     });
+
+  // Dynamically mounting a client-only branch while another streamed boundary is still pending
+  // (`isHydrationInProgress() === true`, `isHydrating() === false`) starts immediately live.
+  it("dynamically mounted createOrientation starts immediately live while a boundary is still pending", async () => {
+    const stream = await renderStagedStream(
+      `import { createMemo, createSignal, isHydrating, Loading, Show, untrack } from "solid-js";
+import { createOrientation } from "@solid-primitives/orientation";
+const wait = (ms: number, v: string) => new Promise<string>(r => setTimeout(() => r(v), ms));
+const g = globalThis as any;
+function Dynamic() {
+  const o = createOrientation();
+  g.__dynSetup = [isHydrating(), \`\${untrack(o.angle)},\${untrack(o.type)}\`];
+  return <b id="dyn">{\`\${o.angle()},\${o.type()}\`}</b>;
+}
+export default function App() {
+  const [open, setOpen] = createSignal(false);
+  const slow = createMemo(async () => wait(200, "S"));
+  return (
+    <div>
+      <button id="open" onClick={() => setOpen(true)}>open</button>
+      <Show when={open()}><Dynamic /></Show>
+      <Loading fallback={<i>slow…</i>}><span id="slow">{slow()}</span></Loading>
+    </div>
+  );
+}`,
+      import.meta.dirname,
+    );
+    await stream.hydrateShell();
+    const g = globalThis as any;
+    try {
+      rotate();
+      expect(stream.pending()).toBe(1);
+      (stream.container.querySelector("#open") as HTMLButtonElement).click();
+      flush();
+      expect(g.__dynSetup).toEqual([false, LIVE]);
+      expect(stream.container.querySelector("#dyn")!.textContent).toBe(LIVE);
+      await stream.deliver();
+      expect(stream.container.querySelector("#slow")!.textContent).toBe("S");
+      expect(stream.consoleMessages).toEqual([]);
+    } finally {
+      delete g.__dynSetup;
+      stream.cleanup();
+    }
+  });
+
+  it("createOrientation accessors are real Solid sources accepted by affects()", () => {
+    createRoot(dispose => {
+      const o = createOrientation();
+      expect(() => affects(o.angle)).not.toThrow();
+      expect(() => affects(o.type)).not.toThrow();
+      dispose();
+    });
+  });
 });

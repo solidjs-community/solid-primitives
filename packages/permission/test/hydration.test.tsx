@@ -74,10 +74,9 @@ describe("permission hydration", () => {
       import.meta.dirname,
     ));
 
-  // A streamed <Loading> boundary can still be hydrating after the query resolves. Until hydration
-  // settles every read must return the server's "unknown". `holdHydration` keeps hydration in
-  // progress, as a pending boundary does.
-  it("keeps reading 'unknown' while hydration is held, even once the query resolved", async () => {
+  // Once a component has hydrated, it receives the live permission immediately even while another
+  // boundary keeps hydration in progress (`holdHydration` stands in for a pending boundary).
+  it("updates an interactive reader while another boundary is pending", async () => {
     try {
       await expectPrimitiveHydrates(
         {
@@ -92,8 +91,8 @@ describe("permission hydration", () => {
             delete g.__permission;
             deliver!(status);
             flush();
-            expect(permission()).toBe("unknown");
-            expect(container.querySelector("#value")!.textContent).toBe("unknown");
+            expect(permission()).toBe("granted");
+            expect(container.querySelector("#value")!.textContent).toBe("granted");
             g.__releaseHydration();
             delete g.__releaseHydration;
             flush();
@@ -105,41 +104,6 @@ describe("permission hydration", () => {
       );
     } finally {
       // Never leave hydration held for the rest of the worker (isolate: false).
-      (globalThis as any).__releaseHydration?.();
-      delete (globalThis as any).__releaseHydration;
-    }
-  });
-
-  // A permission created outside hydration (a module-level root runs before hydrate()) whose query
-  // resolves while a streamed boundary is still hydrating must keep the server's "unknown" too.
-  it("a permission created before hydration reads 'unknown' while hydration is held", async () => {
-    try {
-      await expectPrimitiveHydrates(
-        {
-          imports: `import { createRoot, sharedConfig } from "solid-js";
-${imports}
-const permission = createRoot(() => createPermission("microphone"));`,
-          setup: `(globalThis as any).__releaseHydration = (sharedConfig as any).holdHydration?.();
-  (globalThis as any).__permission = permission;`,
-          body: `<b id="value">{permission()}</b>`,
-          inspect: container => {
-            const g = globalThis as any;
-            const permission = g.__permission as () => string;
-            delete g.__permission;
-            deliver!(status);
-            flush();
-            expect(permission()).toBe("unknown");
-            expect(container.querySelector("#value")!.textContent).toBe("unknown");
-            g.__releaseHydration();
-            delete g.__releaseHydration;
-            flush();
-            expect(permission()).toBe("granted");
-            expect(container.querySelector("#value")!.textContent).toBe("granted");
-          },
-        },
-        import.meta.dirname,
-      );
-    } finally {
       (globalThis as any).__releaseHydration?.();
       delete (globalThis as any).__releaseHydration;
     }

@@ -194,10 +194,6 @@ if (defer) afterHydration(() => setWidth(window.innerWidth));
 // or: createHydratableSignal(0, () => window.innerWidth)
 ```
 
-## Internal hydration helpers
-
-`onClientSettled`, `createHydrationSettled` and `createHydrationEndTracker` are exported for other `@solid-primitives` packages, which use them to keep client-only code paths hydration-safe (#1181). They aren't part of the public API yet: their contracts are still being worked out, and they may change in any release. See [CONTRIBUTING.md](../../CONTRIBUTING.md) for how the packages use them.
-
 ## Color utilities
 
 Multi-format color parsing, conversion, and accessibility naming — available as a separate subpath so you only pay for what you use.

@@ -99,15 +99,6 @@ const href = createFavicon(() => (unreadCount() > 0 ? "/favicon-alert.svg" : "/f
 href(); // the currently-applied href, resolved to an absolute URL
 ```
 
-While a reader claims server-rendered DOM, the accessors returned by `createFavicon`,
-`createFaviconScheme`, `createFaviconAnimation`, `createFaviconBadge` and `createFaviconProgress`
-return what the server rendered (the raw `href`, the `"light"` scheme, frame `0` and `playing`
-`false`), since Solid doesn't patch values that differ during hydration. Once its own claim is
-over, a reader gets the client's value (resolved, drawn, the real scheme, or the running
-animation) as soon as that value changes, and otherwise once the page's hydration ends, including
-when the primitive was created outside hydration, e.g. in a module-level `createRoot`. Readers
-that are already interactive don't wait for streamed boundaries still pending elsewhere.
-
 ```ts
 type FaviconRel = "icon" | "shortcut icon" | "apple-touch-icon";
 
@@ -455,9 +446,7 @@ function createFaviconScheme(
 ): { href: Accessor<string>; scheme: Accessor<FaviconColorScheme> };
 ```
 
-SSR has no `prefers-color-scheme` to read — both exports treat the server as `"light"`, and
-`createFaviconScheme`'s accessors return `"light"` (and `icons.light`) to a reader claiming
-server-rendered DOM, then the real scheme.
+SSR has no `prefers-color-scheme` to read — both exports treat the server as `"light"`.
 
 ### `makeFaviconProgress` / `createFaviconProgress`
 
@@ -626,7 +615,7 @@ touching the same DOM node.
 
 For `createFaviconScheme`, this means the SSR-rendered HTML shows a _guessed_ initial icon (SSR
 has no `prefers-color-scheme` to read, so it's always `icons.light`) that the client corrects
-once hydration reaches it if the OS actually prefers dark. For `createFaviconBadge`/
+immediately on hydration if the OS actually prefers dark. For `createFaviconBadge`/
 `createFaviconProgress`, `FaviconLink` can only render the _base_ icon during SSR (no canvas
 server-side) — the badge/ring overlay still only appears once client JS composites it.
 

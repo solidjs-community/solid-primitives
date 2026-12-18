@@ -29,7 +29,7 @@ const check = async (report: ReaderReport, setupRead: boolean) => {
 };
 
 describe("hydration value invariant (staged stream)", () => {
-  for (const setupRead of [true, false])
+  for (const setupRead of [true, false]) {
     it(`createNetworkInformation (setup read: ${setupRead})`, async () => {
       const report = await runReaderScenario(
         {
@@ -43,4 +43,18 @@ describe("hydration value invariant (staged stream)", () => {
       );
       await check(report, setupRead);
     });
+
+    it(`useNetworkInformation singleton per boundary (setup read: ${setupRead})`, async () => {
+      const report = await runReaderScenario(
+        {
+          module: `import { useNetworkInformation } from "@solid-primitives/connectivity";`,
+          setup: `const read = useNetworkInformation().online;
+  const makeLateRead = () => useNetworkInformation().online;`,
+          setupRead,
+        },
+        import.meta.dirname,
+      );
+      await expectInvariant(report, { server: "true", live: "false" });
+    });
+  }
 });

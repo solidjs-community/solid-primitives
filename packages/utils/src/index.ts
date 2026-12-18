@@ -1,11 +1,7 @@
 import {
   getOwner,
   onCleanup,
-  createTrackedEffect,
-  onSettled,
   createSignal,
-  onHydrationEnd,
-  runWithOwner,
   type Accessor,
   untrack,
   type ComputeFunction,
@@ -18,8 +14,6 @@ import {
   DEV,
 } from "solid-js";
 import { sharedConfig } from "solid-js/internal";
-
-type TrackedEffectOptions = Parameters<typeof createTrackedEffect>[1];
 
 // isServer moved from solid-js/web (1.x) to @solidjs/web (2.x).
 // typeof window is a universal fallback compatible with both versions.
@@ -385,127 +379,6 @@ export function afterHydration(fn: () => void): void {
       if (frame !== undefined) cancelAnimationFrame(frame);
       if (timeout !== undefined) clearTimeout(timeout);
     });
-}
-
-/**
- * `onSettled` for code paths the server never runs (after an `if (isServer) return` guard).
- *
- * A plain `onSettled` there takes a hydration id on the client that the server never took,
- * shifting the ids of every later sibling. `onClientSettled` creates the same node `onSettled`
- * creates under an owner — a tracked effect that runs `fn` once, untracked, after the flush's
- * other effects, and disposes the cleanup `fn` returns with the owner — but `transparent`, so it
- * takes no hydration id. Without an owner it is `onSettled`, which runs `fn` once and doesn't
- * accept a returned cleanup (dev throws `SETTLED_CLEANUP_UNOWNED`, production drops it). It
- * does nothing on the server.
- *
- * Call it where you would create an effect: in a component or primitive body. Inside an
- * `onSettled` or `createTrackedEffect` callback, where effects can't be created, use `onSettled`
- * (it creates no node there).
- *
- * During hydration `fn` runs inside `hydrate()`; to read layout (sizes, scroll positions) use
- * {@link afterHydration} instead, which waits a frame.
- *
- * @param fn called once; may return a cleanup function
- *
- * @internal Used by `@solid-primitives` packages. Not part of the public API yet: it may change
- * in any release.
- */
-export function onClientSettled(fn: () => void | (() => void)): void {
-  if (isServer) return;
-  // Unowned, there's no hydration id to take, and onSettled's one-shot path is the right tool.
-  if (!getOwner()) return onSettled(fn);
-  // `transparent` is honoured at runtime: `createTrackedEffect` spreads its options into the
-  // underlying computation (@solidjs/signals 2.0.5). Its declared option type
-  // (`BaseEffectOptions`: `name`, `loc`) omits it, hence the cast; drop it once it doesn't.
-  createTrackedEffect(() => untrack(fn), { transparent: true } as TrackedEffectOptions);
-}
-
-// A plain signal created under no owner. Solid's deferred hydration (server components) names
-// each plain signal created under an id-bearing owner by its position (`<owner id>~<n>`). The
-// server stubs of client-only primitives create none, so a client-only signal created in the
-// caller's owner would shift the names of every later signal there. `ownedWrite`: Solid can run
-// hydration-end callbacks while disposing a computation (a still-pending streamed boundary that
-// is removed), and the write there would otherwise throw REACTIVE_WRITE_IN_OWNED_SCOPE.
-const createUnownedSignal = <T>(value: T) =>
-  runWithOwner(null as any, () => createSignal(value as Exclude<T, Function>, INTERNAL_OPTIONS));
-
-/**
- * Whether hydration has finished, so a primitive can replace the server-rendered value with the
- * client value.
- *
- * While hydrating, a primitive has to return what the server rendered: Solid claims the
- * server's DOM without patching values that differ. Created while hydration is in progress,
- * `createHydrationSettled` returns an accessor that is `false` until hydration ends (Solid's
- * `onHydrationEnd`, which also waits for streamed `<Loading>` boundaries still resolving), then
- * `true`. Created at any other time it is always `true`, including on the server, so call it
- * on the client path (after an `if (isServer) return` guard).
- *
- * It is page-wide: readers that are already interactive keep the server's value until every
- * streamed boundary on the page has resolved. Don't use it to choose between a server and a
- * client value; serve the server's value only while `isHydrating()` (see
- * {@link createHydrationEndTracker}). It remains for the few cases that need #1199 (a reader that
- * runs with `isHydrating()` false before its source can be live, as in `isVisible`).
- *
- * ```ts
- * if (isServer) return () => false;
- * const settled = createHydrationSettled();
- * const visible = () => (settled() ? liveVisible() : false);
- * ```
- *
- * @internal Used by `@solid-primitives` packages. Not part of the public API yet: it may change
- * in any release.
- */
-export function createHydrationSettled(): Accessor<boolean> {
-  if (!sharedConfig.isHydrationInProgress?.()) return () => true;
-  const [settled, setSettled] = createUnownedSignal(false);
-  let disposed = false;
-  onCleanup(() => (disposed = true));
-  onHydrationEnd(() => {
-    if (!disposed) runWithOwner(null as any, () => setSettled(true));
-  });
-  return settled;
-}
-
-/**
- * For a read that serves the server's value while `isHydrating()`. `isHydrating()` isn't
- * reactive, so a reader served the server's value would never re-run if its source doesn't
- * change. Read the live source first, so a change re-runs the reader as soon as it happens, then
- * call the returned function from the branch that serves the server's value: it tracks a plain
- * signal (no hydration id) that changes once hydration ends, registering Solid's
- * `onHydrationEnd` on the first call of each hydration only. That end is page-wide, so it is
- * only the fallback for a source that never changes again (#1199).
- *
- * ```ts
- * const trackHydrationEnd = createHydrationEndTracker();
- * const value = () => {
- *   const live = liveValue();
- *   if (!isHydrating()) return live;
- *   trackHydrationEnd();
- *   return serverValue;
- * };
- * ```
- *
- * @internal Used by `@solid-primitives` packages. Not part of the public API yet: it may change
- * in any release.
- */
-export function createHydrationEndTracker(): () => void {
-  const [ends, setEnds] = createUnownedSignal(0);
-  let registered = false,
-    disposed = false;
-  tryOnCleanup(() => (disposed = true));
-  return () => {
-    // Inert outside hydration: there `onHydrationEnd` runs in the next microtask, and bumping a
-    // signal its caller just tracked would re-run that caller, which registers again, forever.
-    if (!sharedConfig.isHydrationInProgress?.()) return;
-    ends();
-    if (registered) return;
-    registered = true;
-    onHydrationEnd(() => {
-      // Re-armed for reads during a later hydrate() call (islands, a second root).
-      registered = false;
-      if (!disposed) runWithOwner(null as any, () => setEnds(n => n + 1));
-    });
-  };
 }
 
 /**

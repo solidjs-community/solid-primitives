@@ -39,24 +39,4 @@ describe("orientation hydration", () => {
       },
       import.meta.dirname,
     ));
-
-  // Created outside hydration (a module-level root): reads made while hydrating must still return
-  // the server's value, and re-run afterwards.
-  it("a module-level createOrientation reads the server's value while hydrating", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `${imports}
-import { createRoot } from "solid-js";
-const { angle, type } = createRoot(() => createOrientation());`,
-        setup: `(globalThis as any).__orientationHydrating = untrack(() => \`\${angle()},\${type()}\`);`,
-        body: `<b id="v">{\`\${angle()},\${type()}\`}</b>`,
-        inspect: container => {
-          const hydrating = (globalThis as any).__orientationHydrating;
-          delete (globalThis as any).__orientationHydrating;
-          expect(hydrating).toBe("0,portrait-primary");
-          expect(container.querySelector("#v")!.textContent).toBe("90,landscape-primary");
-        },
-      },
-      import.meta.dirname,
-    ));
 });

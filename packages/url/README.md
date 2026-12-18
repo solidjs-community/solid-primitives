@@ -98,12 +98,6 @@ setLocationFallback("http://example.com");
 const [state] = createLocationState();
 ```
 
-A request URL never includes the `#hash`, so the server renders the location without one. On the
-client, a read of `hash` or `href` made while hydrating returns `""` and the hash-less `href`, so
-the hydrated page matches the server-rendered one. The reader re-runs with the live location as
-soon as it changes, or once hydration ends; parts of the page that are already interactive don't
-wait for streamed boundaries still loading.
-
 #### `setLocationFallback`
 
 Sets the global server fallback; in the browser it's a no-op and the real `window.location` is used.

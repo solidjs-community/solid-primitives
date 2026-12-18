@@ -1,10 +1,17 @@
-import { type Accessor, createEffect, createSignal, onCleanup, untrack } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createSignal,
+  isHydrating,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
 import { access, INTERNAL_OPTIONS, type MaybeAccessor, noop } from "@solid-primitives/utils";
 import { makeEventListener } from "@solid-primitives/event-listener";
 import { makeFavicon } from "./favicon.ts";
 import type { FaviconOptions } from "./link.ts";
-import { createHydratedValue } from "./hydration.ts";
 
 export type FaviconAnimationOptions = {
   /** Milliseconds between frames. @default 200 */
@@ -134,9 +141,11 @@ export function createFaviconAnimation(
   pause: () => void;
 } {
   if (isServer) {
+    onSettled(noop);
     return { frame: () => 0, playing: () => false, play: noop, pause: noop };
   }
 
+  const hydrating = isHydrating();
   const { interval = 200, autoplay = true, loop = true, ...faviconOptions } = options;
 
   const [frame, setFrame] = createSignal(0, INTERNAL_OPTIONS);
@@ -209,20 +218,15 @@ export function createFaviconAnimation(
     }
   });
 
-  if (autoplay) play();
+  if (autoplay && !hydrating) play();
+  onSettled(() => {
+    if (hydrating && autoplay) play();
+  });
 
   onCleanup(() => {
     pause();
     favicon.dispose();
   });
 
-  // `autoplay` starts the timer during creation, so without this a reader claiming server DOM
-  // (e.g. a streamed boundary resuming) would show a frame/`playing` the server never rendered.
-  // Readers get the server's `0`/`false` while they claim, then the live state (#1181).
-  return {
-    frame: createHydratedValue(() => 0, frame),
-    playing: createHydratedValue(() => false, playing),
-    play,
-    pause,
-  };
+  return { frame, playing, play, pause };
 }

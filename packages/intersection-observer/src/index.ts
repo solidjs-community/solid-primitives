@@ -16,8 +16,6 @@ import {
   type FalsyValue,
   type MaybeAccessor,
   handleDiffArray,
-  createHydrationSettled,
-  createHydrationEndTracker,
 } from "@solid-primitives/utils";
 
 // Sentinel for the "not yet observed" pending state.
@@ -107,9 +105,7 @@ export function makeIntersectionObserver(
  *   element, updated in place whenever that element's intersection state changes.
  * - `isVisible(el)` — a pending-aware accessor that throws `NotReadyError` until
  *   the first observation fires for that element (integrates with `<Loading>`),
- *   then returns `entry.isIntersecting` reactively. While hydrating (until
- *   hydration settles) it returns `false`, the server's value; an element read
- *   then keeps returning `false`, to any reader, until it is first observed.
+ *   then returns `entry.isIntersecting` reactively.
  *
  * @example
  * ```tsx
@@ -127,19 +123,10 @@ export function createIntersectionObserver(
 ): readonly [entries: readonly IntersectionObserverEntry[], isVisible: (el: Element) => boolean] {
   if (isServer) return [[], () => false] as const;
 
-  // The server rendered `isVisible(el)` as `false`. Until hydration settles (streamed <Loading>
-  // boundaries included), and in any read made while Solid claims server-rendered DOM, return
-  // that, even for elements already reported, so the client matches the server. An element read
-  // then keeps `false` until the observer reports it, instead of suspending into a <Loading>
-  // fallback in place of the server-rendered content. Elements first read later suspend, as in a
-  // client-only app.
-  const settled = createHydrationSettled();
-  const trackHydrationEnd = createHydrationEndTracker();
-  const servedServerValue = new WeakSet<Element>();
+  const hydrating = isHydrating();
   const [entries, setEntries] = createStore<IntersectionObserverEntry[]>([]);
   // Bumped on every observer report. An element without an entry yet has no store slot to
   // subscribe to, so its readers track this instead and re-run once it is first reported.
-  // Unowned, like the utils helpers' signals: the server stub creates no signal.
   const [observed, setObserved] = runWithOwner(null as any, () => createSignal(0));
   const indexMap = new WeakMap<Element, number>();
   let nextIdx = 0;
@@ -197,26 +184,15 @@ export function createIntersectionObserver(
   );
 
   // Reads the entry for the given element from the store. Throws NotReadyError
-  // until the IO has fired for that element — integrates with <Loading> — or,
-  // until hydration settles, returns the server's `false`.
+  // until the IO has fired for that element — integrates with <Loading>.
+  // When created while hydrating, unobserved elements return the server's `false`
+  // until the observer reports them (instead of suspending inside <Loading>).
   // When called inside a reactive scope, tracks the store slot reactively.
   const isVisible = (el: Element): boolean => {
-    // `settled()` is tracked, so readers re-run with the live value once hydration settles.
-    // `isHydrating()` covers an observer created outside hydration (e.g. in a module-level root),
-    // whose `settled()` is always true: its readers re-run when hydration ends, or on a report.
-    if (!settled() || isHydrating()) {
-      if (isHydrating()) trackHydrationEnd();
-      observed();
-      servedServerValue.add(el);
-      return false;
-    }
     const idx = indexMap.get(el);
     if (idx === undefined || !entries[idx]) {
       observed();
-      // Once served, keep `false` until the report rather than going pending at settle: inside a
-      // revealed <Loading>, Solid would hold the effect that starts observing the element until
-      // the pending read resolves, which then never happens.
-      if (servedServerValue.has(el)) return false;
+      if (hydrating) return false;
       throw new NotReadyError("Element has not yet been observed");
     }
     return entries[idx].isIntersecting;
@@ -326,9 +302,7 @@ export type VisibilitySetter<Ctx extends {} = {}> = (
  *
  * When `initialValue` is omitted, `visible()` throws `NotReadyError` until the
  * first IntersectionObserver callback fires — integrates with `<Loading>` for a
- * natural loading fallback. While hydrating (until hydration settles) it returns
- * the server's value instead; once read then, it keeps returning `false`, to any
- * reader, until the first observation:
+ * natural loading fallback:
  *
  * ```tsx
  * const visible = createVisibilityObserver(() => el)
@@ -359,34 +333,19 @@ export function createVisibilityObserver(
   if (isServer) return () => options?.initialValue ?? false;
 
   // rawVisible tracks the actual observed value; NOT_SET means "first IO hasn't fired yet".
+  // When created while hydrating without an explicit initialValue, start at the server's `false`
+  // so claiming readers match the server without suspending, then update on the first report.
   const [rawVisible, setRawVisible] = createSignal<boolean | typeof NOT_SET>(
-    options?.initialValue !== undefined ? options.initialValue : NOT_SET,
+    options?.initialValue !== undefined ? options.initialValue : isHydrating() ? false : NOT_SET,
     { ownedWrite: true },
   );
-  // The server rendered `initialValue ?? false`: every read while hydrating returns that, and
-  // without `initialValue`, once read then, the accessor keeps returning `false` (to any reader)
-  // until the first observation, as `isVisible` does per element.
-  const settled = createHydrationSettled();
-  const trackHydrationEnd = createHydrationEndTracker();
-  let servedServerValue = false;
 
   // Plain accessor — reading rawVisible() inside a reactive scope is tracked normally.
   // Throwing from a plain function (not a computed signal) avoids caching issues
   // when called outside a reactive scope between state transitions.
   const visible = (): boolean => {
-    // As in `isVisible`: `settled()` is tracked, and `isHydrating()` covers an observer created
-    // outside hydration, whose readers re-run when hydration ends or on the first observation.
-    if (!settled() || isHydrating()) {
-      if (isHydrating()) trackHydrationEnd();
-      rawVisible();
-      servedServerValue = true;
-      return options?.initialValue ?? false;
-    }
     const val = rawVisible();
-    if (val === NOT_SET) {
-      if (servedServerValue) return false;
-      throw new NotReadyError("Visibility not yet observed");
-    }
+    if (val === NOT_SET) throw new NotReadyError("Visibility not yet observed");
     return val;
   };
 

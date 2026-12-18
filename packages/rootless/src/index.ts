@@ -1,6 +1,7 @@
 import {
   createRoot,
   getOwner,
+  isHydrating,
   onCleanup,
   runWithOwner,
   type Owner,
@@ -9,7 +10,6 @@ import {
   type Signal,
   type Setter,
 } from "solid-js";
-import { sharedConfig } from "solid-js/internal";
 import { isServer } from "@solidjs/web";
 import {
   type AnyFunction,
@@ -185,12 +185,15 @@ export function createHydratableSingletonRoot<T>(factory: (dispose: VoidFunction
   const owner = createLazyScope(getOwner());
   const singleton = createSingletonRoot(factory, owner);
   return () => {
-    if (!isServer && !sharedConfig.hydrating) return singleton();
-    // Each call gets its own root here, so tie it to the caller: otherwise a module-level
-    // singleton (null owner) leaves one undisposed root, with its listeners, per hydrated caller.
-    // Registering a cleanup takes no hydration id, so server and client ids still line up.
+    if (!isServer && !isHydrating()) return singleton();
+    // Each call gets its own root here, tied to the caller via tryOnCleanup so it doesn't leak.
+    // For module-level singletons (`owner === null`), create a transparent root under the caller
+    // on both sides instead of detaching under `null`: detaching severs the `_parent` chain to
+    // Solid's `_claimOwner`, making `isHydrating()` return `false` inside streamed boundaries.
     let dispose!: VoidFunction;
-    const value = runWithOwner(owner, () => createRoot(d => factory((dispose = d))));
+    const value = owner
+      ? runWithOwner(owner, () => createRoot(d => factory((dispose = d))))
+      : createRoot(d => factory((dispose = d)), { transparent: true });
     tryOnCleanup(dispose);
     return value;
   };

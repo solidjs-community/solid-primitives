@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { flush } from "solid-js";
 import {
   expectInvariant,
   runReaderScenario,
   type ReaderReport,
 } from "../../../scripts/test-utils/reader-scenario.ts";
+import { renderStagedStream } from "../../../scripts/test-utils/staged-stream-harness.ts";
 
 // `isTop()` read by an interactive shell and two streamed boundaries, against a real, staged
 // stream (scripts/test-utils/reader-scenario.ts). The server stub renders `false`; the shell's
@@ -76,4 +78,68 @@ describe("dismissable hydration value invariant (staged stream)", () => {
       }
     });
   }
+
+  // Structural branching: <Show when={layer.isTop()}> transitions from server fallback to active
+  // in both the shell and streamed boundaries without shifting sibling hydration keys.
+  it("<Show when={layer.isTop()}> hydrates cleanly across shell and streamed boundaries", async () => {
+    const stream = await renderStagedStream(
+      `import { createMemo, Loading, Show } from "solid-js";
+import { createDismissableLayer } from "@solid-primitives/dismissable";
+const wait = (ms: number, v: string) => new Promise<string>(r => setTimeout(() => r(v), ms));
+const g = globalThis as any;
+g.__sibs = {};
+function Layer(props: { id: string }) {
+  const el = ${layerElement};
+  const layer = createDismissableLayer({ ref: () => el, onDismiss: () => {} });
+  return (
+    <section id={props.id}>
+      <Show when={layer.isTop()} fallback={<i class="status">inactive</i>}>
+        <b class="status">top</b>
+      </Show>
+      <p id={"sib-" + props.id} ref={e => (g.__sibs[props.id] = e)}>after</p>
+    </section>
+  );
+}
+export default function App() {
+  const a = createMemo(async () => wait(30, "A"));
+  const b = createMemo(async () => wait(300, "B"));
+  return (
+    <div>
+      <Layer id="shell" />
+      <Loading fallback={<i>a…</i>}><i>{a()}</i><Layer id="a" /></Loading>
+      <Loading fallback={<i>b…</i>}><i>{b()}</i><Layer id="b" /></Loading>
+    </div>
+  );
+}`,
+      import.meta.dirname,
+    );
+    const g = globalThis as any;
+    expect(stream.chunks.length).toBe(4);
+    await stream.hydrateShell();
+    try {
+      const shellSib = document.getElementById("sib-shell");
+      expect(g.__sibs.shell).toBe(shellSib);
+      flush();
+      expect(stream.container.querySelector("#shell .status")!.textContent).toBe("top");
+
+      let serverA: Element | null = null;
+      await stream.deliver(() => (serverA = document.getElementById("sib-a")));
+      flush();
+      expect(g.__sibs.a).toBe(serverA);
+      expect(stream.container.querySelector("#shell .status")!.textContent).toBe("inactive");
+      expect(stream.container.querySelector("#a .status")!.textContent).toBe("top");
+
+      let serverB: Element | null = null;
+      await stream.deliver(() => (serverB = document.getElementById("sib-b")));
+      flush();
+      expect(g.__sibs.b).toBe(serverB);
+      expect(stream.container.querySelector("#a .status")!.textContent).toBe("inactive");
+      expect(stream.container.querySelector("#b .status")!.textContent).toBe("top");
+      expect(stream.consoleMessages).toEqual([]);
+    } finally {
+      delete g.__sibs;
+      document.body.querySelectorAll(":scope > div:empty").forEach(el => el.remove());
+      stream.cleanup();
+    }
+  });
 });

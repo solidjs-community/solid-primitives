@@ -2,6 +2,6 @@
 "@solid-primitives/keyboard": patch
 ---
 
-fix(keyboard): keep `createKeyHold` from breaking hydration (#1181)
+fix(keyboard): keep keyboard singletons and `createKeyHold` hydration-safe (#1181)
 
-`createKeyHold` returned a memo on the client only, which took a hydration id the server never took, so every element rendered after it in a server-rendered app stayed dead. The memo is now `transparent`, so it takes no id. It still reads the live key state, as before.
+`createKeyHold`'s client-only memo is now `transparent`, and the shared singleton primitives (`useKeyDownEvent`, `useKeyDownList`, `useCurrentlyHeldKey`, `useKeyDownSequence`) return a per-consumer view (`createSignal` + `onSettled`) so claiming readers always see the server value even when a key was already held before hydration.

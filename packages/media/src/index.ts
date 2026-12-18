@@ -1,12 +1,7 @@
-import { type Accessor, isHydrating } from "solid-js";
+import { type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 import { makeEventListener } from "@solid-primitives/event-listener";
-import {
-  entries,
-  noop,
-  createHydratableSignal,
-  createHydrationEndTracker,
-} from "@solid-primitives/utils";
+import { entries, noop, createHydratableSignal } from "@solid-primitives/utils";
 import { createHydratableStaticStore } from "@solid-primitives/static-store";
 import { createHydratableSingletonRoot } from "@solid-primitives/rootless";
 
@@ -180,26 +175,7 @@ export function createBreakpoints<T extends Breakpoints>(
         setMatches(token, e.matches as any),
       );
 
-  // Breakpoints created outside hydration (e.g. in a module-level root) already hold the live
-  // state when hydration starts. A read while hydrating must still return the server's fallback,
-  // and the reader has to re-run once hydration ends, because the store may never change again.
-  const trackHydrationEnd = createHydrationEndTracker();
-  const gated = {} as Matches<T>;
-  for (const token of Object.keys(matches))
-    Object.defineProperty(gated, token, {
-      enumerable: true,
-      get: () => {
-        if (isHydrating()) {
-          // Track the store too, so the reader also re-runs when it changes, e.g. when the live
-          // state is applied a frame after this hydration pass, before all of hydration ends.
-          trackHydrationEnd();
-          matches[token];
-          return fallback[token];
-        }
-        return matches[token];
-      },
-    });
-  return withKey(gated);
+  return withKey(matches);
 }
 
 /**

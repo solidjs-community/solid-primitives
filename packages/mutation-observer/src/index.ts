@@ -1,12 +1,8 @@
-import { onCleanup } from "solid-js";
+import { createTrackedEffect, getOwner, onCleanup, onSettled, untrack } from "solid-js";
 import { isServer } from "@solidjs/web";
-import {
-  access,
-  asArray,
-  noop,
-  onClientSettled,
-  type MaybeAccessor,
-} from "@solid-primitives/utils";
+import { access, asArray, noop, type MaybeAccessor } from "@solid-primitives/utils";
+
+type TrackedEffectOptions = Parameters<typeof createTrackedEffect>[1];
 
 export type MutationObserverAdd = (
   target: Node,
@@ -20,7 +16,6 @@ export type MutationObserverReturn = [
     stop: VoidFunction;
     /** `undefined` on the server. */
     instance: MutationObserver;
-    /** `false` on the server, `true` on the client: don't branch rendering on it (it would break hydration). */
     isSupported: boolean;
   },
 ];
@@ -74,9 +69,7 @@ export function createMutationObserver(
   b: MutationObserverInit | MutationCallback,
   c?: MutationCallback,
 ): MutationObserverReturn {
-  // Server stub: no reactive nodes, so the client's (transparent) settle hook has nothing to
-  // match and nothing rendered after it shifts hydration ids (#1181).
-  if (isServer)
+  if (isServer) {
     return [
       noop,
       {
@@ -86,6 +79,7 @@ export function createMutationObserver(
         isSupported: false,
       },
     ];
+  }
 
   let defaultOptions: MutationObserverInit, callback: MutationCallback;
   if (typeof b === "function") {
@@ -105,9 +99,11 @@ export function createMutationObserver(
   };
   const stop = () => instance.disconnect();
 
-  // `onClientSettled` is a transparent `onSettled`: the server never creates it, so it must take
-  // no hydration id here (#1181).
-  onClientSettled(start);
+  if (getOwner()) {
+    createTrackedEffect(() => untrack(start), { transparent: true } as TrackedEffectOptions);
+  } else {
+    onSettled(start);
+  }
   onCleanup(stop);
 
   return [add, { start, stop, instance, isSupported: true }];

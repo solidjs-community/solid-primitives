@@ -106,10 +106,6 @@ return <div contenteditable onInput={inputMaskHandler}></div>;
 
 For more information about input-mask, see its [README.md](../input-mask/README.md).
 
-#### Server rendering and hydration
-
-The server can't see the document's selection, so there `selection()` is always `[null, NaN, NaN]`. While hydrating, the client reads the same, even if something was already selected (an autofocused input, say). Read after that, it returns the document's selection: a reader served the server's value re-runs on the next selection change, or when hydration ends.
-
 #### By-product: getTextNodes
 
 Since we need it for the selection inside contentEditable elements, there is a function called `getTextNodes` that will return all text nodes inside the given DOM node in their actual order, even if encapsulated by other elements:

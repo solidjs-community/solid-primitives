@@ -32,8 +32,6 @@ pnpm add @solid-primitives/vibrate
 
 Returns `true` when the [Vibration API](https://developer.mozilla.org/en-US/docs/Web/API/Vibration_API) is available. Useful for conditionally rendering haptic UI or showing fallback content.
 
-It is a plain, non-reactive check. In a server-rendered app, don't read it while rendering: the server renders `false` and a supporting device reads `true` while hydrating, which breaks hydration. Read it in event handlers and effects, or gate rendering on `supported` from `createVibrate`/`createPulse`.
-
 ```tsx repl
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
@@ -121,8 +119,6 @@ stop();
 
 A reactive primitive tied to the current reactive owner. Returns `{ vibrating, start, stop, supported }`. Cleans up automatically on owner disposal.
 
-`supported` is `false` on the server and to a reader claiming server-rendered DOM (matching what the server rendered), and `true` on a supporting device otherwise: event handlers and effects running after their component hydrated get `true` even while streamed boundaries are still pending. In a server-rendered app, read it as a property (`v.supported`) in JSX so it updates once the page's hydration ends; a destructured copy keeps the value it had when `createVibrate` ran, so in a component created while hydrating it stays `false` for good, in event handlers and effects too. For checks outside JSX, `isVibrationSupported()` is always accurate on the client. The same goes for `createPulse`.
-
 ```tsx repl
 import { render } from "@solidjs/web";
 import { createSignal } from "solid-js";
@@ -130,8 +126,7 @@ import { createVibrate } from "@solid-primitives/vibrate";
 
 function Demo() {
   const [pattern, setPattern] = createSignal<number | number[]>([200, 100, 200]);
-  const vibrate = createVibrate(pattern, { interval: 1000 });
-  const { vibrating, start, stop } = vibrate;
+  const { vibrating, start, stop, supported } = createVibrate(pattern, { interval: 1000 });
   return (
     <>
       <button onClick={() => (vibrating() ? stop() : start())}>
@@ -142,7 +137,7 @@ function Demo() {
       <p>pattern: {JSON.stringify(pattern())}</p>
       <p>{vibrating() ? "Vibrating" : "Idle"}</p>
       <p>
-        {vibrate.supported
+        {supported
           ? "No buzz? Vibration may be blocked in this iframe — try on an Android device."
           : "Vibration API not available — controls are no-ops."}
       </p>
@@ -298,8 +293,7 @@ import { createPulse } from "@solid-primitives/vibrate";
 
 function Demo() {
   const [hz, setHz] = createSignal(2);
-  const pulse = createPulse(hz);
-  const { pulsing, start, stop } = pulse;
+  const { pulsing, start, stop, supported } = createPulse(hz);
   return (
     <>
       <button onClick={() => (pulsing() ? stop() : start())}>{pulsing() ? "Stop" : "Pulse"}</button>
@@ -316,7 +310,7 @@ function Demo() {
       </label>
       <p>{pulsing() ? "Pulsing — drag the slider to change the rhythm" : "Idle"}</p>
       <p>
-        {pulse.supported
+        {supported
           ? "No buzz? Vibration may be blocked in this iframe — try on an Android device."
           : "Vibration API not available — controls are no-ops."}
       </p>

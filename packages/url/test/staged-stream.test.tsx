@@ -5,6 +5,7 @@ import {
   runReaderScenario,
   type ReaderReport,
 } from "../../../scripts/test-utils/reader-scenario.ts";
+import { renderStagedStream } from "../../../scripts/test-utils/staged-stream-harness.ts";
 
 // A request URL never carries the #hash, so the server renders the location without it. Add one
 // once the shell hydrated, so the client value differs while both boundaries are pending. Tests
@@ -62,33 +63,78 @@ describe("url hydration value invariant (staged stream)", () => {
       await check(report, setupRead);
     });
 
-  // Pinned: a boundary that creates its own createLocationState after the hash changed never
-  // sees the location change, so a reader served the hash-less location during its claim re-runs
-  // only once the whole page has hydrated (the hydration-end tracker). Boundary `a` keeps the
-  // server's value while `b` is pending. The page-wide settled() gate behaved the same here;
-  // #1199 tracks a per-claim signal. It isn't stuck: every reader is live at the end.
-  for (const setupRead of [true, false])
-    it(`pinned: a boundary's own createLocationState waits for the page (setup read: ${setupRead})`, async () => {
+  // A boundary that creates its own createLocationState starts at the hash-less server location
+  // and syncs the full window.location in onSettled, without waiting for other pending boundaries.
+  for (const setupRead of [true, false]) {
+    it(`a boundary's own createLocationState holds the invariant (setup read: ${setupRead})`, async () => {
       const report = await run(
         `const read = show(createLocationState(FALLBACK));
   const makeLateRead = () => show(createLocationState(FALLBACK));`,
         setupRead,
       );
-      expect(report.consoleMessages).toEqual([]);
-      expect(report.shell).toEqual({
-        reusedServerNode: true,
-        textWhilePending: LIVE,
-        clickWhilePending: LIVE,
-      });
-      expect(report.a.reusedServerNode).toBe(true);
-      expect(report.a.reads).toEqual([[true, SERVER]]);
-      expect(report.a.textAfterResume).toBe(SERVER);
-      expect(report.b.reusedServerNode).toBe(true);
-      expect(report.b.reads).toEqual([
-        [true, SERVER],
-        [false, LIVE],
-      ]);
-      expect(report.b.textAfterResume).toBe(LIVE);
-      expect(report.final).toEqual({ shell: LIVE, a: LIVE, b: LIVE, click: LIVE });
+      await expectInvariant(report, { server: SERVER, live: LIVE });
     });
+
+    it(`useSharedLocationState per boundary holds the invariant (setup read: ${setupRead})`, async () => {
+      const report = await runReaderScenario(
+        {
+          module: `import { setLocationFallback, useSharedLocationState, type LocationState } from "@solid-primitives/url";
+setLocationFallback(${JSON.stringify(serverHref)});
+const show = ([state]: [LocationState, unknown]) => () => \`\${state.hash}|\${state.href}\`;`,
+          setup: `const read = show(useSharedLocationState());
+  const makeLateRead = () => show(useSharedLocationState());`,
+          setupRead,
+          makeLive: () => {
+            history.replaceState(null, "", "/?q=1#live");
+            flush();
+          },
+        },
+        import.meta.dirname,
+      );
+      await expectInvariant(report, { server: SERVER, live: LIVE });
+    });
+  }
+
+  it("dynamically mounted createLocationState starts immediately live while a boundary is still pending", async () => {
+    const stream = await renderStagedStream(
+      `import { createMemo, createSignal, isHydrating, Loading, Show, untrack } from "solid-js";
+import { createLocationState } from "@solid-primitives/url";
+const wait = (ms: number, v: string) => new Promise<string>(r => setTimeout(() => r(v), ms));
+const FALLBACK = ${JSON.stringify(serverHref)};
+const g = globalThis as any;
+function Dynamic() {
+  const [state] = createLocationState(FALLBACK);
+  g.__dynSetup = [isHydrating(), untrack(() => \`\${state.hash}|\${state.href}\`)];
+  return <b id="dyn">{\`\${state.hash}|\${state.href}\`}</b>;
+}
+export default function App() {
+  const [open, setOpen] = createSignal(false);
+  const slow = createMemo(async () => wait(200, "S"));
+  return (
+    <div>
+      <button id="open" onClick={() => setOpen(true)}>open</button>
+      <Show when={open()}><Dynamic /></Show>
+      <Loading fallback={<i>slow…</i>}><span id="slow">{slow()}</span></Loading>
+    </div>
+  );
+}`,
+      import.meta.dirname,
+    );
+    await stream.hydrateShell();
+    const g = globalThis as any;
+    try {
+      history.replaceState(null, "", "/?q=1#live");
+      expect(stream.pending()).toBe(1);
+      (stream.container.querySelector("#open") as HTMLButtonElement).click();
+      flush();
+      expect(g.__dynSetup).toEqual([false, LIVE]);
+      expect(stream.container.querySelector("#dyn")!.textContent).toBe(LIVE);
+      await stream.deliver();
+      expect(stream.container.querySelector("#slow")!.textContent).toBe("S");
+      expect(stream.consoleMessages).toEqual([]);
+    } finally {
+      delete g.__dynSetup;
+      stream.cleanup();
+    }
+  });
 });

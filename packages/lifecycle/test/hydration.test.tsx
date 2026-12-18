@@ -1,10 +1,12 @@
 import { describe, it, expect, afterEach } from "vitest";
-import { flush } from "solid-js";
+import { affects, createRoot, flush } from "solid-js";
+import { createIsMounted } from "../src/index.ts";
 import {
   expectPrimitiveHydrates,
   renderHydrationRoundTrip,
   type HydrationRoundTripResult,
 } from "../../../scripts/test-utils/hydration-harness.ts";
+import { expectInvariant, runReaderScenario } from "../../../scripts/test-utils/reader-scenario.ts";
 
 // A client-side owner created in the factory needs a matching server owner, or the hydration
 // ids of everything after it shift and later elements miss their server-rendered twins.
@@ -93,4 +95,54 @@ describe("lifecycle hydration: values read during render", () => {
       },
       import.meta.dirname,
     ));
+
+  it("createIsMounted called inside createTrackedEffect while hydrating works without warnings", async () => {
+    const g = globalThis as any;
+    result = await renderHydrationRoundTrip(
+      `import { createTrackedEffect, isHydrating } from "solid-js";
+import { createIsMounted } from "@solid-primitives/lifecycle";
+const g = globalThis as any;
+g.__seen = [];
+export default function App() {
+  let mounted: (() => boolean) | undefined;
+  createTrackedEffect(() => {
+    mounted ??= createIsMounted();
+    if (typeof document !== "undefined") g.__seen.push([isHydrating(), mounted()]);
+  });
+  return <p id="ok">ok</p>;
+}`,
+      import.meta.dirname,
+    );
+    try {
+      flush();
+      expect(result.consoleMessages).toEqual([]);
+      expect(g.__seen).toEqual([
+        [true, false],
+        [false, true],
+      ]);
+    } finally {
+      delete g.__seen;
+    }
+  });
+
+  it("createIsMounted holds the staged-stream value invariant per boundary", async () => {
+    const report = await runReaderScenario(
+      {
+        module: `import { createIsMounted } from "@solid-primitives/lifecycle";`,
+        setup: `const read = createIsMounted();
+  const makeLateRead = () => createIsMounted();`,
+        setupRead: true,
+      },
+      import.meta.dirname,
+    );
+    await expectInvariant(report, { server: "false", live: "true" });
+  });
+
+  it("createIsMounted returns a real Solid signal accepted by affects()", () => {
+    createRoot(dispose => {
+      const mounted = createIsMounted();
+      expect(() => affects(mounted)).not.toThrow();
+      dispose();
+    });
+  });
 });

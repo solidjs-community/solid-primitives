@@ -97,25 +97,3 @@ export default function App() {
     }
   });
 });
-
-// A list created outside hydration (a module-level root runs before hydrate()) may be enumerated
-// before hydrate(), with no later change. Reads while hydrating return the server's empty list,
-// and readers must still switch to the live list once hydration ends.
-describe("devices hydration: created outside hydration", () => {
-  it.each(counts)("%s in a module-level root switches to the live list", (name, count) =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { createRoot } from "solid-js";
-${imports}
-const list = createRoot(() => ${name}());`,
-        setup: ``,
-        body: `<b id="count">{list().length}</b>`,
-        inspect: container => {
-          flush();
-          expect(container.querySelector("#count")!.textContent).toBe(String(count));
-        },
-      },
-      import.meta.dirname,
-    ),
-  );
-});

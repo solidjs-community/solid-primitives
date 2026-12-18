@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { affects, createRoot, flush, refresh } from "solid-js";
+import { createDevices, createMicrophones } from "../src/index.ts";
 import {
   expectInvariant,
   runReaderScenario,
   type ReaderReport,
 } from "../../../scripts/test-utils/reader-scenario.ts";
+import { renderStagedStream } from "../../../scripts/test-utils/staged-stream-harness.ts";
 
 // jsdom has no navigator.mediaDevices. The stub reports one device, then three after a
 // `devicechange`; vitest runs files in one worker (isolate: false), so restore it after.
@@ -110,37 +113,83 @@ describe("devices hydration value invariant (staged stream)", () => {
       await expectInvariant(report, { server: "0", live: "3" });
     });
   }
-});
 
-// A list created in a module-level root and enumerated before hydration, which never changes
-// afterwards: a reader that claimed with the server's empty list has nothing to re-run it but the
-// end of the page's hydration, which waits for every streamed boundary. The shell's text and
-// `a`'s stay "0" while `b` is pending (the click handler, run outside hydration, reads the live
-// list). Pinned until a reader can learn that its own claim ended (#1199).
-it("pinned: a list enumerated before hydration that never changes", async () => {
-  const report = await runReaderScenario(
-    {
-      module: `import { createRoot } from "solid-js";
+  // Structural branching: <For each={devices()}> transitions from server fallback to live items
+  // in both the shell and streamed boundaries without breaking sibling hydration.
+  it("<For each={createDevices()}> hydrates cleanly across shell and streamed boundaries", async () => {
+    const stream = await renderStagedStream(
+      `import { createMemo, For, Loading } from "solid-js";
 import { createDevices } from "@solid-primitives/devices";
-const list = createRoot(() => createDevices());
-await new Promise(resolve => setTimeout(resolve, 5));`,
-      setup: `const read = () => list().length;
-  const makeLateRead = () => read;`,
-      setupRead: false,
-    },
-    import.meta.dirname,
+const wait = (ms: number, v: string) => new Promise<string>(r => setTimeout(() => r(v), ms));
+const g = globalThis as any;
+g.__sibs = {};
+function List(props: { id: string; devices: ReturnType<typeof createDevices> }) {
+  return (
+    <section id={props.id}>
+      <ul>
+        <For each={props.devices()} fallback={<li class="empty">none</li>}>
+          {d => <li class="dev">{d.label}</li>}
+        </For>
+      </ul>
+      <p id={"sib-" + props.id} ref={el => (g.__sibs[props.id] = el)}>after</p>
+    </section>
   );
-  expect(report.consoleMessages).toEqual([]);
-  expect(report.shell).toEqual({
-    reusedServerNode: true,
-    textWhilePending: "0",
-    clickWhilePending: "1",
+}
+export default function App() {
+  const devices = createDevices();
+  const a = createMemo(async () => wait(30, "A"));
+  const b = createMemo(async () => wait(300, "B"));
+  return (
+    <div>
+      <List id="shell" devices={devices} />
+      <Loading fallback={<i>a…</i>}><i>{a()}</i><List id="a" devices={devices} /></Loading>
+      <Loading fallback={<i>b…</i>}><i>{b()}</i><List id="b" devices={devices} /></Loading>
+    </div>
+  );
+}`,
+      import.meta.dirname,
+    );
+    const g = globalThis as any;
+    expect(stream.chunks.length).toBe(4);
+    await stream.hydrateShell();
+    try {
+      const shellSib = document.getElementById("sib-shell");
+      expect(g.__sibs.shell).toBe(shellSib);
+      await makeLive();
+      flush();
+      expect([...stream.container.querySelectorAll("#shell .dev")].map(n => n.textContent)).toEqual(
+        ["audioinput", "audiooutput", "videoinput"],
+      );
+
+      for (const name of ["a", "b"] as const) {
+        let serverSib: Element | null = null;
+        await stream.deliver(() => (serverSib = document.getElementById(`sib-${name}`)));
+        flush();
+        expect(g.__sibs[name]).toBe(serverSib);
+        expect(
+          [...stream.container.querySelectorAll(`#${name} .dev`)].map(n => n.textContent),
+        ).toEqual(["audioinput", "audiooutput", "videoinput"]);
+      }
+      expect(stream.consoleMessages).toEqual([]);
+    } finally {
+      delete g.__sibs;
+      stream.cleanup();
+    }
   });
-  for (const name of ["a", "b"] as const) {
-    expect(report[name].reusedServerNode).toBe(true);
-    expect(report[name].reads[0]).toEqual([true, "0"]);
-  }
-  expect(report.a.textAfterResume).toBe("0");
-  expect(report.b.textAfterResume).toBe("1");
-  expect(report.final).toEqual({ shell: "1", a: "1", b: "1", click: "1" });
+
+  it("createDevices and createMicrophones return real Solid sources accepted by affects() and refresh()", async () => {
+    let dispose!: () => void;
+    const [devices, mics] = createRoot(d => {
+      dispose = d;
+      return [createDevices(), createMicrophones()] as const;
+    });
+    try {
+      expect(() => affects(devices)).not.toThrow();
+      expect(() => affects(mics)).not.toThrow();
+      await expect(refresh(devices)).resolves.toBeDefined();
+      await expect(refresh(mics)).resolves.toBeDefined();
+    } finally {
+      dispose();
+    }
+  });
 });

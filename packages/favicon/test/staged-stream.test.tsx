@@ -1,4 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
+import { affects, createRoot } from "solid-js";
+import { createFaviconAnimation, createFaviconBadge, createFaviconScheme } from "../src/index.ts";
 import {
   expectInvariant,
   runReaderScenario,
@@ -112,13 +114,10 @@ describe("favicon hydration value invariant (staged stream)", () => {
         else await expectInvariant(report, { server, live: live() });
       });
 
-  // A scheme created inside each boundary after the client switched to dark: the boundary claims
-  // with the server's light scheme, and its value never changes afterwards, so only the end of
-  // the page's hydration re-runs it. `a` stays light while `b` is pending; `b`, the last
-  // boundary, goes live as the page settles. Pinned until a reader can learn that its own claim
-  // ended (#1199).
+  // A scheme created inside each boundary after the client switched to dark: each boundary starts
+  // at the server's light scheme and switches to dark once its own pass settles.
   for (const setupRead of [true, false])
-    it(`pinned: createFaviconScheme created in each boundary (setup read: ${setupRead})`, async () => {
+    it(`createFaviconScheme created in each boundary (setup read: ${setupRead})`, async () => {
       const report = await runReaderScenario(
         {
           module,
@@ -130,30 +129,13 @@ describe("favicon hydration value invariant (staged stream)", () => {
         },
         import.meta.dirname,
       );
-      expect(report.consoleMessages).toEqual([]);
-      expect(report.shell).toEqual({
-        reusedServerNode: true,
-        textWhilePending: "dark",
-        clickWhilePending: "dark",
-      });
-      for (const name of ["a", "b"] as const) {
-        expect(report[name].reusedServerNode).toBe(true);
-        expect(report[name].reads[0]).toEqual([true, "light"]);
-        if (setupRead) expect(report[name].setupRead).toEqual([true, "light"]);
-      }
-      expect(report.a.textAfterResume).toBe("light");
-      expect(report.b.textAfterResume).toBe("dark");
-      expect(report.final).toEqual({ shell: "dark", a: "dark", b: "dark", click: "dark" });
+      await expectInvariant(report, { server: "light", live: "dark" });
     });
 
-  // A client value that differs from the server's from the start and never changes afterwards
-  // (here: `createFavicon`'s href, resolved against `document.baseURI` on the client only). A
-  // reader served the server's value has nothing to re-run it but the end of the page's
-  // hydration, which waits for every streamed boundary: the shell's text stays on the server's
-  // href while a boundary is pending (an event handler, run outside hydration, reads the live
-  // one), and so does `a` once its claim is over. Pinned until a reader can learn that its own
-  // claim ended (#1199).
-  it("pinned: a value that never changes stays on the server's until the page settles", async () => {
+  // A constant href that resolves against document.baseURI on the client only: starts at the
+  // server's raw href and switches to the resolved URL in onSettled, without waiting for pending
+  // boundaries.
+  it("createFavicon with a constant href holds the invariant", async () => {
     const report = await runReaderScenario(
       {
         module,
@@ -163,19 +145,39 @@ describe("favicon hydration value invariant (staged stream)", () => {
       },
       import.meta.dirname,
     );
-    const live = resolved("/a.svg");
-    expect(report.consoleMessages).toEqual([]);
-    expect(report.shell).toEqual({
-      reusedServerNode: true,
-      textWhilePending: "/a.svg",
-      clickWhilePending: live,
+    await expectInvariant(report, { server: "/a.svg", live: resolved("/a.svg") });
+  });
+
+  // Exercises `createCanvasFavicon` through `createFaviconBadge`: server renders the raw href,
+  // claiming reads see the raw href, and post-settle draws produce the composited data URL.
+  for (const setupRead of [true, false])
+    it(`createFaviconBadge (createCanvasFavicon) holds the invariant (setup read: ${setupRead})`, async () => {
+      const report = await runReaderScenario(
+        {
+          module: `import { createFaviconBadge } from "@solid-primitives/favicon";
+const show = (href: () => string) => () => (href().startsWith("data:mock;") ? "composited" : href());`,
+          setup: `const read = show(createFaviconBadge("/a.svg", 3));
+  const makeLateRead = () => show(createFaviconBadge("/a.svg", 3));`,
+          setupRead,
+          makeLive: async () => {
+            await new Promise(r => setTimeout(r, 0));
+          },
+        },
+        import.meta.dirname,
+      );
+      await expectInvariant(report, { server: "/a.svg", live: "composited" });
     });
-    expect(report.a.reads[0]).toEqual([true, "/a.svg"]);
-    expect(report.a.reusedServerNode).toBe(true);
-    expect(report.a.textAfterResume).toBe("/a.svg");
-    expect(report.b.reads[0]).toEqual([true, "/a.svg"]);
-    expect(report.b.reusedServerNode).toBe(true);
-    expect(report.b.textAfterResume).toBe(live);
-    expect(report.final).toEqual({ shell: live, a: live, b: live, click: live });
+
+  it("favicon signal accessors are real Solid sources accepted by affects()", () => {
+    createRoot(dispose => {
+      const scheme = createFaviconScheme({ light: "/l.svg", dark: "/d.svg" });
+      const anim = createFaviconAnimation(["/1.png", "/2.png"], { autoplay: false });
+      const badge = createFaviconBadge("/a.svg", 3);
+      expect(() => affects(scheme.scheme)).not.toThrow();
+      expect(() => affects(anim.frame)).not.toThrow();
+      expect(() => affects(anim.playing)).not.toThrow();
+      expect(() => affects(badge)).not.toThrow();
+      dispose();
+    });
   });
 });

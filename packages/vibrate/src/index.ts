@@ -1,12 +1,6 @@
-import { createSignal, onCleanup, createEffect, isHydrating, type Accessor } from "solid-js";
+import { createSignal, onCleanup, createEffect, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
-import {
-  INTERNAL_OPTIONS,
-  noop,
-  access,
-  createHydrationEndTracker,
-  type MaybeAccessor,
-} from "@solid-primitives/utils";
+import { INTERNAL_OPTIONS, noop, access, type MaybeAccessor } from "@solid-primitives/utils";
 
 export type VibratePattern = number | number[];
 
@@ -77,8 +71,7 @@ export function makeVibrate(
  *
  * @param pattern Duration in ms, an array of alternating durations, or a reactive accessor.
  * @param options Optional `interval` to repeat the pattern periodically.
- * @returns `{ vibrating, start, stop, supported }`. `supported` reads `false` while hydrating, as
- *   on the server; read it as a property in JSX or a tracked scope to pick up the client's value.
+ * @returns `{ vibrating, start, stop, supported }`
  *
  * @example
  * ```ts
@@ -99,15 +92,11 @@ export function createVibrate(
   stop: VoidFunction;
   supported: boolean;
 } {
-  if (!isVibrationSupported()) {
-    return { vibrating: () => false, start: noop, stop: noop, supported: false };
-  }
+  const supported = isVibrationSupported();
 
-  // The server always renders `supported` as `false`, and Solid doesn't patch values that differ
-  // while hydrating, so a reader claiming server DOM gets `false` (#1181). The getter below keeps
-  // the `boolean` type while staying reactive where it is read as a property in JSX or another
-  // tracked scope.
-  const trackHydrationEnd = createHydrationEndTracker();
+  if (!supported) {
+    return { vibrating: () => false, start: noop, stop: noop, supported };
+  }
 
   const { interval } = options;
   const [vibrating, setVibrating] = createSignal<boolean>(false, INTERNAL_OPTIONS);
@@ -161,19 +150,7 @@ export function createVibrate(
 
   onCleanup(stop);
 
-  return {
-    vibrating,
-    start,
-    stop,
-    get supported() {
-      // A read made while claiming server DOM returns the server's `false` and re-runs once
-      // hydration ends; any other read (including an interactive reader while streamed
-      // boundaries are still pending) returns `true`.
-      if (!isHydrating()) return true;
-      trackHydrationEnd();
-      return false;
-    },
-  };
+  return { vibrating, start, stop, supported };
 }
 
 // Duration of a single repeating chunk sent to navigator.vibrate.
@@ -250,8 +227,7 @@ export function makePulse(
  *
  * @param hz Pulse frequency in Hz, or a reactive accessor returning one.
  * @param options `dutyCycle` controls the on/off ratio (default `0.5`).
- * @returns `{ pulsing, start, stop, supported }`. `supported` reads `false` while hydrating, as
- *   on the server; read it as a property in JSX or a tracked scope to pick up the client's value.
+ * @returns `{ pulsing, start, stop, supported }`
  *
  * @example
  * ```ts
@@ -273,15 +249,11 @@ export function createPulse(
   stop: VoidFunction;
   supported: boolean;
 } {
-  if (!isVibrationSupported()) {
-    return { pulsing: () => false, start: noop, stop: noop, supported: false };
-  }
+  const supported = isVibrationSupported();
 
-  // The server always renders `supported` as `false`, and Solid doesn't patch values that differ
-  // while hydrating, so a reader claiming server DOM gets `false` (#1181). The getter below keeps
-  // the `boolean` type while staying reactive where it is read as a property in JSX or another
-  // tracked scope.
-  const trackHydrationEnd = createHydrationEndTracker();
+  if (!supported) {
+    return { pulsing: () => false, start: noop, stop: noop, supported };
+  }
 
   const { dutyCycle = 0.5 } = options;
   const [pulsing, setPulsing] = createSignal<boolean>(false, INTERNAL_OPTIONS);
@@ -329,17 +301,5 @@ export function createPulse(
 
   onCleanup(stop);
 
-  return {
-    pulsing,
-    start,
-    stop,
-    get supported() {
-      // A read made while claiming server DOM returns the server's `false` and re-runs once
-      // hydration ends; any other read (including an interactive reader while streamed
-      // boundaries are still pending) returns `true`.
-      if (!isHydrating()) return true;
-      trackHydrationEnd();
-      return false;
-    },
-  };
+  return { pulsing, start, stop, supported };
 }

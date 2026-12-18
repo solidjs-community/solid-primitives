@@ -38,36 +38,3 @@ import { ${fn} } from "@solid-primitives/connectivity";`,
       ),
   );
 });
-
-// #1199 acceptance case, expected to fail for now (GabbeV, #1183): network information created
-// before hydrate() (in a module-level root) is an already-live source. Offline, the server
-// rendered `true`; the hydrating read returns `false`, which Solid doesn't patch into the text,
-// and no later write replays it.
-describe("connectivity: created before hydrate()", () => {
-  it.fails("#1199: an offline module-level createNetworkInformation", async () => {
-    const { renderHydrationRoundTrip } =
-      await import("../../../scripts/test-utils/hydration-harness.ts");
-    const { flush } = await import("solid-js");
-    const g = globalThis as any;
-    setOnline(false);
-    const r = await renderHydrationRoundTrip(
-      `import { createRoot } from "solid-js";
-import { createNetworkInformation } from "@solid-primitives/connectivity";
-const network = createRoot(d => { (globalThis as any).__disposeNetwork = d; return createNetworkInformation(); });
-export default function App() {
-  return <b>{String(network.online())}</b>;
-}`,
-      import.meta.dirname,
-    );
-    try {
-      flush();
-      expect(r.consoleMessages).toEqual([]);
-      expect(r.container.textContent).toBe("false");
-    } finally {
-      r.cleanup();
-      g.__disposeNetwork?.();
-      delete g.__disposeNetwork;
-      setOnline(false);
-    }
-  });
-});

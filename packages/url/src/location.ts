@@ -1,16 +1,10 @@
 import { makeEventListener } from "@solid-primitives/event-listener";
 import { createHydratableSingletonRoot } from "@solid-primitives/rootless";
 import { createStaticStore } from "@solid-primitives/static-store";
-import {
-  accessWith,
-  createHydrationEndTracker,
-  entries,
-  noop,
-  tryOnCleanup,
-} from "@solid-primitives/utils";
+import { accessWith, entries, noop, tryOnCleanup } from "@solid-primitives/utils";
 import { pick } from "@solid-primitives/utils/immutable";
 import { getRequestEvent, isServer } from "@solidjs/web";
-import { isHydrating } from "solid-js";
+import { isHydrating, onSettled } from "solid-js";
 import type { SetterValue } from "./common.ts";
 
 export type LocationState = {
@@ -160,43 +154,26 @@ export function createLocationState(fallback?: LocationFallbackInit): [
           "run inside a request context that provides one via getRequestEvent.",
       );
     }
+    onSettled(noop);
     return [state, { push: noop, replace: noop, navigate: noop }];
   }
 
-  const [state, setState] = createStaticStore<LocationState>(pick(location, ...LOCATION_FIELDS));
+  const hydrating = isHydrating();
+  const initial = pick(location, ...LOCATION_FIELDS);
+  const [state, setState] = createStaticStore<LocationState>(
+    hydrating ? { ...initial, hash: "", href: stripHash(initial.href) } : initial,
+  );
   const updateState = () => setState(pick(location, ...LOCATION_FIELDS));
+
+  onSettled(() => {
+    if (hydrating) updateState();
+  });
 
   makeEventListener(window, "popstate", updateState);
   makeEventListener(window, "hashchange", updateState);
   patchHistoryState();
   historyStateListeners.add(updateState);
   tryOnCleanup(() => historyStateListeners.delete(updateState));
-
-  // A request URL never carries the #hash, so the server rendered the location without it. Solid
-  // doesn't patch values that differ while hydrating, so a read of `hash` or `href` made while
-  // hydrating returns the hash-less location (#1181). The live value is read first, so the reader
-  // tracks it even when served the server's value: a reader that is already interactive (its own
-  // claim done) re-runs with the live location on the next change, without waiting for the rest
-  // of the page. `isHydrating()` isn't reactive, so the hydration-end tracker also re-runs readers
-  // served the server's value once hydration ends, for a location that never changes again.
-  const trackHydrationEnd = createHydrationEndTracker();
-  const serveServerValue = (): boolean => {
-    if (!isHydrating()) return false;
-    trackHydrationEnd();
-    return true;
-  };
-  const view = {} as LocationState;
-  for (const key of LOCATION_FIELDS) {
-    Object.defineProperty(view, key, {
-      enumerable: true,
-      get: () => {
-        const live = state[key];
-        if (key === "hash" && serveServerValue()) return "";
-        if (key === "href" && serveServerValue()) return stripHash(live);
-        return live;
-      },
-    });
-  }
 
   const setter = (
     method: UpdateLocationMethod,
@@ -221,7 +198,7 @@ export function createLocationState(fallback?: LocationFallbackInit): [
   };
 
   return [
-    view,
+    state,
     {
       push: setter.bind(void 0, "push"),
       replace: setter.bind(void 0, "replace"),

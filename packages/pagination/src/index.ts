@@ -1,6 +1,5 @@
 import {
   access,
-  afterHydration,
   createServerSafeSignal,
   noop,
   wrapSetter,
@@ -16,6 +15,7 @@ import {
   mapArray,
   flush,
   onCleanup,
+  onSettled,
   untrack,
   isHydrating,
 } from "solid-js";
@@ -442,7 +442,7 @@ export type InfiniteScrollPage<T> = {
  * <Show when={!end()}><div ref={loader} /></Show>
  * ```
  * @param fetcher `(page: number) => Promise<T[]>`
- * @param options.initialPageCount how many pages to request up front, fetched the same way further pages are — defaults to 0 on the server (opt in for SSR content/SEO) and 1 in the browser (when created while hydrating: 0, then 1 in the next frame)
+ * @param options.initialPageCount how many pages to request up front, fetched the same way further pages are — defaults to 0 on the server (opt in for SSR content/SEO) and 1 in the browser
  * @return `pages()` is an accessor for the `{ content, fetching, error, retry }` bundle of every page requested so far, in order — feed directly to `<For>`
  * @return `loader` is a ref function to attach to the sentinel element that triggers loading more
  * @method `pageCount` is an accessor for the number of pages requested
@@ -465,11 +465,7 @@ export function createInfiniteScroll<T>(
 ] {
   const initialPageCount = options?.initialPageCount ?? (isServer ? 0 : 1);
   // Without an explicit initialPageCount, the server rendered no pages. A client created while
-  // hydrating must start from the same zero pages (or the first page's elements find no
-  // server-rendered twin), and requests the browser default in the next frame (#1181). The pass
-  // that hydrates it is synchronous, so the frame runs after it; it doesn't wait for streamed
-  // boundaries still pending elsewhere on the page, which claim with Solid's snapshot of the
-  // server-time count and then update.
+  // hydrating starts from 0 and bumps to 1 once its hydration pass settles (#1181).
   const startsAtServerCount = !isServer && options?.initialPageCount === undefined && isHydrating();
   // ownedWrite allows setters to be called from reactive scopes and event handlers.
   // createServerSafeSignal: pages requested up front on the server settle their fetch state
@@ -577,9 +573,12 @@ export function createInfiniteScroll<T>(
     setPageCount(initialPageCount);
   }
 
+  onSettled(() => {
+    if (startsAtServerCount) setPageCount(p => Math.max(p, initialPageCount));
+  });
+
   let add: (el: Element) => void | (() => void) = noop;
   if (!isServer) {
-    if (startsAtServerCount) afterHydration(() => setPageCount(p => Math.max(p, initialPageCount)));
     let sentinelEl: Element | null = null;
     const io = new IntersectionObserver(e => {
       if (e.length === 0 || !e[0]!.isIntersecting || end()) return;

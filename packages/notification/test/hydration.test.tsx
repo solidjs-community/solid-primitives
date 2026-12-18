@@ -60,49 +60,4 @@ describe("notification hydration: values read during render", () => {
       },
       import.meta.dirname,
     ));
-
-  // The server can't know whether the browser supports notifications, so `supported` reads the
-  // server's `false` while hydrating and switches to the client's value once hydration settles.
-  it("createNotification's supported reads false while hydrating, then true", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { Show, untrack } from "solid-js";\n${imports}`,
-        setup: `const n = createNotification("title");
-  (globalThis as any).__notificationSupported = untrack(() => n.supported);
-  (globalThis as any).__notification = n;`,
-        body: `<Show when={n.supported} fallback={<i id="unsupported">no</i>}><button id="show">show</button></Show>`,
-        inspect: container => {
-          const g = globalThis as any;
-          const hydrating = g.__notificationSupported;
-          const n = g.__notification as { supported: boolean };
-          delete g.__notificationSupported;
-          delete g.__notification;
-          expect(hydrating).toBe(false);
-          expect(container.querySelector("#unsupported")).toBeNull();
-          expect(container.querySelector("#show")).not.toBeNull();
-          expect(n.supported).toBe(true);
-        },
-      },
-      import.meta.dirname,
-    ));
-});
-
-// Created outside hydration (a module-level root runs before hydrate()), `supported` must still
-// read the server's `false` while hydrating, then switch once hydration ends.
-describe("notification hydration: created before hydration", () => {
-  it("createNotification's supported reads false while hydrating, then true", () =>
-    expectPrimitiveHydrates(
-      {
-        imports: `import { Show, createRoot } from "solid-js";\n${imports}\nconst n = createRoot(() => createNotification("title"));`,
-        setup: ``,
-        body: `<b id="text">{String(n.supported)}</b>
-      <Show when={n.supported} fallback={<i id="unsupported">no</i>}><button id="show">show</button></Show>`,
-        inspect: container => {
-          expect(container.querySelector("#text")!.textContent).toBe("true");
-          expect(container.querySelector("#unsupported")).toBeNull();
-          expect(container.querySelector("#show")).not.toBeNull();
-        },
-      },
-      import.meta.dirname,
-    ));
 });

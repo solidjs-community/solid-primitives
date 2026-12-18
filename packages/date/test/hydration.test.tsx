@@ -1,6 +1,9 @@
 import { describe, it, expect } from "vitest";
 import { flush } from "solid-js";
-import { expectPrimitiveHydrates } from "../../../scripts/test-utils/hydration-harness.ts";
+import {
+  expectPrimitiveHydrates,
+  renderHydrationRoundTrip,
+} from "../../../scripts/test-utils/hydration-harness.ts";
 
 const imports = `import {
   createDate,
@@ -87,4 +90,35 @@ describe("date hydration: values read during render", () => {
       },
       import.meta.dirname,
     ));
+
+  it("createDateNow disposed before hydration settles does not update or leak timers", async () => {
+    const g = globalThis as any;
+    const result = await renderHydrationRoundTrip(
+      `import { createRoot, isHydrating, untrack } from "solid-js";
+import { createDateNow } from "@solid-primitives/date";
+const g = globalThis as any;
+export default function App() {
+  createRoot(
+    dispose => {
+      const [now] = createDateNow(10);
+      if (typeof document !== "undefined")
+        g.__disposedDate = { hydrating: isHydrating(), initial: untrack(now).getTime(), now };
+      dispose();
+    },
+    { transparent: true },
+  );
+  return <p id="ok">ok</p>;
+}`,
+      import.meta.dirname,
+    );
+    try {
+      expect(result.consoleMessages).toEqual([]);
+      expect(g.__disposedDate.hydrating).toBe(true);
+      await new Promise(r => setTimeout(r, 30));
+      expect(g.__disposedDate.now().getTime()).toBe(g.__disposedDate.initial);
+    } finally {
+      delete g.__disposedDate;
+      result.cleanup();
+    }
+  });
 });

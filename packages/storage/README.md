@@ -91,7 +91,6 @@ type PersistedOptions<Type, StorageOptions> = {
 - to use `makePersisted` with other state management APIs, you need some adapter that will project your API to either
   the output of `createSignal` or `createStore`
 - using `makePersisted` in an SSR scenario where you have different values on the server and the client might lead to hydration mismatches; use the `hydrated` option to defer the initialization so both values are the same
-- this includes storages the server can read too, like `cookieStorage` with the request's `Cookie` header: the server renders the stored value right away, but the hydrating client still reads the initial value until the restored one lands at the next update. Text corrects itself afterwards, but a stored value that decides structure (`<Show>`, `<Switch>`) fails to hydrate. Use `hydrated` there as well, or keep such values out of structural decisions
 - `makePersisted` can be called anywhere, including inside a component body: restoring a stored value is an external write, so the signal does not have to be created with the `ownedWrite` option
 
 The fourth returned value is a `dispose` function. Call it to unsubscribe from sync events and cancel pending initialization. Cleanup is explicit; to tie it to a Solid owner, register it with `onCleanup`:
