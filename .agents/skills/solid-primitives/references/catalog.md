@@ -124,6 +124,7 @@ Complete breakdown of packages in `@solid-primitives/*` organized by purpose. Im
 ## Utilities
 
 - **`analytics`** — Plugin-compatible queued analytics pipeline with SolidStart/TanStack relays (`makeAnalytics`, `createAnalytics`, `AnalyticsProvider`, `useAnalytics`, `./relay`, `./relay/solidstart`, `./relay/tanstack`).
+- **`commerce`** `[unreleased]` — Engine-agnostic storefront primitives for cart, variants, catalog, money, markets, customer, and wishlist with Shopify & Medusa adapters (`createCommerce`, `CommerceProvider`, `createCart`, `createProduct`, `createVariantSelection`, `createCatalog`, `createMarket`, `createCustomer`, `createWishlist`, `makeCommerceHandler`, `makeRemoteAdapter`, `./shopify`, `./medusa`, `./testing`).
 - **`controlled-props`** — Controlled component prop helpers (`createControlledProp`).
 - **`cursor`** — Reactive CSS cursor management for body, elements, or drag states (`makeBodyCursor`, `createBodyCursor`, `createElementCursor`, `createDragCursor`).
 - **`date`** — Reactive dates, relative time ("time ago"), differences, and countdowns (`createDate`, `createDateNow`, `createTimeDifference`, `createTimeAgo`, `createCountdown`).
