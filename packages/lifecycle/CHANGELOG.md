@@ -1,5 +1,13 @@
 # @solid-primitives/lifecycle
 
+## 1.0.2
+
+### Patch Changes
+
+- eb70fe9: fix(lifecycle): keep `createIsMounted` and `isHydrated` from shifting hydration ids (#1181)
+
+  `createIsMounted` returned early on the server before calling `onSettled`, shifting hydration ids of later siblings in the same component or memo. Both server and client now create the signal and `onSettled` in the same order.
+
 ## 1.0.1
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # @solid-primitives/memo
 
+## 2.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(memo): make createLazyMemo and createPureReaction id-free during hydration (#1181)
+
+  On the server `createLazyMemo` is a plain closure and `createPureReaction`'s `track()` does nothing, but on the client they created a memo and a reaction that each took a hydration id, so every element rendered after them failed to hydrate. Both client nodes are now `transparent`. This also fixes `createLatestMany`, which is built on `createLazyMemo`.
+
+- Updated dependencies [576a214]
+  - @solid-primitives/utils@7.1.1
+
 ## 2.0.0
 
 ### Major Changes

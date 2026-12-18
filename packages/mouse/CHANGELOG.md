@@ -1,5 +1,20 @@
 # @solid-primitives/mouse
 
+## 4.0.2
+
+### Patch Changes
+
+- eb70fe9: fix(mouse): keep later siblings hydrating when `createMousePosition` gets an accessor target (#1181)
+
+  `createMousePosition(target)` with a reactive target created a client-only effect that shifted hydration ids of later siblings. That effect is now `transparent` and takes no hydration id.
+
+- Updated dependencies [eb70fe9]
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/event-listener@3.0.1
+  - @solid-primitives/rootless@2.0.1
+  - @solid-primitives/utils@7.1.1
+
 ## 4.0.1
 
 ### Patch Changes

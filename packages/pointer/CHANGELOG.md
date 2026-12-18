@@ -1,5 +1,20 @@
 # @solid-primitives/pointer
 
+## 1.0.1
+
+### Patch Changes
+
+- eb70fe9: fix(pointer): don't shift hydration ids (#1181)
+
+  `createPointerListeners`, `createPerPointerListeners`, `createPointerPosition`, `createPointerList` and the `pointerPosition`/`pointerHover` ref factories return early on the server but created event-listener effects on the client, so every element rendered after them missed its hydration key and stayed dead after hydration. Fixed by requiring the `@solid-primitives/event-listener` release whose effects take no hydration id.
+
+- Updated dependencies [eb70fe9]
+- Updated dependencies [eb70fe9]
+- Updated dependencies [576a214]
+  - @solid-primitives/event-listener@3.0.1
+  - @solid-primitives/rootless@2.0.1
+  - @solid-primitives/utils@7.1.1
+
 ## 1.0.0
 
 ### Major Changes
