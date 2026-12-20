@@ -1,5 +1,11 @@
 # @solid-primitives/presence
 
+## 1.1.2
+
+### Patch Changes
+
+- dd7f6e2: Fix `createPresence` with `animations: true` and a nonpositive exit duration so exits unmount in the same flush when animations cannot be observed (missing `getAnimations`, missing element, or detached element) instead of falling back to a `setTimeout(..., 0)` timer.
+
 ## 1.1.1
 
 ### Patch Changes
