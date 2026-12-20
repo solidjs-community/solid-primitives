@@ -29,6 +29,10 @@ export function repeat<T>(
   const memoLen = createMemo(() => Math.max(times() | 0, 0));
 
   return function mapLength(): T[] {
+    const evalOwner = getOwner();
+    if (owner && evalOwner && "_fn" in evalOwner) {
+      (owner as { _parentComputed?: unknown })._parentComputed = evalOwner;
+    }
     const len = memoLen();
     if (len === prevLen) return prev as T[];
 
@@ -51,8 +55,14 @@ export function repeat<T>(
         const next = prev.slice(0, 1);
         next[0] = runWithOwner(owner, () =>
           createRoot(dispose => {
-            disposers[0] = dispose;
-            return fallback();
+            try {
+              const mapped = fallback();
+              disposers[0] = dispose;
+              return mapped;
+            } catch (err) {
+              dispose();
+              throw err;
+            }
           }),
         );
 
@@ -73,8 +83,14 @@ export function repeat<T>(
     for (let index = prevLen ?? 0; index < len; index++) {
       next[index] = runWithOwner(owner, () =>
         createRoot(dispose => {
-          disposers[index] = dispose;
-          return mapFn(index);
+          try {
+            const mapped = mapFn(index);
+            disposers[index] = dispose;
+            return mapped;
+          } catch (err) {
+            dispose();
+            throw err;
+          }
         }),
       );
     }

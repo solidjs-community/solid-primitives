@@ -55,8 +55,13 @@ export function mapRange<T>(
   const mapper = (i: number, n: number, itemsList: T[], disposersList: VoidFunction[]): void =>
     runWithOwner(owner, () =>
       createRoot(dispose => {
-        disposersList[i] = dispose;
-        itemsList[i] = mapFn(n);
+        try {
+          itemsList[i] = mapFn(n);
+          disposersList[i] = dispose;
+        } catch (err) {
+          dispose();
+          throw err;
+        }
       }),
     );
 
@@ -69,8 +74,14 @@ export function mapRange<T>(
         fallback = true;
         return runWithOwner(owner, () =>
           createRoot(dispose => {
-            disposers = [dispose];
-            return (items = [options.fallback!()]);
+            try {
+              const mapped = options.fallback!();
+              disposers = [dispose];
+              return (items = [mapped]);
+            } catch (err) {
+              dispose();
+              throw err;
+            }
           }),
         );
       }
@@ -131,6 +142,10 @@ export function mapRange<T>(
   };
 
   return () => {
+    const evalOwner = getOwner();
+    if (owner && evalOwner && "_fn" in evalOwner) {
+      (owner as { _parentComputed?: unknown })._parentComputed = evalOwner;
+    }
     let _step = getStep();
     if (_step === 0) {
       // oxlint-disable-next-line no-console

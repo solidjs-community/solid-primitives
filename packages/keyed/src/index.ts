@@ -46,6 +46,12 @@ export function keyArray<T, U, K>(
   onCleanup(() => dispose(prev.values()));
 
   return () => {
+    const evalOwner = getOwner();
+    // Link the persistent list owner to the evaluating memo (matching Solid's mapArray) so
+    // untracked async reads inside row/fallback callbacks register this memo for post-settle retry.
+    if (owner && evalOwner && "_fn" in evalOwner) {
+      (owner as { _parentComputed?: unknown })._parentComputed = evalOwner;
+    }
     const list = items() || [];
     (list as any)[$TRACK]; // top level store tracking
 
@@ -57,8 +63,14 @@ export function keyArray<T, U, K>(
         if (!options.fallback) return [];
         const fb = runWithOwner(owner, () =>
           createRoot(dispose => {
-            prev.set(FALLBACK, { dispose } as Save);
-            return options.fallback!();
+            try {
+              const mapped = options.fallback!();
+              prev.set(FALLBACK, { dispose } as Save);
+              return mapped;
+            } catch (err) {
+              dispose();
+              throw err;
+            }
           }),
         );
         return [fb];
@@ -106,15 +118,20 @@ export function keyArray<T, U, K>(
   function addNewItem(list: U[], item: T, i: number, key: K): void {
     runWithOwner(owner, () =>
       createRoot(dispose => {
-        const [getItem, setItem] = createSignal(item as Exclude<T, Function>, INTERNAL_OPTIONS);
-        const save = { setItem, dispose } as Save;
-        if (mapFn.length > 1) {
-          const [index, setIndex] = createSignal(i, INTERNAL_OPTIONS);
-          save.setIndex = setIndex;
-          save.mapped = mapFn(getItem, index);
-        } else save.mapped = (mapFn as any)(getItem);
-        prev.set(key, save);
-        list[i] = save.mapped;
+        try {
+          const [getItem, setItem] = createSignal(item as Exclude<T, Function>, INTERNAL_OPTIONS);
+          const save = { setItem, dispose } as Save;
+          if (mapFn.length > 1) {
+            const [index, setIndex] = createSignal(i, INTERNAL_OPTIONS);
+            save.setIndex = setIndex;
+            save.mapped = mapFn(getItem, index);
+          } else save.mapped = (mapFn as any)(getItem);
+          prev.set(key, save);
+          list[i] = save.mapped;
+        } catch (err) {
+          dispose();
+          throw err;
+        }
       }),
     );
   }

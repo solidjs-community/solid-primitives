@@ -56,10 +56,15 @@ export function indexRange<T>(
   const mapper = (i: number, n: number): void =>
     runWithOwner(owner, () =>
       createRoot(dispose => {
-        const [number, setNumber] = createSignal(n, INTERNAL_OPTIONS);
-        disposers[i] = dispose;
-        items[i] = mapFn(number);
-        setters[i] = setNumber;
+        try {
+          const [number, setNumber] = createSignal(n, INTERNAL_OPTIONS);
+          items[i] = mapFn(number);
+          disposers[i] = dispose;
+          setters[i] = setNumber;
+        } catch (err) {
+          dispose();
+          throw err;
+        }
       }),
     );
 
@@ -74,8 +79,14 @@ export function indexRange<T>(
         fallback = true;
         return runWithOwner(owner, () =>
           createRoot(dispose => {
-            disposers = [dispose];
-            return (items = [options.fallback!()]);
+            try {
+              const mapped = options.fallback!();
+              disposers = [dispose];
+              return (items = [mapped]);
+            } catch (err) {
+              dispose();
+              throw err;
+            }
           }),
         );
       }
@@ -121,6 +132,10 @@ export function indexRange<T>(
   };
 
   return () => {
+    const evalOwner = getOwner();
+    if (owner && evalOwner && "_fn" in evalOwner) {
+      (owner as { _parentComputed?: unknown })._parentComputed = evalOwner;
+    }
     let _step = getStep();
     if (_step === 0) {
       // oxlint-disable-next-line no-console
