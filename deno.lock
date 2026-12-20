@@ -11,15 +11,15 @@
     "npm:@graphql-typed-document-node/core@^3.2.0": "3.2.0_graphql@16.14.2",
     "npm:@iconify-json/ph@^1.2.2": "1.2.2",
     "npm:@iconify-json/ri@^1.2.10": "1.2.10",
-    "npm:@kobalte/solidbase@3": "3.0.0_@solidjs+vite-plugin@3.0.1_@solidjs+web@2.0.5_solid-js@2.0.5_solid-repl@1.0.1_vite@8.4.2_@types+node@26.6.11",
+    "npm:@kobalte/solidbase@3": "3.0.0_@solidjs+vite-plugin@3.0.1__@solidjs+web@2.0.6__@testing-library+jest-dom@7.0.1__solid-js@2.0.6__vite@8.4.2_@solidjs+web@2.0.6_solid-js@2.0.6_solid-repl@1.0.1__@solidjs+web@2.0.6__solid-js@2.0.6_vite@8.4.2_seroval@1.9.4",
     "npm:@nothing-but/node-resolve-ts@^1.0.1": "1.0.1",
-    "npm:@solidjs/compiler@2.0.4": "2.0.4",
-    "npm:@solidjs/meta@2.0.0": "2.0.0_@solidjs+web@2.0.5_solid-js@2.0.5",
-    "npm:@solidjs/ogp@0.1": "0.1.0_@solidjs+web@2.0.5_solid-js@2.0.5_@types+node@26.6.11",
-    "npm:@solidjs/router@2.0.1": "2.0.1_@solidjs+web@2.0.5_solid-js@2.0.5",
-    "npm:@solidjs/signals@2.0.5": "2.0.5",
-    "npm:@solidjs/vite-plugin@3.0.1": "3.0.1_@solidjs+web@2.0.5_@testing-library+jest-dom@7.0.1_solid-js@2.0.5_vite@8.4.2_@types+node@26.6.11",
-    "npm:@solidjs/web@2.0.5": "2.0.5_solid-js@2.0.5",
+    "npm:@solidjs/compiler@2.0.5": "2.0.5",
+    "npm:@solidjs/meta@2.0.0": "2.0.0_@solidjs+web@2.0.6_solid-js@2.0.6",
+    "npm:@solidjs/ogp@0.1": "0.1.0_@solidjs+web@2.0.6_solid-js@2.0.6",
+    "npm:@solidjs/router@2.0.1": "2.0.1_@solidjs+web@2.0.6_solid-js@2.0.6",
+    "npm:@solidjs/signals@2.0.6": "2.0.6",
+    "npm:@solidjs/vite-plugin@3.0.1": "3.0.1_@solidjs+web@2.0.6_@testing-library+jest-dom@7.0.1_solid-js@2.0.6_vite@8.4.2",
+    "npm:@solidjs/web@2.0.6": "2.0.6_solid-js@2.0.6",
     "npm:@storybook/addon-docs@^11.0.3": "11.0.3_@types+react@19.3.3_storybook@11.0.3_prettier@3.10.2",
     "npm:@tauri-apps/api@^1.6.0": "1.6.0",
     "npm:@testing-library/jest-dom@^7.0.1": "7.0.1_vitest@5.1.2_@types+node@26.6.11",
@@ -46,15 +46,15 @@
     "npm:rehype-highlight@^7.0.2": "7.0.2",
     "npm:rehype-slug@6": "6.0.0",
     "npm:remark-gfm@^4.0.1": "4.0.1",
-    "npm:solid-js@2": "2.0.5",
-    "npm:solid-js@2.0.5": "2.0.5",
+    "npm:solid-js@2": "2.0.6",
+    "npm:solid-js@2.0.6": "2.0.6",
     "npm:solid-js@^1.9.19": "1.9.19",
-    "npm:solid-repl@^1.0.1": "1.0.1_@solidjs+web@2.0.5_solid-js@2.0.5",
-    "npm:storybook-solidjs-vite@^11.0.1": "11.0.1_@solidjs+vite-plugin@3.0.1_@solidjs+web@2.0.5_solid-js@2.0.5_storybook@11.0.3_typescript@7.0.2_vite@8.4.2_@types+node@26.6.11_@types+react@19.3.3_prettier@3.10.2_react@19.3.1",
+    "npm:solid-repl@^1.0.1": "1.0.1_@solidjs+web@2.0.6_solid-js@2.0.6",
+    "npm:storybook-solidjs-vite@^11.0.1": "11.0.1_@solidjs+vite-plugin@3.0.1__@solidjs+web@2.0.6__@testing-library+jest-dom@7.0.1__solid-js@2.0.6__vite@8.4.2_@solidjs+web@2.0.6_solid-js@2.0.6_storybook@11.0.3_typescript@7.0.2_vite@8.4.2",
     "npm:storybook@^11.0.3": "11.0.3_@types+react@19.3.3_prettier@3.10.2_react@19.3.1",
     "npm:tsdown@~0.23.9": "0.23.9_typescript@7.0.2",
     "npm:typescript@^7.0.2": "7.0.2",
-    "npm:unplugin-solid@3": "3.0.0_@solidjs+web@2.0.5_@testing-library+jest-dom@7.0.1_solid-js@2.0.5_vite@8.4.2_@types+node@26.6.11",
+    "npm:unplugin-solid@3": "3.0.0_@solidjs+web@2.0.6_@testing-library+jest-dom@7.0.1_solid-js@2.0.6_vite@8.4.2",
     "npm:vite@^8.4.2": "8.4.2_@types+node@26.6.11_esbuild@0.28.2_yaml@2.9.0",
     "npm:vitest@^5.1.2": "5.1.2_@types+node@26.6.11_jsdom@31.0.1_vite@8.4.2"
   },
@@ -1703,7 +1703,7 @@
     "@keyv/serialize@1.1.1": {
       "integrity": "sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA=="
     },
-    "@kobalte/core@2.0.0-alpha.4_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@kobalte/core@2.0.0-alpha.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-Md6Q400q3us2wwIHqGLpcwKioCEFTJ88Q5XOrKWGJV60GSQj/PnsrpWYnMbAvuuzF0WkBysx7oQvbr1IGOSp6g==",
       "dependencies": [
         "@floating-ui/dom",
@@ -1711,25 +1711,25 @@
         "@kobalte/utils",
         "@solid-primitives/a11y",
         "@solid-primitives/controlled-signal",
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
         "@solid-primitives/focus",
         "@solid-primitives/form",
         "@solid-primitives/i18n",
         "@solid-primitives/interaction",
-        "@solid-primitives/keyboard@2.0.0-next.8_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/platform@1.0.0-next.2_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
+        "@solid-primitives/keyboard@2.0.0-next.8_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/platform@1.0.0-next.2_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
         "@solid-primitives/presence",
         "@solid-primitives/props",
         "@solid-primitives/refs",
         "@solid-primitives/resize-observer",
-        "@solid-primitives/scroll@3.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
+        "@solid-primitives/scroll@3.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
         "@solid-primitives/upload",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solidjs/web@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@kobalte/solidbase@3.0.0_@solidjs+vite-plugin@3.0.1_@solidjs+web@2.0.5_solid-js@2.0.5_solid-repl@1.0.1_vite@8.4.2_@types+node@26.6.11": {
+    "@kobalte/solidbase@3.0.0_@solidjs+vite-plugin@3.0.1__@solidjs+web@2.0.6__@testing-library+jest-dom@7.0.1__solid-js@2.0.6__vite@8.4.2_@solidjs+web@2.0.6_solid-js@2.0.6_solid-repl@1.0.1__@solidjs+web@2.0.6__solid-js@2.0.6_vite@8.4.2_seroval@1.9.4": {
       "integrity": "sha512-nwJwGVyvuiRDgasbF2WR0pohmmxsgvD2LLqeDcsRVj4yessbw2Nbt+k+Z/dCzVFIcyk4lBXDS0VJkDSTcxPjRA==",
       "dependencies": [
         "@alloc/quick-lru",
@@ -1747,16 +1747,16 @@
         "@mdx-js/mdx",
         "@solid-primitives/clipboard",
         "@solid-primitives/context",
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/keyboard@2.0.0-next.8_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/media@4.0.0-next.2_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/platform@1.0.0-next.2_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/scroll@3.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5",
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/keyboard@2.0.0-next.8_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/media@4.0.0-next.2_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/platform@1.0.0-next.2_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/scroll@3.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6",
         "@solid-primitives/storage",
-        "@solidjs/meta@1.0.0-next.2_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solidjs/router@2.0.0-next.37_@solidjs+web@2.0.5_filesystem-routing@0.4.0_solid-js@2.0.5_@types+node@26.6.11",
+        "@solidjs/meta@1.0.0-next.2_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solidjs/router@2.0.0-next.37_@solidjs+web@2.0.6_filesystem-routing@0.4.0_solid-js@2.0.6",
         "@solidjs/vite-plugin",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
         "@types/mdast",
         "cross-spawn",
         "diff",
@@ -1787,7 +1787,7 @@
         "remark-parse",
         "remark-stringify",
         "resolve",
-        "solid-js@2.0.5",
+        "solid-js@2.0.6",
         "solid-repl",
         "source-map",
         "toml",
@@ -1806,18 +1806,18 @@
         "solid-repl"
       ]
     },
-    "@kobalte/utils@2.0.0-alpha.1_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@kobalte/utils@2.0.0-alpha.1_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-hWOYqtWKhIJ36sx9RDsfOtMEFl4Miti11fwkY2YEOa7+1sF498uniQs+Hj3cOWSMgheV1L/fMH5C78tCItkXYA==",
       "dependencies": [
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
         "@solid-primitives/keyed",
         "@solid-primitives/map",
-        "@solid-primitives/media@4.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
+        "@solid-primitives/media@4.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
         "@solid-primitives/props",
         "@solid-primitives/refs",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solidjs/web@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
     "@lezer/common@1.5.5": {
@@ -1915,6 +1915,8 @@
     "@napi-rs/wasm-runtime@1.2.6_@emnapi+core@1.11.0_@emnapi+runtime@1.11.0": {
       "integrity": "sha512-mRyDmEw9/fCDXCGfL1sbgIw/GUK0PVxRW4YwgPN61F3LQ+fSyoBFarJVzgGyhF6kRzEQZ0FejDqm4WLXSeqQmw==",
       "dependencies": [
+        "@emnapi/core@1.11.0",
+        "@emnapi/runtime@1.11.0",
         "@tybys/wasm-util"
       ]
     },
@@ -2660,255 +2662,307 @@
       ],
       "bin": true
     },
-    "@solid-primitives/a11y@1.0.0-next.3_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/a11y@1.0.0-next.3_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-ohvuHYkxTNJtOPlhSHHCiLILE7KOQ3K6hcDrq4Fr69euk1Fnpct3d9VxFbgMPxBG31RJtJoD6Yh5BJNwFz84kw==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/clipboard@2.0.0-next.17_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/clipboard@2.0.0-next.17_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-Zvm2yeGR16OsX3Bzk/gyywdXxXiVq3kUhbukPkogEKgA2bNKwGlKDuRC48C26aPKBJmYxbRRbg2p0KKG5kvqlg==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solid-primitives/context@2.0.0-next.2_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/context@2.0.0-next.2_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-QtOWAPbwmt35ngUqRwv/qa/Yvbwn7wzBXt2ameO7IYUTOiaT4fPVeOrRcc8bMUJbYsU1FPHI/Lcuz+zSKZVklA==",
       "dependencies": [
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solid-primitives/controlled-signal@1.0.0-next.3_solid-js@2.0.0_@solidjs+web@2.0.0__solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/controlled-signal@1.0.0-next.3_solid-js@2.0.0__seroval@1.9.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-vcc3sI+0TFeqD6OWHr65LuH0x6OuRhmWQ9DxqGY53VIfvV5PFfIlBlxPidOyGbiN6VoHHMagZaXUq4ZnuH/KPg==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/drag-drop@0.1.0-next.0_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/drag-drop@0.1.0-next.0_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-1OOKH+QHItwDmZNdKCqajhuoL8uSmZMPIyCI6qC+qDSafkH0q3NljEvblBQLskcBBZrq6FIbLs6ct1AYUDKbig==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-7o9rHPwQFkO+pi/AQX57+cN0FXzuntzuwpLOgY6gK8IabEGh6sVwHQy/6AJzz5rS3K2eilRQPi3EuRA2RuxKLQ==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-7o9rHPwQFkO+pi/AQX57+cN0FXzuntzuwpLOgY6gK8IabEGh6sVwHQy/6AJzz5rS3K2eilRQPi3EuRA2RuxKLQ==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solid-primitives/focus@1.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/focus@1.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-OPi75QpOJ3L/Ea9oT1MYrpsGz5z0nyeR40MAjAzcP6lKxPSrpN/3UbFL2I/oLKbPM+7fgIBfW0iwyvzSjVxtsg==",
       "dependencies": [
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/form@1.0.0-next.3_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/form@1.0.0-next.3_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-EdR9Vqtdge1V3YoxhvqWNYpDf0eVrK9z5qNnm8laYvMp2DnoCy244VwqKxhSbS2+U0AhhKROX8cDJqXmdGCp+A==",
       "dependencies": [
         "@solid-primitives/a11y",
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/i18n@3.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
-      "integrity": "sha512-r5ZwXcxsE0NEC4MCs5nphs9gnEdDkvZ5zp3P/I0h0wHHXBQi1fuXkQv857HBgTi2Mwja7vS5D6nePyQQxd9q/A=="
+    "@solid-primitives/i18n@3.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
+      "integrity": "sha512-r5ZwXcxsE0NEC4MCs5nphs9gnEdDkvZ5zp3P/I0h0wHHXBQi1fuXkQv857HBgTi2Mwja7vS5D6nePyQQxd9q/A==",
+      "dependencies": [
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
+      ]
     },
-    "@solid-primitives/interaction@1.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/interaction@1.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-hhGwmUDSrdOdWwwuI3KbSBkCPJSh0GFbrL/FaXMHwxEd5KUz4no88FU4f75JtasMFPT5tzy8waEZJ5pLiH6KnQ==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/keyboard@2.0.0-next.8_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/keyboard@2.0.0-next.8_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-SP4BIIu+q0PvdHCPMGlq5Vz+T1aDsXktV+AKoa/xxH9x33QqEj/2dJEGB/mNxSzrgevglnHPsCO342O1HDNP3w==",
       "dependencies": [
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/keyboard@2.0.0-next.8_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/keyboard@2.0.0-next.8_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-SP4BIIu+q0PvdHCPMGlq5Vz+T1aDsXktV+AKoa/xxH9x33QqEj/2dJEGB/mNxSzrgevglnHPsCO342O1HDNP3w==",
       "dependencies": [
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solid-primitives/keyed@3.0.0-next.2_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
-      "integrity": "sha512-FvEYVbX0PpeCTKyL3x7e2wnbb8muIKMgU+cQue+UrkhRkg1HLrBbimymvMuyQgPeBSEdgMYaaMnQI/uCUHS4NQ=="
+    "@solid-primitives/keyed@3.0.0-next.2_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
+      "integrity": "sha512-FvEYVbX0PpeCTKyL3x7e2wnbb8muIKMgU+cQue+UrkhRkg1HLrBbimymvMuyQgPeBSEdgMYaaMnQI/uCUHS4NQ==",
+      "dependencies": [
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
+      ]
     },
-    "@solid-primitives/map@1.0.0-next.2_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/map@1.0.0-next.2_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-9TipViAZvtT9sNCJuriC7SbKTDA9THKseAxeGWmtvEcWEupwdCTsb/mA8qoobmo+rTgkkhYLyc2N+jHGH4KykQ==",
       "dependencies": [
-        "@solid-primitives/trigger"
+        "@solid-primitives/trigger",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/media@4.0.0-next.2_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/media@4.0.0-next.2_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-jTua+YRSAe2u3z1kZRPIunANI+JSQl0U2pOsDVqCzKgp/nzZC1WsodyFluiSARD9SICgFnzHqlD+EmXzKgp/Mg==",
       "dependencies": [
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solid-primitives/media@4.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/media@4.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-V47RZ39K5NY7n81RrdvTyixDZxGKfIoDNhm+QRHR1OwG1UCwA0IWws4fGLJvGsWSQVjCNrcx0Gml+X0QZUK0TA==",
       "dependencies": [
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/media@4.0.0-next.6_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/media@4.0.0-next.6_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-lJiYn2bekbWhPtGQHjlKLOwA4Aq8Uzjfe639WBGrmMq/7Bo48EL4FMr4Gb6P2pVASd/qVqfO4eoFbNid8YaKeQ==",
       "dependencies": [
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solid-primitives/platform@1.0.0-next.2_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
-      "integrity": "sha512-LzV2/ZFKU3uMIFMvVhj6iH2Bjf60QnVDCwK3lXbFhZIzBbb002k4ZNhqXVPRMQRkWlpjq1Otxe9p2qBIKfIyXQ=="
-    },
-    "@solid-primitives/platform@1.0.0-next.2_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/platform@1.0.0-next.2_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-LzV2/ZFKU3uMIFMvVhj6iH2Bjf60QnVDCwK3lXbFhZIzBbb002k4ZNhqXVPRMQRkWlpjq1Otxe9p2qBIKfIyXQ==",
       "dependencies": [
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/presence@1.0.0-next.2_solid-js@2.0.0_@solidjs+web@2.0.0__solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/platform@1.0.0-next.2_@solidjs+web@2.0.6_solid-js@2.0.6": {
+      "integrity": "sha512-LzV2/ZFKU3uMIFMvVhj6iH2Bjf60QnVDCwK3lXbFhZIzBbb002k4ZNhqXVPRMQRkWlpjq1Otxe9p2qBIKfIyXQ==",
+      "dependencies": [
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
+      ]
+    },
+    "@solid-primitives/presence@1.0.0-next.2_solid-js@2.0.0__seroval@1.9.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-p8uYuwV7JkR7DCa+ytkDz3EyhTaraZgg+KjU4Li/KCFthKA801kp+XUhRF+LctLNc6wY5HAQBwgAQZfMTHYMHA==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/props@4.0.0-next.3_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/props@4.0.0-next.3_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-V2Gn96sQLLhwyiAcGogExqP8+5++Itv0/KBQMNiNp/ldNwbQkr8Q11Ku5VXswYFiFmuiHJ/pGANfwzgsla7zpA==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/refs@3.0.0-next.2_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/refs@3.0.0-next.2_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-lrDQ6cR/FY2cV4OfoyAcrc1TnmcHrQkaWvF1lxcI1S/BkLKTcnOfZG0KAQJ138eo/N4Bq9Eqx9yva/W5Rih9/A==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/resize-observer@4.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/resize-observer@4.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-2Jpj2fh70Qq61+ndSlxYVxnobq9Eu220nS3OQax8P/BWGH9msSv7Xsc6sL4Vk076No4IBcegsDw76Li4982jyQ==",
       "dependencies": [
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-fNlwl3lVk5tAC6pRn0+m3U8Avgx+DTJYxi886k9NYZRmdvc6sJF/pW91+b+umQ2A5KxRyu0vNgIyhV780an3hA==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-fNlwl3lVk5tAC6pRn0+m3U8Avgx+DTJYxi886k9NYZRmdvc6sJF/pW91+b+umQ2A5KxRyu0vNgIyhV780an3hA==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solid-primitives/scheduled@2.0.0-next.4_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/scheduled@2.0.0-next.4_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-GAzizyNof0t1kMmYJrz06ylN1PLtqdiEg5kOZdiwgpgU9bT4fEPcuRZnrBMLdr0W0CQyVtw4q2vgJpvbx4E8bg==",
       "dependencies": [
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solid-primitives/scroll@3.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/scroll@3.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-liPnzqwthLrzMZSR2DcEjS/h7BgAo2XxRFgWOLXYHB+QqPYFihpb099/Md5EWbL9mcpSIL7rgQyDzrQFu2b8Rw==",
       "dependencies": [
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/scroll@3.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/scroll@3.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-liPnzqwthLrzMZSR2DcEjS/h7BgAo2XxRFgWOLXYHB+QqPYFihpb099/Md5EWbL9mcpSIL7rgQyDzrQFu2b8Rw==",
       "dependencies": [
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/rootless@2.0.0-next.4_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-EFLhRoTmVh9qqFI6fdlHWq1h8/fVGx9vsblFedTp96McrtJlaknTnSQ4inWIu7jTZFXRmShLFw6/0NoNRvtZvg==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/static-store@1.0.0-next.5_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-EFLhRoTmVh9qqFI6fdlHWq1h8/fVGx9vsblFedTp96McrtJlaknTnSQ4inWIu7jTZFXRmShLFw6/0NoNRvtZvg==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solid-primitives/storage@5.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/storage@5.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-KUqkkXLrCpF0C6qkdeDGmRaOOW90jirsnf/VBbnls3HrtOQ0wVFwChj8CIT1oUPQFk9C4b72kGv/Veqzv9OokQ==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solid-primitives/trigger@3.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/trigger@3.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-1HGZKCglbvXsktzEOeBseHhiXefX2G9Svl4F3AM2+rxGXmznCKfCGitShPZJAhbtENc9dT4hhJgbSDGHgtbBcg==",
       "dependencies": [
-        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1"
+        "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/upload@1.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solid-primitives/upload@1.0.0-next.4_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-txKL0cGGsEsd/WZqga8xxsKEr0YNTLH4sd71wRtJa0/mJIRn8l/MMuVIzV3R8jBNP68WxFm/jUMf8Aef2Rd4Gw==",
       "dependencies": [
-        "@solid-primitives/drag-drop"
+        "@solid-primitives/drag-drop",
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
-      "integrity": "sha512-t1ZYgNililGfuHBJ34iT/m3b75MxNOSyjmPrm2MVhNnUM76hBziULCteA6YQ0laIb6THBv8gRvssHK2BxMYw3Q=="
-    },
-    "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.0__solid-js@2.0.0___seroval@1.9.4__seroval@1.9.4_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-t1ZYgNililGfuHBJ34iT/m3b75MxNOSyjmPrm2MVhNnUM76hBziULCteA6YQ0laIb6THBv8gRvssHK2BxMYw3Q==",
       "dependencies": [
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
+      ]
+    },
+    "@solid-primitives/utils@7.0.0-next.7_@solidjs+web@2.0.6_solid-js@2.0.6": {
+      "integrity": "sha512-t1ZYgNililGfuHBJ34iT/m3b75MxNOSyjmPrm2MVhNnUM76hBziULCteA6YQ0laIb6THBv8gRvssHK2BxMYw3Q==",
+      "dependencies": [
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
     "@solidjs/babel-plugin@2.0.4_@babel+core@7.29.7": {
@@ -2922,41 +2976,41 @@
         "parse5@7.3.0"
       ]
     },
-    "@solidjs/compiler-darwin-arm64@2.0.4": {
-      "integrity": "sha512-RRhqp7t0qA2kVfD9oPDSO/KJzc9H0hdJJbboxOrZj2GHrhrjd2+zCZertHrgikenQPZOX+TnjfF5nquRR1daQw==",
+    "@solidjs/compiler-darwin-arm64@2.0.5": {
+      "integrity": "sha512-tLgxHCOfuNcRqbxKyEKIlzKz5hHQajt3zhmQwgV+i4tMSYS/ZrYvToqn3lXC1NUy6jiXZnZeNvwr1b3MJ7Bokw==",
       "os": ["darwin"],
       "cpu": ["arm64"]
     },
-    "@solidjs/compiler-darwin-x64@2.0.4": {
-      "integrity": "sha512-8Tc43slX3Nf7QeiXEPFJ3DMcJiQ3K89hVDl7YhHlmscUm3Qp7hKU3kLKOnEL4LyXa7YMnjCl3tZHRyjNWLDRSA==",
+    "@solidjs/compiler-darwin-x64@2.0.5": {
+      "integrity": "sha512-soGqg/6gBBlrJyu6E95RFPANth7j//sUZQJV5i/3GtRnecQVOLEd3BkcOrsLkoozrnPZPxBiU90vG7nwwvnIbA==",
       "os": ["darwin"],
       "cpu": ["x64"]
     },
-    "@solidjs/compiler-linux-arm64-gnu@2.0.4": {
-      "integrity": "sha512-ohCDPDuB/qcrGJ2QI9UfzcGn83HKaAxrOSq/3hrOVMEW/116ppg1xYYBw53U8Xtt9WYWXqDM2NHNp9pxy2aDnA==",
+    "@solidjs/compiler-linux-arm64-gnu@2.0.5": {
+      "integrity": "sha512-RD0mn/s7sZUiIr2eCTVlAlXsbtaWPQABimjMNiDvoATF1gAaTCKlIqyO8V8/6pwcGQID5hgL0gvOyIDuXXAErA==",
       "os": ["linux"],
       "cpu": ["arm64"]
     },
-    "@solidjs/compiler-linux-x64-gnu@2.0.4": {
-      "integrity": "sha512-6YUyQNyhE16znihrhiHOTAf3yncnroasKtpioybbcpJxLQo7FlyVxYhL4ubk7Eabnra/NYLpQVut5Wrdp4GzzA==",
+    "@solidjs/compiler-linux-x64-gnu@2.0.5": {
+      "integrity": "sha512-qYiN1Vjh0HErPfRM/IvGoklM1sXTqc5F+s2d1sl97lKmc3K2osf2qiICRK3p6g89sMVRefmvqGnNUobJwHLVjg==",
       "os": ["linux"],
       "cpu": ["x64"]
     },
-    "@solidjs/compiler-wasm32-wasi@2.0.4": {
-      "integrity": "sha512-OlEZ3YFoEezbaYkhHYzuXJd3JNULEMb0rnpvvI5zZQXfaChVRT0xLNdAfcWxke7cjnbUTxrKISkdOAwnVfLTaQ==",
+    "@solidjs/compiler-wasm32-wasi@2.0.5": {
+      "integrity": "sha512-JR4gRqR2b+QMRcunp3rPCJOyBumvroxscZFt4z6+GmzoHcpLX8bbNGwdOQcIxxL8XlNkrqIYuSCx/BIFEDBqnA==",
       "dependencies": [
         "@emnapi/core@1.11.3",
         "@emnapi/runtime@1.11.3",
         "@napi-rs/wasm-runtime@1.2.6_@emnapi+core@1.11.3_@emnapi+runtime@1.11.3"
       ]
     },
-    "@solidjs/compiler-win32-x64-msvc@2.0.4": {
-      "integrity": "sha512-DLHeWcECySKAn7MQH2AOMUd4jNlqutiBRkCEKwt14lL+wzxwSnPsGZceA7VcTHapWr6pucouK96O3hifSOwCxw==",
+    "@solidjs/compiler-win32-x64-msvc@2.0.5": {
+      "integrity": "sha512-E4YFGvCf62gy2l9N918RKFbOZKxIFU567gByGzNn5cxbj1trASiQXB7m6QL9LMhbO2rBANrTCvwi+FUTzfawOw==",
       "os": ["win32"],
       "cpu": ["x64"]
     },
-    "@solidjs/compiler@2.0.4": {
-      "integrity": "sha512-RKpjb0DietZiM0vAixqJZxkGNhu0zjBzitrk5yGqKW81wLckpNJpEi4c07bZ+Z62MWLAWrh95V1zvLTG+V4eMw==",
+    "@solidjs/compiler@2.0.5": {
+      "integrity": "sha512-3fyppdY+E54FPUpAV/b+q/PN/EVrGjoUtfkpd09lAwPQsAiw+oxRwd/fgwAocVq6YH3Mc6YXskXCN7Q1tgu2Pg==",
       "optionalDependencies": [
         "@solidjs/compiler-darwin-arm64",
         "@solidjs/compiler-darwin-x64",
@@ -2966,67 +3020,67 @@
         "@solidjs/compiler-win32-x64-msvc"
       ]
     },
-    "@solidjs/meta@1.0.0-next.2_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solidjs/meta@1.0.0-next.2_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-4aqPczFqDdep4JTAUXfh4nyfq7InbTgimd7NuN6ZWWE29UPv0uR5dyr53yFcf2YgVXjFdX+JGhXtsE0njGL+fA==",
       "dependencies": [
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solidjs/meta@2.0.0_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solidjs/meta@2.0.0_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-DcT6PbCm03u8fkO8GEhLF/Dcz1vLIy4L1f3GaSbcaVpLn8nF+dJRRkrQ/7366HJecNZGRysrcHl5R7IynH1CAQ==",
       "dependencies": [
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solidjs/ogp@0.1.0_@solidjs+web@2.0.5_solid-js@2.0.5_@types+node@26.6.11": {
+    "@solidjs/ogp@0.1.0_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-q6gFDBZ6KjlT/rTghE0oFzgtydGBbZKg2zU6V7aTHveARQl9zjTiXPOrY4vNFh/84ugmDtiSnxCfgRQ4vjb3cQ==",
       "dependencies": [
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
         "@vercel/og",
         "magic-string@1.4.5",
         "oxc-parser@0.158.0",
         "satori-html",
-        "seroval@1.9.1",
-        "solid-js@2.0.5",
+        "seroval@1.9.4",
+        "solid-js@2.0.6",
         "unplugin@3.7.0_esbuild@0.28.2_vite@8.4.2_@types+node@26.6.11",
         "unplugin-utils@0.3.2"
       ]
     },
-    "@solidjs/router@2.0.0-next.37_@solidjs+web@2.0.5_filesystem-routing@0.4.0_solid-js@2.0.5_@types+node@26.6.11": {
+    "@solidjs/router@2.0.0-next.37_@solidjs+web@2.0.6_filesystem-routing@0.4.0_solid-js@2.0.6": {
       "integrity": "sha512-jg24cNEyNc/kGfXbWM3X+ZzivVCiIB9sxDvn93j7T8WrhNr2iIUI2wZM9bQhRIIbrPZu1dNKJtZBfRwLlzyesA==",
       "dependencies": [
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
         "filesystem-routing",
-        "solid-js@2.0.5"
+        "solid-js@2.0.6"
       ],
       "optionalPeers": [
         "filesystem-routing"
       ]
     },
-    "@solidjs/router@2.0.1_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "@solidjs/router@2.0.1_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-XFmb2A08mcvSnhKoM4x16Kt6olZMlnDUlzHA3w8nX3gpxPxOs40YP07rH2uNuTliTU7lavkcKIlpQzWzRi4yDw==",
       "dependencies": [
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
-        "solid-js@2.0.5"
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
+        "solid-js@2.0.6"
       ]
     },
-    "@solidjs/signals@2.0.5": {
-      "integrity": "sha512-oiqlo1pQYs6YjXqmdHv7Iw8K8LPUeez0JHrLCViZg7JfPGyF+0yTjPLoI9tsW6GIla6dPwFuVX+1ChSWpuGugQ=="
+    "@solidjs/signals@2.0.6": {
+      "integrity": "sha512-AY8ZIcCPLAuS0MBX0QhDUtZmrah6rvfqIoUYoepDhugQG2IcCJ/qLpmwl+6uilF9K6Rn4ZT1OMqtq1ucgqJ2Dg=="
     },
-    "@solidjs/vite-plugin@3.0.1_@solidjs+web@2.0.5_@testing-library+jest-dom@7.0.1_solid-js@2.0.5_vite@8.4.2_@types+node@26.6.11": {
+    "@solidjs/vite-plugin@3.0.1_@solidjs+web@2.0.6_@testing-library+jest-dom@7.0.1_solid-js@2.0.6_vite@8.4.2": {
       "integrity": "sha512-dyRU4LJXhzEEgtF32AtUdjqaUuMVYTVLQvhYlT6HcYBvf10yIVmKgW9cg42b5YDxkl6BgAJ9o0OjUnAy3qKb9A==",
       "dependencies": [
         "@ampproject/remapping",
         "@babel/core",
         "@solidjs/babel-plugin",
         "@solidjs/compiler",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
         "@testing-library/jest-dom",
         "magic-string@0.30.21",
         "merge-anything@5.1.7",
-        "solid-js@2.0.5",
+        "solid-js@2.0.6",
         "vite",
         "vitefu"
       ],
@@ -3036,20 +3090,21 @@
         "@testing-library/jest-dom"
       ]
     },
-    "@solidjs/web@2.0.0_solid-js@2.0.0_seroval@1.9.1": {
+    "@solidjs/web@2.0.0_solid-js@2.0.0__seroval@1.9.4_seroval@1.9.4": {
       "integrity": "sha512-R0+JMCD6ukEXaID/sH5PVQe9bCIN9pRzJry+F6Sb6YvtlkAp9DEyVI7AeZYiV0cd6TSL98kpbCyLDiZnaAKGrA==",
       "dependencies": [
         "csstype",
-        "seroval-plugins@1.8.0_seroval@1.9.1"
+        "seroval-plugins@1.8.0_seroval@1.9.4",
+        "solid-js@2.0.0_seroval@1.9.4"
       ]
     },
-    "@solidjs/web@2.0.5_solid-js@2.0.5": {
-      "integrity": "sha512-Ko6SGud0TeytNFpho1jw4O86cUjZkSUdOqY8OR150LSzqTu8e5CsA1fWZdcSwrH9hmqM3Ky9wRr/E+yG+LiDrg==",
+    "@solidjs/web@2.0.6_solid-js@2.0.6": {
+      "integrity": "sha512-UqhMQIU38ErYq4hGEVnGNzXCkr0I3uOJ4lSEtg2nnd4U9Zi7KkBoxrSZi38AZ1SlZSEKzrbCNcNqAF9BkeDPYQ==",
       "dependencies": [
         "csstype",
-        "seroval@1.9.1",
-        "seroval-plugins@1.8.0_seroval@1.9.1",
-        "solid-js@2.0.5"
+        "seroval@1.9.4",
+        "seroval-plugins@1.8.0_seroval@1.9.4",
+        "solid-js@2.0.6"
       ]
     },
     "@storybook/addon-docs@11.0.3_@types+react@19.3.3_storybook@11.0.3_prettier@3.10.2": {
@@ -7142,17 +7197,17 @@
         "seroval@1.6.12"
       ]
     },
-    "seroval-plugins@1.8.0_seroval@1.9.1": {
+    "seroval-plugins@1.8.0_seroval@1.9.4": {
       "integrity": "sha512-96vBb12rDvPPwdKUgWw1op3fGq8AVBFOr0IllbnM72yR5J9WWXF18cQ4g1XfDO7HCyh2dt70P3XdtyRayP8FWg==",
       "dependencies": [
-        "seroval@1.9.1"
+        "seroval@1.9.4"
       ]
     },
     "seroval@1.6.12": {
       "integrity": "sha512-CqbIVfk/7GL3ITwZI55lcPbpQbjHZ2DD5cUj4iH7E9YsCfHNJV1mx7yNp86Z84w5IpmkZZS/2s5vPOWmVWSdQg=="
     },
-    "seroval@1.9.1": {
-      "integrity": "sha512-sbu29ChyHTsd9QlGijwu1O89KPToJWudE2rIZAjybMd7jfZv3ZeWG2XUxhmI6JZPQityPb6MI0c6NmfqYuNfKg=="
+    "seroval@1.9.4": {
+      "integrity": "sha512-BJkJTbVUlkbQhP5E2ItIL5Ud5wb3wpJTBC0u1SjD/Ga64rhd1pE5M3vUsf8MjNG+neFgJod0zYobrW815qOw4w=="
     },
     "sharp@0.35.5": {
       "integrity": "sha512-Ywn4OnzGukp7CDMrp08RQ50YKmuwG47brZgIVPTvBaaAfQlRlygrRqSrxdCiL9M+LlzLBiJ68IR1QqvzHyjC7g==",
@@ -7254,21 +7309,21 @@
         "seroval-plugins@1.6.12_seroval@1.6.12"
       ]
     },
-    "solid-js@2.0.0_seroval@1.9.1": {
+    "solid-js@2.0.0_seroval@1.9.4": {
       "integrity": "sha512-9zN4uH2OQeQAYbF4BmIzoaa+L5Hb8Dp6kkP6ZXobHQ1FZVICdmzREPDVDBJY7umzdAE8D6zbFfWhxGtagkyslA==",
       "dependencies": [
-        "seroval-plugins@1.8.0_seroval@1.9.1"
+        "seroval-plugins@1.8.0_seroval@1.9.4"
       ]
     },
-    "solid-js@2.0.5": {
-      "integrity": "sha512-NCckQA6aM+SJQqRJr8Cnb6l7xqKrwW1srq6Ebz09LH7cOFlj8lUxY9UmrnMjjzlPW2Ylq+hyyp+0f2hHyfN8lA==",
+    "solid-js@2.0.6": {
+      "integrity": "sha512-DhF2/EuNONgW5WLzfqnNC6mdCD5ubSjBZjnj1SW5/8U+B+pPRL6jg6pv82uJHRjtyOT05otgF1vzai9SHk6Lxg==",
       "dependencies": [
         "@solidjs/signals",
-        "seroval@1.9.1",
-        "seroval-plugins@1.8.0_seroval@1.9.1"
+        "seroval@1.9.4",
+        "seroval-plugins@1.8.0_seroval@1.9.4"
       ]
     },
-    "solid-repl@1.0.1_@solidjs+web@2.0.5_solid-js@2.0.5": {
+    "solid-repl@1.0.1_@solidjs+web@2.0.6_solid-js@2.0.6": {
       "integrity": "sha512-n09+4LWH69ybSxIcyv+uC+Y2oeuAaTj0/EtNadDC3pYqfvJdYLfFLE5zqCjInDV8JatEBsQN/hOcJdJUK+9WwQ==",
       "dependencies": [
         "@codemirror/autocomplete",
@@ -7283,10 +7338,10 @@
         "@codemirror/view",
         "@lezer/highlight",
         "@replit/codemirror-vscode-keymap",
-        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.5_solid-js@2.0.5",
-        "@solid-primitives/media@4.0.0-next.6_@solidjs+web@2.0.5_solid-js@2.0.5",
+        "@solid-primitives/event-listener@3.0.0-next.9_@solidjs+web@2.0.6_solid-js@2.0.6",
+        "@solid-primitives/media@4.0.0-next.6_@solidjs+web@2.0.6_solid-js@2.0.6",
         "@solid-primitives/scheduled",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
         "@zag-js/combobox",
         "@zag-js/core",
         "@zag-js/dialog",
@@ -7294,7 +7349,7 @@
         "@zag-js/types",
         "@zag-js/vanilla",
         "dockview",
-        "solid-js@2.0.5"
+        "solid-js@2.0.6"
       ]
     },
     "source-map-js@1.3.0": {
@@ -7325,25 +7380,25 @@
     "std-env@4.3.0": {
       "integrity": "sha512-OtU/EgQ1kIm5KwqQpBC6ZEMXrZRui11w8zgfTWp8cdO9B8OaPsbA8bTHO2P+HNo1VlUTGMVBwPhydu6poeXiag=="
     },
-    "storybook-solidjs-vite@11.0.1_@solidjs+vite-plugin@3.0.1_@solidjs+web@2.0.5_solid-js@2.0.5_storybook@11.0.3_typescript@7.0.2_vite@8.4.2_@types+node@26.6.11_@types+react@19.3.3_prettier@3.10.2_react@19.3.1": {
+    "storybook-solidjs-vite@11.0.1_@solidjs+vite-plugin@3.0.1__@solidjs+web@2.0.6__@testing-library+jest-dom@7.0.1__solid-js@2.0.6__vite@8.4.2_@solidjs+web@2.0.6_solid-js@2.0.6_storybook@11.0.3_typescript@7.0.2_vite@8.4.2": {
       "integrity": "sha512-oouMyOORAlyFyVG5x2artI25Y4UHpmk3Jft2y8mn/MuxFgXGXUvNbz7/YbJp5QrqXKRY+qlGY7ScwXF09fqUKw==",
       "dependencies": [
         "@solidjs/vite-plugin",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
         "@storybook/builder-vite",
         "@storybook/global",
         "@typescript/typescript6",
         "@volar/language-core",
         "@volar/typescript",
         "semver@7.8.6",
-        "solid-js@2.0.5",
+        "solid-js@2.0.6",
         "storybook",
         "typescript@7.0.2",
         "vite"
       ],
       "optionalPeers": [
         "@solidjs/vite-plugin",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
         "typescript@7.0.2"
       ]
     },
@@ -7795,17 +7850,17 @@
         "unplugin@2.3.11"
       ]
     },
-    "unplugin-solid@3.0.0_@solidjs+web@2.0.5_@testing-library+jest-dom@7.0.1_solid-js@2.0.5_vite@8.4.2_@types+node@26.6.11": {
+    "unplugin-solid@3.0.0_@solidjs+web@2.0.6_@testing-library+jest-dom@7.0.1_solid-js@2.0.6_vite@8.4.2": {
       "integrity": "sha512-cVR6o72aoMrsTu00IU8gwst/cEjxZq3gGesDPTvnyAp45/SyQxrIFnho0lUvdXwU1GA3UnrHFFRGDUeOhckgcA==",
       "dependencies": [
         "@ampproject/remapping",
         "@babel/core",
         "@solidjs/babel-plugin",
         "@solidjs/compiler",
-        "@solidjs/web@2.0.5_solid-js@2.0.5",
+        "@solidjs/web@2.0.6_solid-js@2.0.6",
         "@testing-library/jest-dom",
         "merge-anything@6.0.9",
-        "solid-js@2.0.5",
+        "solid-js@2.0.6",
         "unplugin@3.7.0_esbuild@0.28.2_vite@8.4.2_@types+node@26.6.11",
         "vite",
         "vitefu"
@@ -8133,10 +8188,10 @@
       "dependencies": [
         "npm:@changesets/cli@^2.31.1",
         "npm:@nothing-but/node-resolve-ts@^1.0.1",
-        "npm:@solidjs/compiler@2.0.4",
-        "npm:@solidjs/signals@2.0.5",
+        "npm:@solidjs/compiler@2.0.5",
+        "npm:@solidjs/signals@2.0.6",
         "npm:@solidjs/vite-plugin@3.0.1",
-        "npm:@solidjs/web@2.0.5",
+        "npm:@solidjs/web@2.0.6",
         "npm:@storybook/addon-docs@^11.0.3",
         "npm:@testing-library/jest-dom@^7.0.1",
         "npm:@types/jsdom@30",
@@ -8156,7 +8211,7 @@
         "npm:rehype-highlight@^7.0.2",
         "npm:rehype-slug@6",
         "npm:remark-gfm@^4.0.1",
-        "npm:solid-js@2.0.5",
+        "npm:solid-js@2.0.6",
         "npm:storybook-solidjs-vite@^11.0.1",
         "npm:storybook@^11.0.3",
         "npm:tsdown@~0.23.9",
@@ -8170,7 +8225,7 @@
       "packages/a11y": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8178,7 +8233,7 @@
       "packages/active-element": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8186,7 +8241,7 @@
       "packages/analytics": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8208,7 +8263,7 @@
       "packages/audio": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8216,7 +8271,7 @@
       "packages/bounds": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8224,7 +8279,7 @@
       "packages/broadcast-channel": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8232,7 +8287,7 @@
       "packages/clipboard": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8240,23 +8295,23 @@
       "packages/collections": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
-            "npm:solid-js@2.0.5"
+            "npm:@solidjs/web@2.0.6",
+            "npm:solid-js@2.0.6"
           ]
         }
       },
       "packages/commerce": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
-            "npm:solid-js@2.0.5"
+            "npm:@solidjs/web@2.0.6",
+            "npm:solid-js@2.0.6"
           ]
         }
       },
       "packages/connectivity": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8264,7 +8319,7 @@
       "packages/context": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8272,7 +8327,7 @@
       "packages/controlled-props": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8287,7 +8342,7 @@
       "packages/cookies": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8295,7 +8350,7 @@
       "packages/cursor": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8303,7 +8358,7 @@
       "packages/date": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8311,7 +8366,7 @@
       "packages/deep": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8326,7 +8381,7 @@
       "packages/devices": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8334,7 +8389,7 @@
       "packages/dismissable": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8342,7 +8397,7 @@
       "packages/drag-drop": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8357,7 +8412,7 @@
       "packages/event-dispatcher": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8365,7 +8420,7 @@
       "packages/event-listener": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8373,7 +8428,7 @@
       "packages/event-props": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8381,7 +8436,7 @@
       "packages/favicon": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8397,7 +8452,7 @@
       "packages/filesystem": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:@tauri-apps/api@^1.6.0",
             "npm:@types/wicg-file-system-access@2023.10.7",
             "npm:chokidar@^3.6.0",
@@ -8408,7 +8463,7 @@
       "packages/floating": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8423,7 +8478,7 @@
       "packages/focus": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8431,7 +8486,7 @@
       "packages/form": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8439,7 +8494,7 @@
       "packages/fullscreen": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8447,7 +8502,7 @@
       "packages/geolocation": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:@types/leaflet@^1.9.23",
             "npm:leaflet@^1.9.4",
             "npm:solid-js@2"
@@ -8469,7 +8524,7 @@
             "npm:@graphql-codegen/typescript-operations@^4.0.1",
             "npm:@graphql-codegen/typescript@^4.0.1",
             "npm:@graphql-typed-document-node/core@^3.2.0",
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:graphql@^16.8.1",
             "npm:solid-js@2"
           ]
@@ -8478,7 +8533,7 @@
       "packages/history": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8486,7 +8541,7 @@
       "packages/i18n": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2",
             "npm:tsdown@~0.23.9",
             "npm:unplugin-solid@3"
@@ -8496,7 +8551,7 @@
       "packages/idle": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8511,7 +8566,7 @@
       "packages/interaction": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8519,7 +8574,7 @@
       "packages/intersection-observer": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8527,7 +8582,7 @@
       "packages/jsx-tokenizer": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8535,7 +8590,7 @@
       "packages/keyboard": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8543,7 +8598,7 @@
       "packages/keyed": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8551,7 +8606,7 @@
       "packages/lifecycle": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8559,7 +8614,7 @@
       "packages/list": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8567,7 +8622,7 @@
       "packages/list-state": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8575,7 +8630,7 @@
       "packages/map": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8597,7 +8652,7 @@
       "packages/match": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8605,7 +8660,7 @@
       "packages/media": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8613,7 +8668,7 @@
       "packages/mediastream": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8621,7 +8676,7 @@
       "packages/memo": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8629,7 +8684,7 @@
       "packages/mouse": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8637,7 +8692,7 @@
       "packages/mutable": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8645,7 +8700,7 @@
       "packages/mutation-observer": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8653,7 +8708,7 @@
       "packages/notification": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8661,7 +8716,7 @@
       "packages/orientation": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8669,7 +8724,7 @@
       "packages/page-utilities": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8677,7 +8732,7 @@
       "packages/pagination": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8685,7 +8740,7 @@
       "packages/permission": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8693,7 +8748,7 @@
       "packages/platform": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8701,7 +8756,7 @@
       "packages/pointer": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8709,7 +8764,7 @@
       "packages/post-message": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8731,7 +8786,7 @@
       "packages/props": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8746,7 +8801,7 @@
       "packages/raf": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8754,7 +8809,7 @@
       "packages/range": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8762,7 +8817,7 @@
       "packages/refs": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8770,7 +8825,7 @@
       "packages/resize-observer": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8785,7 +8840,7 @@
       "packages/rootless": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8793,7 +8848,7 @@
       "packages/scheduled": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8801,7 +8856,7 @@
       "packages/script-loader": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8809,7 +8864,7 @@
       "packages/scroll": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8817,7 +8872,7 @@
       "packages/selection": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8825,7 +8880,7 @@
       "packages/sensors": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8833,7 +8888,7 @@
       "packages/set": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8841,7 +8896,7 @@
       "packages/share": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8856,7 +8911,7 @@
       "packages/sortable": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8864,7 +8919,7 @@
       "packages/spring": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8872,7 +8927,7 @@
       "packages/sse": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8887,7 +8942,7 @@
       "packages/static-store": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8895,7 +8950,7 @@
       "packages/storage": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8903,7 +8958,7 @@
       "packages/styles": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8911,7 +8966,7 @@
       "packages/timer": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8919,7 +8974,7 @@
       "packages/transition-group": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8927,7 +8982,7 @@
       "packages/trigger": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8935,7 +8990,7 @@
       "packages/tween": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8943,7 +8998,7 @@
       "packages/upload": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8951,7 +9006,7 @@
       "packages/url": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8959,7 +9014,7 @@
       "packages/utils": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8967,7 +9022,7 @@
       "packages/vibrate": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8975,7 +9030,7 @@
       "packages/video": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8983,7 +9038,7 @@
       "packages/virtual": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -8998,7 +9053,7 @@
       "packages/workers": {
         "packageJson": {
           "dependencies": [
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:solid-js@2"
           ]
         }
@@ -9015,9 +9070,9 @@
             "npm:@solidjs/ogp@0.1",
             "npm:@solidjs/router@2.0.1",
             "npm:@solidjs/vite-plugin@3.0.1",
-            "npm:@solidjs/web@2.0.5",
+            "npm:@solidjs/web@2.0.6",
             "npm:esbuild@~0.28.2",
-            "npm:solid-js@2.0.5",
+            "npm:solid-js@2.0.6",
             "npm:solid-repl@^1.0.1",
             "npm:vite@^8.4.2"
           ]

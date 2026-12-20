@@ -1,4 +1,13 @@
-import { createMemo, createRoot, createSignal, flush, createStore } from "solid-js";
+import {
+  createEffect,
+  createLoadingBoundary,
+  createMemo,
+  createRoot,
+  createSignal,
+  flush,
+  createStore,
+  onCleanup,
+} from "solid-js";
 import { update } from "@solid-primitives/utils/immutable";
 import { describe, expect, test } from "vitest";
 import { keyArray, MapEntries, SetValues } from "../src/index.js";
@@ -228,6 +237,110 @@ describe("keyArray", () => {
     flush();
     expect(mapped().length).toBe(3);
     expect(mapped()).toEqual([0, 1, 2]);
+
+    dispose();
+  });
+
+  test("keeps surviving item roots alive when list updates inside createMemo", () => {
+    const [list, setList] = createSignal([el1, el2, el3]);
+    const cleaned: number[] = [];
+
+    const { mapped, dispose } = createRoot(d => ({
+      mapped: createMemo(
+        keyArray(
+          list,
+          v => v.id,
+          v => {
+            const id = v().id;
+            onCleanup(() => cleaned.push(id));
+            return id;
+          },
+        ),
+      ),
+      dispose: d,
+    }));
+
+    expect(mapped()).toEqual([1, 2, 3]);
+    expect(cleaned).toEqual([]);
+
+    setList([el1, el3, el4]);
+    flush();
+    expect(mapped()).toEqual([1, 3, 4]);
+    expect(cleaned).toEqual([2]);
+
+    dispose();
+    expect(cleaned.sort()).toEqual([1, 2, 3, 4]);
+  });
+
+  test("disposes item root when mapFn throws", () => {
+    let shouldThrow = true;
+    const cleaned: number[] = [];
+    const [list, setList] = createSignal([el1]);
+
+    const { mapped, dispose } = createRoot(d => ({
+      mapped: keyArray(
+        list,
+        v => v.id,
+        v => {
+          const id = v().id;
+          onCleanup(() => cleaned.push(id));
+          if (shouldThrow) throw new Error("boom");
+          return id;
+        },
+      ),
+      dispose: d,
+    }));
+
+    expect(() => mapped()).toThrow("boom");
+    expect(cleaned).toEqual([1]);
+
+    shouldThrow = false;
+    setList([el1]);
+    flush();
+    expect(mapped()).toEqual([1]);
+    expect(cleaned).toEqual([1]);
+
+    dispose();
+    expect(cleaned).toEqual([1, 1]);
+  });
+
+  test("retries direct async reads inside row callbacks after settlement", async () => {
+    let resolveAsync!: (value: string) => void;
+    const pending = new Promise<string>(resolve => {
+      resolveAsync = resolve;
+    });
+    const observed: string[] = [];
+
+    const dispose = createRoot(d => {
+      const [list] = createSignal([el1]);
+      const asyncVal = createMemo(async () => await pending);
+      const rows = createMemo(
+        keyArray(
+          list,
+          v => v.id,
+          v => `${v().id}:${asyncVal()}`,
+        ),
+      );
+      const boundary = createLoadingBoundary(
+        () => rows().join(","),
+        () => "loading",
+      );
+      createEffect(
+        () => boundary(),
+        v => void observed.push(v),
+      );
+      return d;
+    });
+
+    flush();
+    expect(observed).toEqual(["loading"]);
+
+    resolveAsync("ready");
+    await pending;
+    await Promise.resolve();
+    await Promise.resolve();
+    flush();
+    expect(observed).toEqual(["loading", "1:ready"]);
 
     dispose();
   });

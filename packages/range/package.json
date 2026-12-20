@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/range",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Control Flow Primitives for number ranges: createNumericRange, mapRange, indexRange, repeat, and their JSX component counterparts.",
   "author": "Damian Tarnawski @thetarnav <gthetarnav@gmail.com>",
   "contributors": [],
@@ -25,7 +25,7 @@
       "IndexRange"
     ],
     "category": "Control Flow",
-    "gzip": 1553
+    "gzip": 1756
   },
   "keywords": [
     "control-flow",

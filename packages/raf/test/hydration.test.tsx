@@ -11,9 +11,11 @@ const runFrame = (ts: number) => {
   frames = new Map();
   queued.forEach(cb => cb(ts));
 };
-const originalRAF = globalThis.requestAnimationFrame;
-const originalCAF = globalThis.cancelAnimationFrame;
+let originalRAF: typeof globalThis.requestAnimationFrame;
+let originalCAF: typeof globalThis.cancelAnimationFrame;
 beforeAll(() => {
+  originalRAF = globalThis.requestAnimationFrame;
+  originalCAF = globalThis.cancelAnimationFrame;
   globalThis.requestAnimationFrame = cb => {
     frames.set(nextFrame, cb);
     return nextFrame++;

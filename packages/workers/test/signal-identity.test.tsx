@@ -7,12 +7,11 @@ import {
 } from "../../../scripts/test-utils/hydration-harness.ts";
 
 // Deferred hydration names plain signals by position under their owner (CONTRIBUTING, rule 8).
-// The signal created after `createWorkerQuery` must have the same name on both sides. Expected to
-// fail for now: the memo's `ssrSource: "client"` form takes a name on the client only, which
-// reproduces in Solid 2.0.5 without this library (`createMemo(fn, { ssrSource: "client",
-// loadingValue })`). Reported by GabbeV on #1183; upstream: solidjs/solid#5430.
+// The signal created after `createWorkerQuery` must have the same name on both sides.
+// Regression guard for solidjs/solid#5430 (fixed in Solid 2.0.6, where `ssrSource: "client"`
+// memos no longer shift the deferred-hydration name of later plain signals).
 describe("createWorkerQuery and plain-signal identities", () => {
-  it.fails("keeps the name of the next signal", async () => {
+  it("keeps the name of the next signal", async () => {
     let result: HydrationRoundTripResult | undefined;
     setSignalIdentities(true);
     try {

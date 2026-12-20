@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { flush } from "solid-js";
+import { stubAnimationFrames } from "../../../scripts/test-utils/animation-frames.ts";
 import {
   renderHydrationRoundTrip,
   type HydrationRoundTripResult,
@@ -54,6 +55,7 @@ let result: HydrationRoundTripResult | undefined;
 afterEach(() => {
   result?.cleanup();
   result = undefined;
+  vi.unstubAllGlobals();
   localStorage.clear();
   history.replaceState(null, "", "/");
 });
@@ -62,11 +64,6 @@ const text = (id: string) => result!.container.querySelector(`#${id}`)?.textCont
 const settle = async () => {
   for (let i = 0; i < 5; i++) await new Promise(resolve => setTimeout(resolve, 0));
   flush();
-};
-/** Lets `afterHydration` (rAF) callbacks run. */
-const nextFrame = async () => {
-  await new Promise(resolve => requestAnimationFrame(() => resolve(undefined)));
-  await settle();
 };
 
 /** No console noise, and the server's `<main>` was claimed rather than re-created. */
@@ -101,6 +98,7 @@ describe("commerce hydration", () => {
   });
 
   it("cart summary: adopts a cart the server loaded from the request", async () => {
+    const frames = stubAnimationFrames();
     result = await renderHydrationRoundTrip(
       app(
         `
@@ -130,7 +128,8 @@ const requestStorage = { get: () => created.ref, set: () => {} };`,
     expect(result.html).toContain("$40.00");
     expect(result.html).not.toContain("?key=");
     await settle();
-    await nextFrame();
+    await frames.flush();
+    await settle();
     expectHydrated();
     expect([text("count"), text("total")]).toEqual(["2", "$40.00"]);
     expect(result.container.querySelector("li")?.textContent).toBe("Cap x2");
