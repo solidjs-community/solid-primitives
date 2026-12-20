@@ -315,6 +315,29 @@ describe("createPagination", () => {
       dispose();
     }));
 
+  test("createPagination disables a jump that does not fit, in both directions", () => {
+    const { paginationProps, setPage, dispose } = createRoot(dispose => {
+      const [paginationProps, , setPage] = createPagination({ pages: 100, jumpPages: 10 });
+      return { paginationProps, setPage, dispose };
+    });
+    const disabled = (children: string) =>
+      paginationProps().find(props => props.children === children)?.disabled;
+    for (const [page, back, forth] of [
+      [1, true, false],
+      [10, true, false],
+      [11, false, false],
+      [90, false, false],
+      [91, false, true],
+      [100, false, true],
+    ] as const) {
+      setPage(page);
+      flush();
+      expect(disabled("-10"), `-10 on page ${page}`).toBe(back);
+      expect(disabled("+10"), `+10 on page ${page}`).toBe(forth);
+    }
+    dispose();
+  });
+
   test("setting page below one will yield the first page", () => {
     const { page, setPage, dispose } = createRoot(dispose => {
       const [, page, setPage] = createPagination({ pages: 10, maxPages: 5 });

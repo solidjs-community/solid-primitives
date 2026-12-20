@@ -312,7 +312,7 @@ export const createPagination = (
         } as unknown as PaginationProps[number]),
     {
       disabled: {
-        get: () => page() - (opts().jumpPages || Infinity) < 0,
+        get: () => page() - (opts().jumpPages || Infinity) < 1,
         set: noop,
         enumerable: true,
       },
