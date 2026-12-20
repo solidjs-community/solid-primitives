@@ -1,5 +1,5 @@
 import { createRoot, createSignal, flush } from "solid-js";
-import { describe, expect, it, vi, afterAll, afterEach } from "vitest";
+import { describe, expect, it, vi, beforeAll, afterAll, afterEach } from "vitest";
 import { createTween } from "../src/index.js";
 
 let _last_id = 0;
@@ -24,8 +24,10 @@ function _mocked_cancelAnimationFrame(id: number): void {
   _raf_callbacks_new.delete(id);
 }
 
-vi.stubGlobal("requestAnimationFrame", _mocked_requestAnimationFrame);
-vi.stubGlobal("cancelAnimationFrame", _mocked_cancelAnimationFrame);
+beforeAll(() => {
+  vi.stubGlobal("requestAnimationFrame", _mocked_requestAnimationFrame);
+  vi.stubGlobal("cancelAnimationFrame", _mocked_cancelAnimationFrame);
+});
 
 afterEach(() => {
   _raf_callbacks_old.clear();

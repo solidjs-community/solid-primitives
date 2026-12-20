@@ -1,5 +1,5 @@
 import { createEffect, createRoot, createSignal, flush } from "solid-js";
-import { describe, expect, it, vi, afterAll } from "vitest";
+import { describe, expect, it, vi, beforeAll, afterAll } from "vitest";
 import { createDerivedSpring, createSpring, makeSpring } from "../src/index.js";
 
 let _time = 0;
@@ -24,20 +24,22 @@ function _settle(maxFrames = 2000) {
   }
 }
 
-const _now = performance.now;
-performance.now = () => _time;
+let _now: typeof performance.now;
+beforeAll(() => {
+  _now = performance.now;
+  performance.now = () => _time;
+  vi.stubGlobal("requestAnimationFrame", function (callback: FrameRequestCallback): number {
+    const id = _raf_last_id++;
+    _raf_callbacks_new.set(id, callback);
+    return id;
+  });
+  vi.stubGlobal("cancelAnimationFrame", function (id: number): void {
+    _raf_callbacks_new.delete(id);
+  });
+});
 afterAll(() => {
   performance.now = _now;
   vi.unstubAllGlobals();
-});
-
-vi.stubGlobal("requestAnimationFrame", function (callback: FrameRequestCallback): number {
-  const id = _raf_last_id++;
-  _raf_callbacks_new.set(id, callback);
-  return id;
-});
-vi.stubGlobal("cancelAnimationFrame", function (id: number): void {
-  _raf_callbacks_new.delete(id);
 });
 
 describe("createSpring", () => {
