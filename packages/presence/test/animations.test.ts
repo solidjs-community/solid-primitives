@@ -215,6 +215,73 @@ describe("createPresence animations", () => {
     dispose();
   });
 
+  it("unmounts in the same flush with zero duration when getAnimations is unsupported", () => {
+    delete (el as any).getAnimations;
+    const { presence, setShow, dispose } = setup(true, { transitionDuration: 0 });
+    setShow(false);
+    flush();
+    expect(presence.isMounted()).toBe(false);
+    expect(presence.isExiting()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    dispose();
+  });
+
+  it("unmounts in the same flush with zero duration when no element is available", () => {
+    const [show, setShow] = createSignal(true);
+    let presence!: ReturnType<typeof createPresence<boolean>>;
+    const dispose = createRoot(d => {
+      presence = createPresence(show, { transitionDuration: 0, animations: true });
+      return d;
+    });
+    flush();
+    setShow(false);
+    flush();
+    expect(presence.isMounted()).toBe(false);
+    expect(presence.isExiting()).toBe(false);
+    expect(getAnimations).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    dispose();
+  });
+
+  it("unmounts in the same flush with zero duration for a detached element", () => {
+    const { presence, setShow, dispose } = setup(true, { transitionDuration: 0 });
+    el.remove();
+    setShow(false);
+    flush();
+    expect(presence.isMounted()).toBe(false);
+    expect(presence.isExiting()).toBe(false);
+    expect(getAnimations).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+    dispose();
+  });
+
+  it("samples an exitDuration accessor on fallback when animations cannot be observed", () => {
+    delete (el as any).getAnimations;
+    const [show, setShow] = createSignal(true);
+    const [exitDuration, setExitDuration] = createSignal(50);
+    let presence!: ReturnType<typeof createPresence<boolean>>;
+    const dispose = createRoot(d => {
+      presence = createPresence(show, {
+        enterDuration: 0,
+        exitDuration,
+        animations: true,
+        element: () => el,
+      });
+      return d;
+    });
+    flush();
+    setExitDuration(0);
+    setShow(false);
+    flush();
+    expect(presence.isMounted()).toBe(false);
+    expect(presence.isExiting()).toBe(false);
+    setExitDuration(50);
+    flush();
+    expect(presence.isMounted()).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+    dispose();
+  });
+
   it("is opt-in: the timer is used when `animations` is not set", async () => {
     const a = controlled();
     running = [a.animation];
