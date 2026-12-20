@@ -1,4 +1,13 @@
-import { type Accessor, createRoot, onCleanup, untrack, DEV, createMemo } from "solid-js";
+import {
+  type Accessor,
+  createRoot,
+  getOwner,
+  onCleanup,
+  runWithOwner,
+  untrack,
+  DEV,
+  createMemo,
+} from "solid-js";
 import { isServer, type JSX } from "@solidjs/web";
 import { abs, accessor, ceil, floor, min, type RangeProps, toFunction } from "./common.ts";
 
@@ -33,6 +42,7 @@ export function mapRange<T>(
   mapFn: (n: number) => T,
   options: { fallback?: Accessor<T> } = {},
 ): Accessor<T[]> {
+  const owner = createRoot(() => getOwner());
   let disposers: VoidFunction[] = [],
     items: T[] = [],
     prevStart = 0,
@@ -43,10 +53,12 @@ export function mapRange<T>(
   onCleanup(() => disposers.forEach(f => f()));
 
   const mapper = (i: number, n: number, itemsList: T[], disposersList: VoidFunction[]): void =>
-    createRoot(dispose => {
-      disposersList[i] = dispose;
-      itemsList[i] = mapFn(n);
-    });
+    runWithOwner(owner, () =>
+      createRoot(dispose => {
+        disposersList[i] = dispose;
+        itemsList[i] = mapFn(n);
+      }),
+    );
 
   const mapNewRange = (start: number, to: number, step: number): T[] => {
     // new range is empty
@@ -55,10 +67,12 @@ export function mapRange<T>(
 
       if (options.fallback) {
         fallback = true;
-        return createRoot(dispose => {
-          disposers = [dispose];
-          return (items = [options.fallback!()]);
-        });
+        return runWithOwner(owner, () =>
+          createRoot(dispose => {
+            disposers = [dispose];
+            return (items = [options.fallback!()]);
+          }),
+        );
       }
 
       disposers = [];

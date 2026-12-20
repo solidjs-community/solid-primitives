@@ -1,6 +1,6 @@
-import { getRequestEvent } from "@solidjs/web";
+import { createRequestEvent, RequestContext } from "@solidjs/web";
 import { createRoot } from "solid-js";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import {
   createLocationState,
   createURL,
@@ -8,10 +8,18 @@ import {
   setLocationFallback,
 } from "../src/index.js";
 
-vi.mock("@solidjs/web", async importOriginal => ({
-  ...(await importOriginal<typeof import("@solidjs/web")>()),
-  getRequestEvent: vi.fn(),
-}));
+function withRequestEvent<T>(url: string, fn: () => T): T {
+  const globals = globalThis as Record<symbol, unknown>;
+  const prev = globals[RequestContext];
+  const event = createRequestEvent(new Request(url));
+  globals[RequestContext] = { getStore: () => event };
+  try {
+    return fn();
+  } finally {
+    if (prev === undefined) delete globals[RequestContext];
+    else globals[RequestContext] = prev;
+  }
+}
 
 describe("SSR", () => {
   it("createLocationState throws without a fallback", () =>
@@ -41,23 +49,19 @@ describe("SSR", () => {
   it("createLocationState derives its fallback from getRequestEvent, taking priority over the global fallback", () =>
     createRoot(dispose => {
       setLocationFallback("http://example.com/global-fallback");
-      vi.mocked(getRequestEvent).mockReturnValueOnce({
-        request: new Request("http://example.com/from-request-event"),
-        locals: {},
+      withRequestEvent("http://example.com/from-request-event", () => {
+        const [state] = createLocationState();
+        expect(state.pathname).toBe("/from-request-event");
       });
-      const [state] = createLocationState();
-      expect(state.pathname).toBe("/from-request-event");
       dispose();
     }));
 
   it("an explicit fallback argument takes priority over getRequestEvent", () =>
     createRoot(dispose => {
-      vi.mocked(getRequestEvent).mockReturnValueOnce({
-        request: new Request("http://example.com/from-request-event"),
-        locals: {},
+      withRequestEvent("http://example.com/from-request-event", () => {
+        const [state] = createLocationState("http://example.com/explicit-fallback");
+        expect(state.pathname).toBe("/explicit-fallback");
       });
-      const [state] = createLocationState("http://example.com/explicit-fallback");
-      expect(state.pathname).toBe("/explicit-fallback");
       dispose();
     }));
 

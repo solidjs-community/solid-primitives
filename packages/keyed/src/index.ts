@@ -3,7 +3,9 @@ import {
   createMemo,
   createRoot,
   createSignal,
+  getOwner,
   onCleanup,
+  runWithOwner,
   type Setter,
   untrack,
   $TRACK,
@@ -39,6 +41,7 @@ export function keyArray<T, U, K>(
   // different hydration ids, leaving every row and each element after the list dead (#1181).
   type Save = { setItem: Setter<T>; setIndex?: Setter<number>; mapped: U; dispose: () => void };
 
+  const owner = createRoot(() => getOwner());
   const prev = new Map<K | typeof FALLBACK, Save>();
   onCleanup(() => dispose(prev.values()));
 
@@ -52,10 +55,12 @@ export function keyArray<T, U, K>(
         dispose(prev.values());
         prev.clear();
         if (!options.fallback) return [];
-        const fb = createRoot(dispose => {
-          prev.set(FALLBACK, { dispose } as Save);
-          return options.fallback!();
-        });
+        const fb = runWithOwner(owner, () =>
+          createRoot(dispose => {
+            prev.set(FALLBACK, { dispose } as Save);
+            return options.fallback!();
+          }),
+        );
         return [fb];
       }
 
@@ -99,17 +104,19 @@ export function keyArray<T, U, K>(
   };
 
   function addNewItem(list: U[], item: T, i: number, key: K): void {
-    createRoot(dispose => {
-      const [getItem, setItem] = createSignal(item as Exclude<T, Function>, INTERNAL_OPTIONS);
-      const save = { setItem, dispose } as Save;
-      if (mapFn.length > 1) {
-        const [index, setIndex] = createSignal(i, INTERNAL_OPTIONS);
-        save.setIndex = setIndex;
-        save.mapped = mapFn(getItem, index);
-      } else save.mapped = (mapFn as any)(getItem);
-      prev.set(key, save);
-      list[i] = save.mapped;
-    });
+    runWithOwner(owner, () =>
+      createRoot(dispose => {
+        const [getItem, setItem] = createSignal(item as Exclude<T, Function>, INTERNAL_OPTIONS);
+        const save = { setItem, dispose } as Save;
+        if (mapFn.length > 1) {
+          const [index, setIndex] = createSignal(i, INTERNAL_OPTIONS);
+          save.setIndex = setIndex;
+          save.mapped = mapFn(getItem, index);
+        } else save.mapped = (mapFn as any)(getItem);
+        prev.set(key, save);
+        list[i] = save.mapped;
+      }),
+    );
   }
 }
 

@@ -1,4 +1,4 @@
-import { type Accessor, createMemo, createRoot, onCleanup } from "solid-js";
+import { type Accessor, createMemo, createRoot, getOwner, onCleanup, runWithOwner } from "solid-js";
 import { type JSX } from "@solidjs/web";
 import { toFunction } from "./common.ts";
 
@@ -15,6 +15,7 @@ export function repeat<T>(
   mapFn: (i: number) => T,
   options: { fallback?: Accessor<T> } = {},
 ): Accessor<T[]> {
+  const owner = createRoot(() => getOwner());
   let prev: readonly T[] = [];
   let prevLen: number | undefined;
   const disposers: (() => void)[] = [];
@@ -48,10 +49,12 @@ export function repeat<T>(
       if (fallback) {
         // Show fallback if available
         const next = prev.slice(0, 1);
-        next[0] = createRoot(dispose => {
-          disposers[0] = dispose;
-          return fallback();
-        });
+        next[0] = runWithOwner(owner, () =>
+          createRoot(dispose => {
+            disposers[0] = dispose;
+            return fallback();
+          }),
+        );
 
         disposers.length = 1;
         prevLen = 0;
@@ -68,10 +71,12 @@ export function repeat<T>(
 
     // Create new elements as needed
     for (let index = prevLen ?? 0; index < len; index++) {
-      next[index] = createRoot(dispose => {
-        disposers[index] = dispose;
-        return mapFn(index);
-      });
+      next[index] = runWithOwner(owner, () =>
+        createRoot(dispose => {
+          disposers[index] = dispose;
+          return mapFn(index);
+        }),
+      );
     }
 
     disposers.length = len;

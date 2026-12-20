@@ -2,7 +2,9 @@ import {
   type Accessor,
   createRoot,
   createSignal,
+  getOwner,
   onCleanup,
+  runWithOwner,
   type Setter,
   untrack,
   DEV,
@@ -43,6 +45,7 @@ export function indexRange<T>(
   mapFn: (n: Accessor<number>) => T,
   options: { fallback?: Accessor<T> } = {},
 ): Accessor<T[]> {
+  const owner = createRoot(() => getOwner());
   let disposers: VoidFunction[] = [],
     items: T[] = [],
     setters: Setter<number>[] = [],
@@ -51,12 +54,14 @@ export function indexRange<T>(
   onCleanup(() => disposers.forEach(f => f()));
 
   const mapper = (i: number, n: number): void =>
-    createRoot(dispose => {
-      const [number, setNumber] = createSignal(n, INTERNAL_OPTIONS);
-      disposers[i] = dispose;
-      items[i] = mapFn(number);
-      setters[i] = setNumber;
-    });
+    runWithOwner(owner, () =>
+      createRoot(dispose => {
+        const [number, setNumber] = createSignal(n, INTERNAL_OPTIONS);
+        disposers[i] = dispose;
+        items[i] = mapFn(number);
+        setters[i] = setNumber;
+      }),
+    );
 
   const mapNewRange = (start: number, to: number, step: number): T[] => {
     const newLength = abs(ceil((to - start) / step));
@@ -67,10 +72,12 @@ export function indexRange<T>(
 
       if (options.fallback) {
         fallback = true;
-        return createRoot(dispose => {
-          disposers = [dispose];
-          return (items = [options.fallback!()]);
-        });
+        return runWithOwner(owner, () =>
+          createRoot(dispose => {
+            disposers = [dispose];
+            return (items = [options.fallback!()]);
+          }),
+        );
       }
 
       disposers = [];
