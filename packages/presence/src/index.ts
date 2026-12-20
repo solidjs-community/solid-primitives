@@ -144,11 +144,11 @@ function createPresenceBase(
     previous => {
       const shouldMount = source();
       const generation = (previous?.generation ?? -1) + 1;
-      // Sample timer-only exits at the source change so later duration updates cannot affect them.
+      // Sample timer-only (and unobservable-animation fallback) exits at the source change so later duration updates cannot affect them.
       const timerExitDuration =
         shouldMount || generation === 0
           ? undefined
-          : untrack(() => (options.animations ? undefined : exitDuration()));
+          : untrack(() => (observableElement() ? undefined : exitDuration()));
       return { generation, timerExitDuration };
     },
   );
@@ -356,7 +356,8 @@ export type PresenceResult<TItem> = {
 
 /**
  * Utility to animate the presence of an element based on the existence of data or lack thereof.
- * Timer-only exits with a nonpositive duration unmount in the same reactive flush.
+ * Timer-only exits with a nonpositive duration (including `animations: true` when animations
+ * cannot be observed) unmount in the same reactive flush.
  *
  * @param item a reactive value driving the transition
  * @param options options to configure the transition, see {@link Options}
