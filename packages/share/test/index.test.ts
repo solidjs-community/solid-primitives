@@ -1,6 +1,6 @@
-import { describe, test, expect, vi } from "vitest";
+import { describe, test, expect, vi, afterEach } from "vitest";
 import { createRoot, flush, runWithOwner } from "solid-js";
-import { createWebShare, createSocialShare } from "../src/index.js";
+import { createWebShare, createSocialShare, FACEBOOK, SMS, X, TWITTER } from "../src/index.js";
 
 describe("createWebShare", () => {
   test("initial values", () =>
@@ -72,4 +72,103 @@ describe("createSocialShare", () => {
 
       dispose();
     }));
+});
+
+const fakeWindows = () => {
+  const popup = {
+    closed: false,
+    focus: vi.fn(),
+    close: vi.fn(() => {
+      popup.closed = true;
+    }),
+  };
+  const controller = {
+    innerWidth: 1024,
+    innerHeight: 768,
+    screenLeft: 0,
+    screenTop: 0,
+    screen: { availWidth: 1024 },
+    open: vi.fn((_url: string) => {
+      popup.closed = false;
+      return popup;
+    }),
+    close: vi.fn(),
+  };
+  return { popup, controller };
+};
+
+const setupShare = (options: { hashtags?: string } = {}) => {
+  const { popup, controller } = fakeWindows();
+  const { dispose, ...social } = createRoot(dispose => ({
+    dispose,
+    ...createSocialShare(
+      () => ({ url: "https://solidjs.com", title: "Solid", description: "UI", ...options }),
+      controller as unknown as Window,
+    ),
+  }));
+  const openedUrl = () => controller.open.mock.lastCall![0];
+  return { ...social, popup, controller, openedUrl, dispose };
+};
+
+describe("createSocialShare popup", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  test("close() closes the popup, not the controller window", () => {
+    const { share, close, isSharing, popup, controller, dispose } = setupShare();
+    share(X);
+    close();
+    flush();
+    expect(popup.close).toHaveBeenCalledTimes(1);
+    expect(controller.close).not.toHaveBeenCalled();
+    expect(isSharing()).toBe(false);
+    dispose();
+  });
+
+  test("sharing again closes the previous popup, not the controller window", () => {
+    const { share, popup, controller, dispose } = setupShare();
+    share(X);
+    share(X);
+    expect(popup.close).toHaveBeenCalledTimes(1);
+    expect(controller.close).not.toHaveBeenCalled();
+    dispose();
+  });
+
+  test("isSharing turns false when the user closes the popup", () => {
+    vi.useFakeTimers();
+    const { share, isSharing, popup, dispose } = setupShare();
+    share(X);
+    flush();
+    expect(isSharing()).toBe(true);
+    popup.closed = true;
+    vi.advanceTimersByTime(500);
+    flush();
+    expect(isSharing()).toBe(false);
+    dispose();
+  });
+
+  test.each([X, TWITTER])("leaves out empty hashtags and via parameters in %s", network => {
+    const { share, openedUrl, dispose } = setupShare();
+    share(network);
+    expect(openedUrl()).not.toContain("hashtags=");
+    expect(openedUrl()).not.toContain("via=");
+    dispose();
+  });
+
+  test("sends the first hashtag to Facebook with a leading #", () => {
+    const { share, openedUrl, dispose } = setupShare({ hashtags: "solidjs,web" });
+    share(FACEBOOK);
+    expect(openedUrl()).toContain("&hashtag=%23solidjs");
+    dispose();
+  });
+
+  test("uses the iOS form of the SMS link on an iPhone", () => {
+    vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone)");
+    const { share, openedUrl, dispose } = setupShare();
+    share(SMS);
+    expect(openedUrl().startsWith("sms:&body=")).toBe(true);
+    dispose();
+  });
 });

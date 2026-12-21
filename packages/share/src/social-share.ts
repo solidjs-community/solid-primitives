@@ -1,7 +1,7 @@
 import { type Accessor, createSignal } from "solid-js";
 import { isServer } from "@solidjs/web";
 import { INTERNAL_OPTIONS } from "@solid-primitives/utils";
-import { type Network } from "./networks.ts";
+import { FACEBOOK, SMS, TWITTER, X, type Network } from "./networks.ts";
 
 export type SharePopupOptions = {
   height?: number;
@@ -86,13 +86,13 @@ export const createSocialShare = (
      * On IOS, SMS sharing link need a special formatting
      * Source: https://weblog.west-wind.com/posts/2013/Oct/09/Prefilling-an-SMS-on-Mobile-Devices-with-the-sms-Uri-Scheme#Body-only
      */
-    if (network === "sms" && (ua.indexOf("iphone") > -1 || ua.indexOf("ipad") > -1)) {
+    if (network === SMS && (ua.indexOf("iphone") > -1 || ua.indexOf("ipad") > -1)) {
       return network.replace(":?", ":&");
     }
     return network;
   };
   const encodedHashtags = (network: Network) => {
-    if (network === "facebook" && options().hashtags) {
+    if (network === FACEBOOK && options().hashtags) {
       return "%23" + options().hashtags!.split(",")[0];
     }
     return options().hashtags;
@@ -103,7 +103,7 @@ export const createSocialShare = (
      * Twitter sharing shouldn't include empty parameter
      * Source: https://github.com/nicolasbeauvais/vue-social-sharing/issues/143
      */
-    if (network === "twitter") {
+    if (network === TWITTER || network === X) {
       if (!options().hashtags) link = link.replace("&hashtags=@h", "");
       if (!options().twitterUser) link = link.replace("@tu", "");
     }
@@ -126,18 +126,16 @@ export const createSocialShare = (
     popup.popupTop = (height - popup.height) / 2 / systemZoom + controller.screenTop;
   };
   const close = () => {
-    controller.close();
+    clearInterval(popupInterval!);
+    popupWindow?.close();
+    popupWindow = null;
     setIsSharing(false);
   };
   const share = (network?: Network) => {
     network = network || options().network || "";
     resizePopup();
-    // If a popup window already exist, we close it and trigger a change event.
-    if (popupInterval) {
-      clearInterval(popupInterval);
-      // Force close (for Facebook)
-      controller.close();
-    }
+    // If a popup window already exist, we close it (needed for Facebook).
+    close();
     popupWindow = controller.open(
       shareLink(network),
       "sharer-" + network,
@@ -159,8 +157,7 @@ export const createSocialShare = (
     popupWindow.focus();
     popupInterval = setInterval(() => {
       if (!popupWindow || popupWindow.closed) {
-        clearInterval(popupInterval!);
-        popupWindow = null;
+        close();
       }
     }, 500);
     setIsSharing(true);
