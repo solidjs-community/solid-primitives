@@ -122,7 +122,7 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
     setItem: (key: string, value: string, options?: CookieOptions) => {
       cookieStorage._write(
         key,
-        value.replace(/[\u00c0-\uffff\&;]/g, c => encodeURIComponent(c)),
+        value.replace(/[\u00c0-\u{10ffff}%&;]/gu, c => encodeURIComponent(c)),
         options,
       );
     },

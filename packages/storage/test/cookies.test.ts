@@ -47,4 +47,16 @@ describe("cookieStorage", () => {
     expect(set).toHaveBeenCalledWith("test4=" + encodeURIComponent(umlaute));
     expect(cookieStorage.getItem("test4")).toBe(umlaute);
   });
+
+  it("(de)-serializes characters outside the basic multilingual plane", () => {
+    cookieStorage.setItem("test5", "hi 👋");
+    expect(cookieStorage.getItem("test5")).toBe("hi 👋");
+  });
+
+  it("(de)-serializes percent signs", () => {
+    for (const value of ["100%", "a%20b"]) {
+      cookieStorage.setItem("test6", value);
+      expect(cookieStorage.getItem("test6")).toBe(value);
+    }
+  });
 });
