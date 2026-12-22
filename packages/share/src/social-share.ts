@@ -1,7 +1,7 @@
 import { type Accessor, createSignal } from "solid-js";
 import { isServer } from "@solidjs/web";
-import { INTERNAL_OPTIONS } from "@solid-primitives/utils";
-import { FACEBOOK, SMS, TWITTER, X, type Network } from "./networks.ts";
+import { INTERNAL_OPTIONS, tryOnCleanup } from "@solid-primitives/utils";
+import { type Network } from "./networks.ts";
 
 export type SharePopupOptions = {
   height?: number;
@@ -86,34 +86,35 @@ export const createSocialShare = (
      * On IOS, SMS sharing link need a special formatting
      * Source: https://weblog.west-wind.com/posts/2013/Oct/09/Prefilling-an-SMS-on-Mobile-Devices-with-the-sms-Uri-Scheme#Body-only
      */
-    if (network === SMS && (ua.indexOf("iphone") > -1 || ua.indexOf("ipad") > -1)) {
+    if (network.startsWith("sms:?") && (ua.includes("iphone") || ua.includes("ipad"))) {
       return network.replace(":?", ":&");
     }
     return network;
   };
   const encodedHashtags = (network: Network) => {
-    if (network === FACEBOOK && options().hashtags) {
-      return encodeURIComponent("#" + options().hashtags!.split(",")[0]!.replace(/^#/, ""));
+    const hashtags = options().hashtags;
+    if (!hashtags) return "";
+    // Facebook's sharer takes a single `#`-prefixed `hashtag` parameter rather than comma-separated `hashtags`.
+    if (network.includes("hashtag=@h")) {
+      return encodeURIComponent("#" + hashtags.split(",")[0]!.replace(/^#/, ""));
     }
-    return options().hashtags;
+    return encodeURIComponent(hashtags);
   };
   const shareLink = (network: Network) => {
     let link = rawLink(network);
     /**
-     * Twitter sharing shouldn't include empty parameter
+     * Twitter/X sharing shouldn't include empty parameters
      * Source: https://github.com/nicolasbeauvais/vue-social-sharing/issues/143
      */
-    if (network === TWITTER || network === X) {
-      if (!options().hashtags) link = link.replace("&hashtags=@h", "");
-      if (!options().twitterUser) link = link.replace("@tu", "");
-    }
+    if (!options().hashtags) link = link.replace("&hashtags=@h", "");
+    if (!options().twitterUser) link = link.replace("@tu", "");
     return link
       .replace(/@tu/g, "&via=" + encodeURIComponent(options().twitterUser || ""))
       .replace(/@u/g, encodeURIComponent(options().url))
       .replace(/@t/g, encodeURIComponent(options().title))
       .replace(/@d/g, encodeURIComponent(options().description))
       .replace(/@q/g, encodeURIComponent(options().quote || ""))
-      .replace(/@h/g, encodedHashtags(network) || "")
+      .replace(/@h/g, encodedHashtags(network))
       .replace(/@m/g, encodeURIComponent(options().media || ""));
   };
   const resizePopup = () => {
@@ -126,11 +127,15 @@ export const createSocialShare = (
     popup.popupTop = (height - popup.height) / 2 / systemZoom + controller.screenTop;
   };
   const close = () => {
-    clearInterval(popupInterval!);
+    if (popupInterval !== null) {
+      clearInterval(popupInterval);
+      popupInterval = null;
+    }
     popupWindow?.close();
     popupWindow = null;
     setIsSharing(false);
   };
+  tryOnCleanup(close);
   const share = (network?: Network) => {
     network = network || options().network || "";
     resizePopup();

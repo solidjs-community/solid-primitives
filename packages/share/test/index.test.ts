@@ -97,7 +97,9 @@ const fakeWindows = () => {
   return { popup, controller };
 };
 
-const setupShare = (options: { hashtags?: string } = {}) => {
+const activeDisposers: VoidFunction[] = [];
+
+const setupShare = (options: { hashtags?: string; twitterUser?: string } = {}) => {
   const { popup, controller } = fakeWindows();
   const { dispose, ...social } = createRoot(dispose => ({
     dispose,
@@ -106,12 +108,14 @@ const setupShare = (options: { hashtags?: string } = {}) => {
       controller as unknown as Window,
     ),
   }));
+  activeDisposers.push(dispose);
   const openedUrl = () => controller.open.mock.lastCall![0];
   return { ...social, popup, controller, openedUrl, dispose };
 };
 
 describe("createSocialShare popup", () => {
   afterEach(() => {
+    while (activeDisposers.length) activeDisposers.pop()!();
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
@@ -155,6 +159,29 @@ describe("createSocialShare popup", () => {
     expect(openedUrl()).not.toContain("hashtags=");
     expect(openedUrl()).not.toContain("via=");
     dispose();
+  });
+
+  test.each([X, TWITTER])(
+    "encodes hashtags in %s without breaking following parameters",
+    network => {
+      const { share, openedUrl, dispose } = setupShare({
+        hashtags: "#solidjs,R&D",
+        twitterUser: "solid_js",
+      });
+      share(network);
+      expect(openedUrl()).toContain("&hashtags=%23solidjs%2CR%26D&via=solid_js");
+      dispose();
+    },
+  );
+
+  test("disposing the root clears the polling interval and closes the popup", () => {
+    vi.useFakeTimers();
+    const { share, popup, dispose } = setupShare();
+    share(X);
+    expect(vi.getTimerCount()).toBe(1);
+    dispose();
+    expect(popup.close).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   test("sends the first hashtag to Facebook with a leading #", () => {
