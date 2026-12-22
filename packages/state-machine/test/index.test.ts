@@ -1,6 +1,8 @@
-import { describe, test, expect, vi } from "vitest";
+import { afterEach, describe, test, expect, vi } from "vitest";
 import { createMemo, createRoot, flush, onCleanup, untrack } from "solid-js";
 import { createMachine } from "../src/index.js";
+
+afterEach(() => vi.useRealTimers());
 
 describe("createMachine", () => {
   test("switches state", () =>
@@ -151,7 +153,6 @@ describe("createMachine", () => {
 
       dispose();
     });
-    vi.useRealTimers();
   });
 
   test("switches state from a function returned by the callback", () => {
