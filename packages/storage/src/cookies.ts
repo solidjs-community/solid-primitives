@@ -122,7 +122,8 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
     setItem: (key: string, value: string, options?: CookieOptions) => {
       cookieStorage._write(
         key,
-        value.replace(/[\u00c0-\u{10ffff}%&;]/gu, c => encodeURIComponent(c)),
+        // a % that starts an escape is left alone, so already encoded values are not encoded twice
+        value.replace(/[\u00c0-\u{10ffff}&;]|%(?![\da-fA-F]{2})/gu, c => encodeURIComponent(c)),
         options,
       );
     },

@@ -54,9 +54,15 @@ describe("cookieStorage", () => {
   });
 
   it("(de)-serializes percent signs", () => {
-    for (const value of ["100%", "a%20b"]) {
+    for (const value of ["100%", "50% off", "%zz"]) {
       cookieStorage.setItem("test6", value);
       expect(cookieStorage.getItem("test6")).toBe(value);
     }
+  });
+
+  it("does not encode an already encoded value again", () => {
+    const set = vi.spyOn(document, "cookie", "set");
+    cookieStorage.setItem("test7", encodeURIComponent('{"a":1}'));
+    expect(set).toHaveBeenCalledWith("test7=%7B%22a%22%3A1%7D");
   });
 });
