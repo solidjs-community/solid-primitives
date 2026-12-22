@@ -111,7 +111,7 @@ For more information about input-mask, see its [README.md](../input-mask/README.
 Since we need it for the selection inside contentEditable elements, there is a function called `getTextNodes` that will return all text nodes inside the given DOM node in their actual order, even if encapsulated by other elements:
 
 ```ts
-import { getTextNodes } from "@solid-primitives/select";
+import { getTextNodes } from "@solid-primitives/selection";
 
 getTextNodes(div); // [Text, Text, Text]
 ```
