@@ -29,10 +29,10 @@ export const getDateDifference = (from: Date, to: Date): number => to.getTime() 
  * @returns countdown object with keys: `days`, `hours`, `minutes`, etc.
  */
 export const getCountdown = (difference: number): Countdown => ({
-  days: Math.floor(difference / DAY),
-  hours: Math.floor((difference / HOUR) % 24),
-  minutes: Math.floor((difference / MINUTE) % 60),
-  seconds: Math.floor((difference / SECOND) % 60),
+  days: Math.trunc(difference / DAY),
+  hours: Math.trunc((difference / HOUR) % 24),
+  minutes: Math.trunc((difference / MINUTE) % 60),
+  seconds: Math.trunc((difference / SECOND) % 60),
   milliseconds: difference % SECOND,
 });
 
