@@ -35,4 +35,11 @@ describe("cookieStorage on the server", () => {
     cookieStorage.setItem("b", "3", opts);
     expect(cookieStorage.getItem("b", opts)).toBe("3");
   });
+
+  it("keeps the earlier cookie when the new value is rejected", () => {
+    const opts = options();
+    cookieStorage.setItem("a", "1", opts);
+    expect(() => cookieStorage.setItem("a", "bad\nvalue", opts)).toThrow();
+    expect(opts.getResponseHeaders().getSetCookie()).toEqual(["a=1"]);
+  });
 });

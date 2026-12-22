@@ -105,11 +105,14 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
     _write: isServer
       ? (key: string, value: string, options?: CookieOptions) => {
           const responseHeaders = options?.getResponseHeaders?.() || getResponseHeaders();
+          const newCookie = `${key}=${value}${serializeCookieOptions(options)}`;
+          // throws on an invalid value before any header is removed
+          new Headers().append("Set-Cookie", newCookie);
           const otherCookies = responseHeaders
             .getSetCookie()
             .filter(cookie => !cookie.startsWith(`${key}=`));
           responseHeaders.delete("Set-Cookie");
-          [...otherCookies, `${key}=${value}${serializeCookieOptions(options)}`].forEach(cookie =>
+          [...otherCookies, newCookie].forEach(cookie =>
             responseHeaders.append("Set-Cookie", cookie),
           );
         }
