@@ -3,9 +3,10 @@ import {
   type MaybeAccessor,
   access,
   asArray,
+  INTERNAL_OPTIONS,
   tryOnCleanup,
 } from "@solid-primitives/utils";
-import { type Accessor, createEffect, createRenderEffect, createSignal } from "solid-js";
+import { type Accessor, createEffect, createRenderEffect, createSignal, untrack } from "solid-js";
 import { isServer } from "@solidjs/web";
 import type {
   EventListenerDirectiveProps,
@@ -113,10 +114,9 @@ export function createEventListener(
 
   type State = { els: EventTarget[]; types: string[] };
 
-  const compute = (): State => ({
-    els: asArray(access(targets)).filter(x => !!x),
-    types: asArray(access(type)),
-  });
+  const getEls = (): EventTarget[] => asArray(access(targets)).filter(x => !!x);
+
+  const compute = (): State => ({ els: getEls(), types: asArray(access(type)) });
 
   const apply = ({ els, types }: State) => {
     const cleanups: VoidFunction[] = [];
@@ -128,11 +128,36 @@ export function createEventListener(
     return () => cleanups.forEach(c => c());
   };
 
+  // if the target prop is NOT an accessor, the event listeners can be added right away
+  if (typeof targets !== "function") {
+    createRenderEffect(compute, apply, { transparent: true });
+    return;
+  }
+
   // if the target is an accessor the listeners will be added on the first effect (after mount)
   // so that when passed a jsx ref it will be available
-  if (typeof targets === "function") createEffect(compute, apply, { transparent: true });
-  // if the target prop is NOT an accessor, the event listeners can be added right away
-  else createRenderEffect(compute, apply, { transparent: true });
+
+  // Bumped to re-run compute once a plain ref has been assigned (see below).
+  const [refreshed, refresh] = createSignal(0, INTERNAL_OPTIONS);
+  let retried = false;
+  createEffect(
+    // compute runs during setup, before a JSX ref has been assigned.
+    () => (refreshed(), compute()),
+    state => {
+      // apply runs after mount, so a plain `let` ref is assigned by now. Re-run compute to pick it
+      // up, along with any signals the accessor didn't reach before (e.g. `() => ref && enabled()`).
+      const els = untrack(getEls);
+      const changed = els.length !== state.els.length || els.some((el, i) => el !== state.els[i]);
+      if (changed && !retried) {
+        retried = true;
+        refresh(n => n + 1);
+        return;
+      }
+      if (!changed) retried = false;
+      return apply(state);
+    },
+    { transparent: true },
+  );
 }
 
 // Possible targets prop shapes:
