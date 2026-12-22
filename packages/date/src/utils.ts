@@ -28,12 +28,13 @@ export const getDateDifference = (from: Date, to: Date): number => to.getTime() 
  * @param difference time difference between two dates *[ms]*
  * @returns countdown object with keys: `days`, `hours`, `minutes`, etc.
  */
+// `+ 0` turns the -0 that a negative difference leaves in a zero unit into 0
 export const getCountdown = (difference: number): Countdown => ({
-  days: Math.trunc(difference / DAY),
-  hours: Math.trunc((difference / HOUR) % 24),
-  minutes: Math.trunc((difference / MINUTE) % 60),
-  seconds: Math.trunc((difference / SECOND) % 60),
-  milliseconds: difference % SECOND,
+  days: Math.trunc(difference / DAY) + 0,
+  hours: Math.trunc((difference / HOUR) % 24) + 0,
+  minutes: Math.trunc((difference / MINUTE) % 60) + 0,
+  seconds: Math.trunc((difference / SECOND) % 60) + 0,
+  milliseconds: (difference % SECOND) + 0,
 });
 
 /**
