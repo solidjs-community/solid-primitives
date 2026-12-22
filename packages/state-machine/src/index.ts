@@ -185,9 +185,13 @@ export function createMachine<T extends StatesBase<keyof T>>(
     let value: any = payload().value;
     let pendingType: keyof T | undefined;
     let pendingValue: any;
+    let settled = false;
 
     const next: any = (nextType: keyof T, nextValue?: any) => {
-      if (nextType !== type) {
+      if (settled) {
+        // called after the state callback returned, e.g. from a timeout or an event handler
+        to(nextType, nextValue);
+      } else if (nextType !== type) {
         pendingType = nextType;
         pendingValue = nextValue;
       }
@@ -204,6 +208,7 @@ export function createMachine<T extends StatesBase<keyof T>>(
       type = pendingType;
       value = pendingValue;
     }
+    settled = true;
 
     return { type, value, to };
   }) as any;
