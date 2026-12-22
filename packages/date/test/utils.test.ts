@@ -54,6 +54,8 @@ describe("getCountdown", () => {
       seconds: -5,
       milliseconds: -250,
     });
+    // past the half of a minute and of a second: rounding would give different units
+    expect(getCountdown(-1_830_600)).toMatchObject({ minutes: -30, seconds: -30 });
   });
 });
 
