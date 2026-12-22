@@ -28,4 +28,11 @@ describe("cookieStorage on the server", () => {
     expect(cookieStorage.getItem("a", opts)).toBe("3");
     expect(cookieStorage.getItem("b", opts)).toBe("2");
   });
+
+  it("reads the value just written over a request cookie", () => {
+    const opts = options();
+    opts.getRequestHeaders().set("Cookie", "a=1; b=2");
+    cookieStorage.setItem("b", "3", opts);
+    expect(cookieStorage.getItem("b", opts)).toBe("3");
+  });
 });

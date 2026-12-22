@@ -94,7 +94,7 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
           ).getSetCookie();
           const cookies: Record<string, string> = {};
           const addCookie = (_: string, key: string, val: string) => (cookies[key] = val);
-          requestCookies?.replace(/(?:^|;)([^=]+)=([^;]+)/g, addCookie);
+          requestCookies?.replace(/(?:^|;\s*)([^=]+)=([^;]+)/g, addCookie);
           // only the first pair of each Set-Cookie header, the rest are attributes
           responseCookies.forEach(cookie => cookie.replace(/^([^=]+)=([^;]+)/, addCookie));
           return Object.entries(cookies)
