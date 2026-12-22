@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/date",
-  "version": "3.0.3",
+  "version": "3.0.4",
   "description": "Collection of reactive primitives and utility functions, providing easier ways to deal with dates",
   "author": "Damian Tarnawski @thetarnav <gthetarnav@gmail.com>",
   "license": "MIT",
@@ -22,7 +22,7 @@
       "createCountdownFromNow"
     ],
     "category": "Utilities",
-    "gzip": 1675
+    "gzip": 1681
   },
   "files": [
     "dist"

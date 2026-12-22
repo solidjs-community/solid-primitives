@@ -44,6 +44,27 @@ describe("getCountdown", () => {
       milliseconds: 250,
     });
   });
+
+  it("counts a negative difference with the same units as a positive one", () => {
+    // 1 day, 1 hour, 30 minutes, 5 seconds and 250 ms past the target
+    expect(getCountdown(-91_805_250)).toEqual({
+      days: -1,
+      hours: -1,
+      minutes: -30,
+      seconds: -5,
+      milliseconds: -250,
+    });
+    // past the half of a minute and of a second: rounding would give different units
+    expect(getCountdown(-1_830_600)).toMatchObject({ minutes: -30, seconds: -30 });
+    // units that are zero stay 0, not -0
+    expect(getCountdown(-5_400_000)).toEqual({
+      days: 0,
+      hours: -1,
+      minutes: -30,
+      seconds: 0,
+      milliseconds: 0,
+    });
+  });
 });
 
 describe("formatDateRelative", () => {
