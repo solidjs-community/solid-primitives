@@ -159,9 +159,10 @@ const state = createMachine({
       const [count, setCount] = createSignal(0);
       const interval = setInterval(() => setCount(c => c + 1), 1000);
 
-      createEffect(() => {
-        console.log(count());
-      });
+      createEffect(
+        () => count(),
+        count => console.log(count),
+      );
 
       // will be disposed when the state changes
       onCleanup(() => clearInterval(interval));
@@ -217,15 +218,15 @@ function TodoItem(props: TodoProps) {
           </>
         );
       },
-    },
-    Editing(_, next) {
-      function commit() {
-        onEdit(input.value);
-        next.Reading();
-      }
+      Editing(_, next) {
+        function commit() {
+          props.onEdit(input.value);
+          next.Reading();
+        }
 
-      let input!: HTMLInputElement;
-      return <input ref={input} type="text" value={props.todo.title} onChange={commit} />;
+        let input!: HTMLInputElement;
+        return <input ref={input} type="text" value={props.todo.title} onChange={commit} />;
+      },
     },
   });
 
@@ -296,6 +297,9 @@ Then to define a way for the machine to communicate with the outside world, decl
 ```tsx
 type TodoProps = {
   todo: Todo;
+  onToggle: () => void;
+  onRemove: () => void;
+  onEdit: (title: string) => void;
 };
 
 const todo_states: MachineStates<{
@@ -319,7 +323,7 @@ const todo_states: MachineStates<{
   },
   Editing(props, next) {
     function commit() {
-      onEdit(input.value);
+      props.onEdit(input.value);
       next.Reading(props);
     }
 
