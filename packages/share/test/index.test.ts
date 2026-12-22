@@ -164,6 +164,16 @@ describe("createSocialShare popup", () => {
     dispose();
   });
 
+  test.each([
+    ["#solidjs", "%23solidjs"],
+    ["R&D", "%23R%26D"],
+  ])("encodes the Facebook hashtag %s as one value", (hashtags, encoded) => {
+    const { share, openedUrl, dispose } = setupShare({ hashtags });
+    share(FACEBOOK);
+    expect(openedUrl().endsWith(`&hashtag=${encoded}`)).toBe(true);
+    dispose();
+  });
+
   test("uses the iOS form of the SMS link on an iPhone", () => {
     vi.spyOn(navigator, "userAgent", "get").mockReturnValue("Mozilla/5.0 (iPhone)");
     const { share, openedUrl, dispose } = setupShare();

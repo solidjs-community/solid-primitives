@@ -93,7 +93,7 @@ export const createSocialShare = (
   };
   const encodedHashtags = (network: Network) => {
     if (network === FACEBOOK && options().hashtags) {
-      return "%23" + options().hashtags!.split(",")[0];
+      return encodeURIComponent("#" + options().hashtags!.split(",")[0]!.replace(/^#/, ""));
     }
     return options().hashtags;
   };
