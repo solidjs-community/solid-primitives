@@ -140,6 +140,7 @@ export function createEventListener(
   // Bumped to re-run compute once a plain ref has been assigned (see below).
   const [refreshed, refresh] = createSignal(0, INTERNAL_OPTIONS);
   let retried = false;
+  let tracked = false;
   createEffect(
     // compute runs during setup, before a JSX ref has been assigned.
     () => (refreshed(), compute()),
@@ -149,11 +150,16 @@ export function createEventListener(
       const els = untrack(getEls);
       const changed = els.length !== state.els.length || els.some((el, i) => el !== state.els[i]);
       if (changed && !retried) {
-        retried = true;
+        retried = tracked = true;
         refresh(n => n + 1);
         return;
       }
       if (!changed) retried = false;
+      // `enabled()` can be false after mount, which leaves the targets as they were.
+      if (!tracked) {
+        tracked = true;
+        refresh(n => n + 1);
+      }
       return apply(state);
     },
     { transparent: true },

@@ -104,6 +104,46 @@ describe("createEventListener with a plain variable in the accessor", () => {
     dispose();
   });
 
+  test("tracks a signal that is false when the plain ref is assigned", () => {
+    let el: HTMLDivElement | undefined;
+    const other = mount();
+    let clicks = 0;
+    const [enabled, setEnabled] = createSignal(false);
+    const dispose = createRoot(dispose => {
+      createEventListener(
+        () => (el && enabled() ? el : []),
+        "click",
+        () => clicks++,
+      );
+      // the same next to a target that is there from the start
+      createEventListener(
+        () => [other, el && enabled() ? el : undefined],
+        "click",
+        () => clicks++,
+      );
+      el = mount();
+      return dispose;
+    });
+    flush();
+    click(el!);
+    expect(clicks).toBe(0);
+    click(other);
+    expect(clicks).toBe(1);
+
+    setEnabled(true);
+    flush();
+    click(el!);
+    expect(clicks).toBe(3);
+    click(other);
+    expect(clicks).toBe(4);
+
+    setEnabled(false);
+    flush();
+    click(el!);
+    expect(clicks).toBe(4);
+    dispose();
+  });
+
   test("an accessor returning a new target every time gets one listener", () => {
     const targets: EventTarget[] = [];
     const [query, setQuery] = createSignal("a");
