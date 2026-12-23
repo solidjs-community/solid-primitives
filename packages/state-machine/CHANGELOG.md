@@ -1,5 +1,11 @@
 # @solid-primitives/state-machine
 
+## 1.0.1
+
+### Patch Changes
+
+- 5f63f07: createMachine: make the `next` function passed to state callbacks work after the callback has returned. Calling it from a timeout, a promise or an event handler did nothing since the Solid 2.0 migration.
+
 ## 1.0.0
 
 ### Major Changes
