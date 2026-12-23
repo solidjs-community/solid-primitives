@@ -133,11 +133,14 @@ export const makeReconnectingWS = (
   let retries = options.retries || Infinity;
   let ws: ReconnectingWebSocket;
   const queue: WSMessage[] = [];
+  let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   const onClose = () => {
-    retries-- > 0 && setTimeout(getWS, options.delay || 3000);
+    clearTimeout(reconnectTimer);
+    if (retries-- > 0) reconnectTimer = setTimeout(getWS, options.delay || 3000);
   };
   let events: Parameters<WebSocket["addEventListener"]>[] = [["close", onClose]];
   const getWS = () => {
+    clearTimeout(reconnectTimer);
     ws?.removeEventListener("close", onClose);
     // oxlint-disable-next-line @typescript-eslint/no-unnecessary-condition
     if (ws && ws.readyState < 2) ws.close();
@@ -150,6 +153,7 @@ export const makeReconnectingWS = (
   const wws: Partial<ReconnectingWebSocket> = {
     close: (...args: Parameters<WebSocket["close"]>) => {
       retries = 0;
+      clearTimeout(reconnectTimer);
       return ws.close(...args);
     },
     addEventListener: (...args: Parameters<WebSocket["addEventListener"]>) => {
@@ -222,7 +226,14 @@ export const makeHeartbeatWS = (
 ): WebSocket & { reconnect: () => void } => {
   let pingtimer: ReturnType<typeof setTimeout> | undefined;
   let pongtimer: ReturnType<typeof setTimeout> | undefined;
-  const clearTimers = () => (clearTimeout(pingtimer), clearTimeout(pongtimer));
+  let opentimer: ReturnType<typeof setTimeout> | undefined;
+  const clearTimers = () => (
+    clearTimeout(opentimer),
+    clearTimeout(pingtimer),
+    clearTimeout(pongtimer)
+  );
+  const close = ws.close;
+  ws.close = (...args) => (clearTimers(), close(...args));
   ws.send.before = () => {
     clearTimers();
     pongtimer = setTimeout(ws.reconnect, options.wait || 1500);
@@ -233,7 +244,10 @@ export const makeHeartbeatWS = (
   };
   ws.addEventListener("close", clearTimers);
   ws.addEventListener("message", receiveMessage);
-  ws.addEventListener("open", () => setTimeout(receiveMessage, options.interval || 1000));
+  ws.addEventListener("open", () => {
+    clearTimeout(opentimer);
+    opentimer = setTimeout(receiveMessage, options.interval || 1000);
+  });
   return ws;
 };
 

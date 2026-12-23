@@ -130,6 +130,35 @@ describe("makeReconnectingWS", () => {
     vi.advanceTimersByTime(500);
     expect(ws.readyState).toBe(3);
   });
+  it("does not reconnect when closed while waiting to reconnect", () => {
+    const ws = makeReconnectingWS("ws://localhost:5000", undefined, { delay: 100 });
+    vi.advanceTimersByTime(10);
+    ws.dispatchEvent(new Event("close"));
+    vi.advanceTimersByTime(50);
+    ws.close();
+    vi.advanceTimersByTime(500);
+    expect(ws.readyState).toBe(3);
+  });
+  it("does not reconnect when closed after two close events", () => {
+    const ws = makeReconnectingWS("ws://localhost:5000", undefined, { delay: 100 });
+    vi.advanceTimersByTime(10);
+    ws.dispatchEvent(new Event("close"));
+    ws.dispatchEvent(new Event("close"));
+    ws.close();
+    vi.advanceTimersByTime(500);
+    expect(ws.readyState).toBe(3);
+  });
+  it("opens one web socket when reconnect() is called while waiting to reconnect", () => {
+    WSMessages.clear();
+    const ws = makeReconnectingWS("ws://localhost:5000", undefined, { delay: 100 });
+    vi.advanceTimersByTime(10);
+    ws.dispatchEvent(new Event("close"));
+    ws.reconnect();
+    const [socket] = WSMessages.keys();
+    vi.advanceTimersByTime(500);
+    expect([...WSMessages.keys()]).toEqual([socket]);
+    ws.close();
+  });
   it("does not schedule a duplicate reconnect when reconnecting while open", () => {
     const OrigWS = (globalThis as any).WebSocket;
     let socketsCreated = 0;
@@ -163,6 +192,17 @@ describe("createReconnectingWS", () => {
         dispose();
       });
     }));
+  it("does not reconnect when disposed while waiting to reconnect", () => {
+    const [ws, dispose] = createRoot(dispose => [
+      createReconnectingWS("ws://localhost:5000", undefined, { delay: 100 }),
+      dispose,
+    ]);
+    vi.advanceTimersByTime(10);
+    ws.dispatchEvent(new Event("close"));
+    dispose();
+    vi.advanceTimersByTime(500);
+    expect(ws.readyState).toBe(3);
+  });
 });
 
 describe("makeHeartbeatWS", () => {
@@ -187,6 +227,22 @@ describe("makeHeartbeatWS", () => {
     const wsRef2 = [...WSMessages.keys()].find(socket => !previousSockets.includes(socket));
     expect(wsRef2).not.toBeUndefined();
     expect(ws.readyState).toBe(1);
+  });
+  it("does not reconnect when closed before the first heartbeat", () => {
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
+    vi.advanceTimersByTime(500);
+    ws.close();
+    vi.advanceTimersByTime(10000);
+    expect(ws.readyState).toBe(3);
+  });
+  it("does not reconnect when closed while waiting for an answer", () => {
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
+    vi.advanceTimersByTime(10);
+    ws.dispatchEvent(new Event("close"));
+    ws.send("message");
+    ws.close();
+    vi.advanceTimersByTime(10000);
+    expect(ws.readyState).toBe(3);
   });
 });
 
