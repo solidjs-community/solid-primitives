@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { createEffect, createRoot, createSignal, flush } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, flush, Show } from "solid-js";
 import { render } from "@solidjs/web";
 import { createEventListener, createEventListenerMap } from "../src/index.js";
 
@@ -127,6 +127,60 @@ describe("createEventListener with a plain variable in the accessor", () => {
     expect(clicks).toBe(1);
 
     click(el);
+    expect(clicks).toBe(1);
+    dispose();
+  });
+
+  test("attaches to a ref inside a <Show> that opens during mount", () => {
+    let el: HTMLDivElement | undefined;
+    let clicks = 0;
+    const [open, setOpen] = createSignal(false);
+    const dispose = render(() => {
+      createEventListener(
+        () => (open() ? el : undefined),
+        "click",
+        () => clicks++,
+      );
+      createEffect(
+        () => {},
+        () => {
+          setOpen(true);
+        },
+      );
+      return (
+        <Show when={open()}>
+          <div ref={el} />
+        </Show>
+      );
+    }, mount());
+    flush();
+    click(el!);
+    expect(clicks).toBe(1);
+    dispose();
+  });
+
+  test("waits for an async signal read after a plain ref in the accessor", async () => {
+    let el: HTMLDivElement | undefined;
+    let clicks = 0;
+    let resolve!: (ready: boolean) => void;
+    const dispose = createRoot(dispose => {
+      const ready = createMemo(() => new Promise<boolean>(r => (resolve = r)));
+      createEventListener(
+        () => (el && ready() ? el : []),
+        "click",
+        () => clicks++,
+      );
+      el = mount();
+      return dispose;
+    });
+    flush();
+    click(el!);
+    expect(clicks).toBe(0);
+
+    resolve(true);
+    await new Promise(r => setTimeout(r));
+    flush();
+    click(el!);
     expect(clicks).toBe(1);
     dispose();
   });

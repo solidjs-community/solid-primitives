@@ -6,14 +6,7 @@ import {
   INTERNAL_OPTIONS,
   tryOnCleanup,
 } from "@solid-primitives/utils";
-import {
-  type Accessor,
-  createEffect,
-  createMemo,
-  createRenderEffect,
-  createSignal,
-  untrack,
-} from "solid-js";
+import { type Accessor, createEffect, createRenderEffect, createSignal, untrack } from "solid-js";
 import { isServer } from "@solidjs/web";
 import type {
   EventListenerDirectiveProps,
@@ -126,7 +119,10 @@ export function createEventListener(
 
   const getEls = (): EventTarget[] => asArray(access(targets)).filter(x => !!x);
 
-  const compute = (): State => ({ els: getEls(), types: asArray(access(type)) });
+  const compute = (): State => ({
+    els: getEls(),
+    types: asArray(access(type)),
+  });
 
   const apply = ({ els, types }: State) => {
     const cleanups: VoidFunction[] = [];
@@ -152,39 +148,45 @@ export function createEventListener(
   let retried = false;
   let tracked = false;
   let onlyTrack = false;
-  // compute runs during setup, before a JSX ref has been assigned.
-  const state = createMemo<State>(
-    prev => {
-      refreshed();
-      const next = compute();
-      // A re-run that only picks up signals keeps the listeners that are attached. Adding them
-      // again would bring back a `once` listener that has already been called.
-      const keep =
-        onlyTrack && prev && isSame(prev.els, next.els) && isSame(prev.types, next.types);
-      onlyTrack = false;
-      return keep ? prev : next;
-    },
-    { transparent: true },
-  );
+  let attached: State | undefined;
+  let detach: VoidFunction | undefined;
+  tryOnCleanup(() => detach?.());
   createEffect(
-    state,
-    current => {
+    // compute runs during setup, before a JSX ref has been assigned.
+    () => (refreshed(), compute()),
+    state => {
       // apply runs after mount, so a plain `let` ref is assigned by now. Re-run compute to pick it
       // up, along with any signals the accessor didn't reach before (e.g. `() => ref && enabled()`).
-      const els = untrack(getEls);
-      const changed = !isSame(els, current.els);
+      let changed = true;
+      try {
+        changed = !isSame(untrack(getEls), state.els);
+      } catch {
+        // An async signal behind the ref isn't ready. The tracked re-run waits for it.
+      }
       if (changed && !retried) {
         retried = tracked = true;
         refresh(n => n + 1);
         return;
       }
       if (!changed) retried = false;
+      // A re-run that only picks up signals leaves the listeners as they are. Adding them again
+      // would bring back a `once` listener that has already been called.
+      const keep =
+        onlyTrack &&
+        attached &&
+        isSame(attached.els, state.els) &&
+        isSame(attached.types, state.types);
+      onlyTrack = false;
+      if (!keep) {
+        detach?.();
+        attached = state;
+        detach = apply(state);
+      }
       // `enabled()` can be false after mount, which leaves the targets as they were.
       if (!tracked) {
         tracked = onlyTrack = true;
         refresh(n => n + 1);
       }
-      return apply(current);
     },
     { transparent: true },
   );
