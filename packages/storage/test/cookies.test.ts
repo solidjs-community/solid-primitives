@@ -54,7 +54,7 @@ describe("cookieStorage", () => {
   });
 
   it("(de)-serializes percent signs", () => {
-    for (const value of ["100%", "50% off", "%zz"]) {
+    for (const value of ["100%", "50% off", "%zz", "5%fee", "20%card", "15%added", "30%before"]) {
       cookieStorage.setItem("test6", value);
       expect(cookieStorage.getItem("test6")).toBe(value);
     }
