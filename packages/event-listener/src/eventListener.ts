@@ -6,7 +6,14 @@ import {
   INTERNAL_OPTIONS,
   tryOnCleanup,
 } from "@solid-primitives/utils";
-import { type Accessor, createEffect, createRenderEffect, createSignal, untrack } from "solid-js";
+import {
+  type Accessor,
+  createEffect,
+  createMemo,
+  createRenderEffect,
+  createSignal,
+  untrack,
+} from "solid-js";
 import { isServer } from "@solidjs/web";
 import type {
   EventListenerDirectiveProps,
@@ -62,6 +69,9 @@ export function makeEventListener(
   target?.addEventListener?.(type, handler, options);
   return tryOnCleanup(target?.removeEventListener?.bind(target, type, handler, options));
 }
+
+const isSame = <T>(a: readonly T[], b: readonly T[]): boolean =>
+  a.length === b.length && a.every((x, i) => x === b[i]);
 
 /**
  * Creates a reactive event listener, that will be automatically disposed on cleanup,
@@ -141,14 +151,28 @@ export function createEventListener(
   const [refreshed, refresh] = createSignal(0, INTERNAL_OPTIONS);
   let retried = false;
   let tracked = false;
+  let onlyTrack = false;
+  // compute runs during setup, before a JSX ref has been assigned.
+  const state = createMemo<State>(
+    prev => {
+      refreshed();
+      const next = compute();
+      // A re-run that only picks up signals keeps the listeners that are attached. Adding them
+      // again would bring back a `once` listener that has already been called.
+      const keep =
+        onlyTrack && prev && isSame(prev.els, next.els) && isSame(prev.types, next.types);
+      onlyTrack = false;
+      return keep ? prev : next;
+    },
+    { transparent: true },
+  );
   createEffect(
-    // compute runs during setup, before a JSX ref has been assigned.
-    () => (refreshed(), compute()),
-    state => {
+    state,
+    current => {
       // apply runs after mount, so a plain `let` ref is assigned by now. Re-run compute to pick it
       // up, along with any signals the accessor didn't reach before (e.g. `() => ref && enabled()`).
       const els = untrack(getEls);
-      const changed = els.length !== state.els.length || els.some((el, i) => el !== state.els[i]);
+      const changed = !isSame(els, current.els);
       if (changed && !retried) {
         retried = tracked = true;
         refresh(n => n + 1);
@@ -157,10 +181,10 @@ export function createEventListener(
       if (!changed) retried = false;
       // `enabled()` can be false after mount, which leaves the targets as they were.
       if (!tracked) {
-        tracked = true;
+        tracked = onlyTrack = true;
         refresh(n => n + 1);
       }
-      return apply(state);
+      return apply(current);
     },
     { transparent: true },
   );

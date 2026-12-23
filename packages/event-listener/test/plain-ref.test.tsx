@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { createRoot, createSignal, flush } from "solid-js";
+import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import { render } from "@solidjs/web";
 import { createEventListener, createEventListenerMap } from "../src/index.js";
 
@@ -101,6 +101,33 @@ describe("createEventListener with a plain variable in the accessor", () => {
     flush();
     click(el!);
     expect(clicks).toBe(2);
+    dispose();
+  });
+
+  test("a `once` listener is called once, also by an event during mount", () => {
+    const el = mount();
+    let clicks = 0;
+    const dispose = createRoot(dispose => {
+      createEventListener(
+        () => el,
+        "click",
+        () => clicks++,
+        { once: true },
+      );
+      // runs in the same flush, right after the listener has been attached
+      createEffect(
+        () => {},
+        () => {
+          click(el);
+        },
+      );
+      return dispose;
+    });
+    flush();
+    expect(clicks).toBe(1);
+
+    click(el);
+    expect(clicks).toBe(1);
     dispose();
   });
 
