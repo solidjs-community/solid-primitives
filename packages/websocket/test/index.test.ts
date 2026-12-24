@@ -263,18 +263,33 @@ describe("makeHeartbeatWS", () => {
     expect(ws.readyState).toBe(3);
   });
   it("keeps the heartbeat when close() throws", () => {
-    const socket = makeReconnectingWS("ws://localhost:5000");
-    const close = socket.close;
-    socket.close = () => {
+    const previousSockets = [...WSMessages.keys()];
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
+    const wsRef = [...WSMessages.keys()].find(socket => !previousSockets.includes(socket))!;
+    vi.spyOn(wsRef, "close").mockImplementationOnce(() => {
       throw new Error("invalid close code");
-    };
-    const ws = makeHeartbeatWS(socket);
-    const send = vi.spyOn(ws, "send");
+    });
     vi.advanceTimersByTime(500);
     expect(() => ws.close(1)).toThrow();
     vi.advanceTimersByTime(2000);
-    expect(send).toHaveBeenCalledWith("ping");
-    close();
+    expect(WSMessages.get(wsRef)).toEqual(["ping"]);
+    ws.close();
+  });
+  it("reconnects every time the pong is missing", () => {
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
+    const onOpen = vi.fn();
+    ws.addEventListener("open", onOpen);
+    vi.advanceTimersByTime(12000); // every replaced web socket closes 40ms after the new one opens
+    expect(onOpen).toHaveBeenCalledTimes(4);
+    ws.close();
+  });
+  it("keeps the heartbeat when a replaced web socket closes late", () => {
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"), { interval: 30 });
+    const onOpen = vi.fn();
+    ws.addEventListener("open", onOpen);
+    vi.advanceTimersByTime(5000);
+    expect(onOpen).toHaveBeenCalledTimes(4);
+    ws.close();
   });
 });
 
