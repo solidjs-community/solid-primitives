@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { createEffect, createMemo, createRoot, createSignal, flush, Show } from "solid-js";
+import { createEffect, createMemo, createRoot, createSignal, flush, OBSERVE, Show } from "solid-js";
+import { attribution } from "solid-js/attribution";
 import { render } from "@solidjs/web";
 import { createEventListener, createEventListenerMap } from "../src/index.js";
 
@@ -185,6 +186,41 @@ describe("createEventListener with a plain variable in the accessor", () => {
     dispose();
   });
 
+  test("attaches to the targets that are there while another one waits for an async signal", async () => {
+    let el: HTMLDivElement | undefined;
+    const other = mount();
+    let clicks = 0;
+    let resolve!: (ready: boolean) => void;
+    const dispose = createRoot(dispose => {
+      const ready = createMemo(() => new Promise<boolean>(r => (resolve = r)));
+      createEventListener(
+        () => [other, el && ready() ? el : undefined],
+        "click",
+        () => clicks++,
+      );
+      el = mount();
+      return dispose;
+    });
+    flush();
+    click(other);
+    expect(clicks).toBe(1);
+    click(el!);
+    expect(clicks).toBe(1);
+
+    resolve(true);
+    await new Promise(r => setTimeout(r));
+    flush();
+    click(el!);
+    expect(clicks).toBe(2);
+    click(other);
+    expect(clicks).toBe(3);
+
+    dispose();
+    click(el!);
+    click(other);
+    expect(clicks).toBe(3);
+  });
+
   test("tracks a signal that is false when the plain ref is assigned", () => {
     let el: HTMLDivElement | undefined;
     const other = mount();
@@ -274,4 +310,80 @@ test("createEventListenerMap attaches to a variable assigned after setup", () =>
   el.dispatchEvent(new MouseEvent("dblclick"));
   expect(events).toEqual(["click", "dblclick"]);
   dispose();
+});
+
+// Solid reports an effect that re-runs because of its own write as EFFECT_WRITES_OWN_SOURCE.
+// The detectors only run while attribution is enabled.
+describe("reactivity diagnostics", () => {
+  const feedbackLoops = (scenario: () => void): string[] => {
+    const release = attribution.enable();
+    const capture = OBSERVE!.diagnostics.capture();
+    try {
+      scenario();
+    } finally {
+      release();
+    }
+    return capture
+      .stop()
+      .map(event => event.code as string)
+      .filter(code => code === "EFFECT_WRITES_OWN_SOURCE" || code === "EFFECT_RELAY_TEAR");
+  };
+
+  test("an accessor with a target that never changes", () => {
+    const codes = feedbackLoops(() => {
+      const [type, setType] = createSignal<"click" | "dblclick">("click");
+      const dispose = createRoot(dispose => {
+        createEventListener(
+          () => window,
+          type,
+          () => {},
+        );
+        return dispose;
+      });
+      flush();
+      for (const next of ["dblclick", "click", "dblclick"] as const) {
+        setType(next);
+        flush();
+      }
+      dispose();
+    });
+    expect(codes).toEqual([]);
+  });
+
+  test("an accessor with a plain ref and a signal behind it", () => {
+    const codes = feedbackLoops(() => {
+      let el: HTMLDivElement | undefined;
+      const [enabled, setEnabled] = createSignal(true);
+      const dispose = createRoot(dispose => {
+        createEventListener(
+          () => (el && enabled() ? el : []),
+          "click",
+          () => {},
+        );
+        el = mount();
+        return dispose;
+      });
+      flush();
+      for (const next of [false, true, false, true]) {
+        setEnabled(next);
+        flush();
+      }
+      dispose();
+    });
+    expect(codes).toEqual([]);
+  });
+
+  test("createEventListenerMap", () => {
+    const codes = feedbackLoops(() => {
+      let el!: HTMLDivElement;
+      const dispose = createRoot(dispose => {
+        createEventListenerMap(() => el, { click: () => {}, dblclick: () => {} });
+        el = mount();
+        return dispose;
+      });
+      flush();
+      dispose();
+    });
+    expect(codes).toEqual([]);
+  });
 });

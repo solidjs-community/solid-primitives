@@ -69,7 +69,8 @@ const isSame = <T>(a: readonly T[], b: readonly T[]): boolean =>
 /**
  * Creates a reactive event listener, that will be automatically disposed on cleanup,
  * and can take reactive arguments to attach listeners to new targets once changed.
- * @param target - ref to HTMLElement, EventTarget or Array thereof
+ * @param target - ref to HTMLElement, EventTarget or Array thereof. An accessor runs several times
+ * on mount and on every update, so it should be cheap and free of side effects.
  * @param type - name of the handled event
  * @param handler - event handler
  * @param options - addEventListener options
@@ -145,9 +146,9 @@ export function createEventListener(
 
   // Bumped to re-run compute once a plain ref has been assigned (see below).
   const [refreshed, refresh] = createSignal(0, INTERNAL_OPTIONS);
-  let retried = false;
-  let tracked = false;
+  let mounted = false;
   let onlyTrack = false;
+  let retried = false;
   let attached: State | undefined;
   let detach: VoidFunction | undefined;
   tryOnCleanup(() => detach?.());
@@ -155,20 +156,6 @@ export function createEventListener(
     // compute runs during setup, before a JSX ref has been assigned.
     () => (refreshed(), compute()),
     state => {
-      // apply runs after mount, so a plain `let` ref is assigned by now. Re-run compute to pick it
-      // up, along with any signals the accessor didn't reach before (e.g. `() => ref && enabled()`).
-      let changed = true;
-      try {
-        changed = !isSame(untrack(getEls), state.els);
-      } catch {
-        // An async signal behind the ref isn't ready. The tracked re-run waits for it.
-      }
-      if (changed && !retried) {
-        retried = tracked = true;
-        refresh(n => n + 1);
-        return;
-      }
-      if (!changed) retried = false;
       // A re-run that only picks up signals leaves the listeners as they are. Adding them again
       // would bring back a `once` listener that has already been called.
       const keep =
@@ -182,11 +169,29 @@ export function createEventListener(
         attached = state;
         detach = apply(state);
       }
-      // `enabled()` can be false after mount, which leaves the targets as they were.
-      if (!tracked) {
-        tracked = onlyTrack = true;
+      // A plain ref can also change after mount, e.g. inside a <Show> that opens later.
+      let changed = true;
+      try {
+        changed = !isSame(untrack(getEls), state.els);
+      } catch {
+        // An async signal behind the ref isn't ready. The tracked re-run waits for it.
+      }
+      if (mounted && changed && !retried) {
+        onlyTrack = true;
         refresh(n => n + 1);
       }
+      retried = changed;
+    },
+    { transparent: true },
+  );
+  // Runs after mount, so a plain `let` ref is assigned by now. Re-run compute to pick it up, along
+  // with any signals the accessor didn't reach before (e.g. `() => ref && enabled()`). This is a
+  // separate effect, so the one above doesn't re-run because of its own write.
+  createEffect(
+    () => {},
+    () => {
+      mounted = onlyTrack = true;
+      refresh(n => n + 1);
     },
     { transparent: true },
   );
