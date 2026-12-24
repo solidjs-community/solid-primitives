@@ -352,6 +352,74 @@ describe("createTimer", () => {
 
     dispose();
   });
+
+  test("accessor delay: disposing in an overdue handler stops an interval", () => {
+    for (const paused of [false, true]) {
+      let count = 0;
+      const last = paused ? 2 : 1;
+      const [delay, setDelay] = createSignal<number | false>(1000);
+      const set = (value: number | false) => (setDelay(value), flush());
+
+      createRoot(dispose => {
+        createTimer(() => ++count === last && dispose(), delay, setInterval);
+      });
+      flush();
+
+      if (paused) {
+        vi.advanceTimersByTime(500);
+        set(false);
+        set(1000);
+        vi.advanceTimersByTime(500);
+      }
+
+      // the delay changes after the deadline, but before the interval could tick
+      vi.advanceTimersByTime(900);
+      const spy = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 200);
+      set(2000);
+      spy.mockRestore();
+      expect(count).toBe(last);
+      expect(vi.getTimerCount()).toBe(0);
+    }
+  });
+
+  test("accessor delay: an interval keeps running after an overdue handler throws", () => {
+    let count = 0;
+    const seen: number[] = [];
+    const [delay, setDelay] = createSignal(1000);
+
+    const dispose = createRoot(dispose => {
+      createEffect(delay, value => {
+        seen.push(value);
+      });
+      createTimer(
+        () => {
+          if (++count === 1) throw new Error("handler");
+        },
+        delay,
+        setInterval,
+      );
+      return dispose;
+    });
+    flush();
+
+    vi.advanceTimersByTime(900);
+    const spy = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 200);
+    setDelay(2000);
+    flush();
+    spy.mockRestore();
+    expect(count).toBe(1);
+    expect(() => vi.advanceTimersByTime(1)).toThrow("handler");
+    vi.advanceTimersByTime(2000);
+    expect(count).toBe(2);
+
+    // the error did not halt other effects
+    setDelay(3000);
+    flush();
+    expect(seen).toEqual([1000, 2000, 3000]);
+
+    dispose();
+    expect(vi.getTimerCount()).toBe(0);
+  });
 });
 
 // createTimeoutLoop

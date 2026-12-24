@@ -68,6 +68,12 @@ export const createTimer = (
   let fractionDone = 0;
   let shouldHandleFraction = false;
 
+  // An overdue handler runs inside the effect. If it disposes the owner there,
+  // the cleanup that the effect returns afterwards never runs.
+  onCleanup(() => {
+    done = true;
+  });
+
   const callHandler = () => {
     // set before the handler runs, because it can change the delay, dispose the owner or throw
     fractionDone = 0;
@@ -98,7 +104,14 @@ export const createTimer = (
         prevTime = performance.now();
         if (fractionDone >= 1) {
           fractionDone = 0;
-          callHandler();
+          try {
+            callHandler();
+          } catch (error) {
+            // report it like any other tick does, an error in an effect halts all reactivity
+            setTimeout(() => {
+              throw error;
+            });
+          }
         } else if (fractionDone > 0) {
           // keep the fraction until the handler runs, the delay can change again before that
           const reconcileDelay = (1 - fractionDone) * currDelay;
