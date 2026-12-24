@@ -69,9 +69,12 @@ export const createTimer = (
   let shouldHandleFraction = false;
 
   const callHandler = () => {
-    untrack(fn);
+    // set before the handler runs, because it can change the delay, dispose the owner or throw
+    fractionDone = 0;
     prevTime = performance.now();
     done = timer === setTimeout;
+    untrack(fn);
+    prevTime = performance.now();
   };
 
   createEffect(
@@ -97,20 +100,14 @@ export const createTimer = (
           fractionDone = 0;
           callHandler();
         } else if (fractionDone > 0) {
+          // keep the fraction until the handler runs, the delay can change again before that
           const reconcileDelay = (1 - fractionDone) * currDelay;
-          fractionDone = 0;
-          let mainId: ReturnType<typeof timer> | undefined;
-          const reconcileId = setTimeout(() => {
-            shouldHandleFraction = false;
+          let id: ReturnType<typeof timer> = setTimeout(() => {
+            // start the interval before the handler, so that a cleanup in the handler clears it
+            if (timer !== setTimeout) id = timer(callHandler, currDelay);
             callHandler();
-            if (!done) {
-              mainId = timer(callHandler, currDelay);
-            }
           }, reconcileDelay);
-          return () => {
-            clearTimeout(reconcileId);
-            if (mainId !== undefined) clearInterval(mainId);
-          };
+          return () => clearInterval(id);
         }
       }
 
