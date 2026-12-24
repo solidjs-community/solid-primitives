@@ -75,7 +75,8 @@ export const createWSState = (ws: WebSocket): Accessor<0 | 1 | 2 | 3> => {
     // a web socket that is already closed sends no close event
     setState(ws.readyState as 2 | 3);
   };
-  ws.addEventListener("close", () => setState(3));
+  // a replaced web socket can close after the new one has opened
+  ws.addEventListener("close", () => setState(ws.readyState as 0 | 1 | 2 | 3));
   return state;
 };
 
@@ -114,8 +115,9 @@ export type ReconnectingWebSocket = WebSocket & {
   send: WebSocket["send"] & { before?: () => void };
 };
 
-// Saved references to reconnect and automatic retries bypass the heartbeat wrapper.
-const onReplace = new WeakMap<() => void, (next: WebSocket, automatic: boolean) => void>();
+// Saved references to close and reconnect, and automatic retries, bypass the heartbeat wrapper.
+// close calls it without arguments.
+const onReplace = new WeakMap<() => void, (next?: WebSocket, automatic?: boolean) => void>();
 
 /**
  * Returns a WebSocket-like object that under the hood opens new connections on disconnect:
@@ -167,6 +169,7 @@ export const makeReconnectingWS = (
       retries = 0;
       ws.close(...args);
       clearTimeout(reconnectTimer);
+      onReplace.get(getWS)?.();
     },
     addEventListener: (...args: Parameters<WebSocket["addEventListener"]>) => {
       events.push(args);
@@ -250,6 +253,10 @@ export const makeHeartbeatWS = (
     openTimers.clear();
   };
   onReplace.set(ws.reconnect, (next, automatic) => {
+    if (!next) {
+      closed = true;
+      return reset();
+    }
     current = next;
     closed = false;
     if (!automatic && !retrying) reset();

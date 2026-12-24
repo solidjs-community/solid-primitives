@@ -89,6 +89,19 @@ describe("createWSState", () => {
       expect(state()).toBe(3);
       dispose();
     }));
+  it("stays open when a replaced web socket closes late", () =>
+    createRoot(dispose => {
+      const ws = makeReconnectingWS("ws://localhost:5000");
+      const state = createWSState(ws);
+      vi.advanceTimersByTime(20);
+      ws.reconnect();
+      vi.advanceTimersByTime(60); // new open at 30, old close at 70
+      flush();
+      expect(ws.readyState).toBe(1);
+      expect(state()).toBe(1);
+      ws.close();
+      dispose();
+    }));
 });
 
 describe("createWSMessage", () => {
@@ -376,6 +389,17 @@ describe("makeHeartbeatWS", () => {
     expect(onOpen).toHaveBeenCalledTimes(2);
     ws.close();
   });
+  it("does not reconnect after a close() that was saved before wrapping", () => {
+    const socket = makeReconnectingWS("ws://localhost:5000");
+    const { close } = socket;
+    const ws = makeHeartbeatWS(socket);
+    const onOpen = vi.fn();
+    ws.addEventListener("open", onOpen);
+    vi.advanceTimersByTime(500);
+    close();
+    vi.advanceTimersByTime(60000);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
   it("does not let the first open timer cancel the replacement's deadline", () => {
     const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"), {
       interval: 1000,
@@ -461,7 +485,7 @@ describe("makeHeartbeatWS", () => {
     vi.advanceTimersByTime(100);
     expect(vi.getTimerCount()).toBe(0);
   });
-  it("does not replace every web socket when wait is shorter than interval", () => {
+  it("keeps the current behavior when a replaced web socket closes after the new one opens", () => {
     const options = { interval: 5000, wait: 500 };
     const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"), options);
     const onOpen = vi.fn(() => ws.send("subscribe"));
