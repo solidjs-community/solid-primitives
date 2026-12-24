@@ -1,6 +1,8 @@
-import { describe, test, expect, vi } from "vitest";
+import { afterEach, describe, test, expect, vi } from "vitest";
 import { createMemo, createRoot, flush, onCleanup, untrack } from "solid-js";
 import { createMachine } from "../src/index.js";
+
+afterEach(() => vi.useRealTimers());
 
 describe("createMachine", () => {
   test("switches state", () =>
@@ -115,6 +117,66 @@ describe("createMachine", () => {
 
       expect(state.type).toBe("loading");
       expect(state.value).toBe("bar");
+    });
+  });
+
+  test("switches state from the callback after it returned", () => {
+    vi.useFakeTimers();
+    createRoot(dispose => {
+      const state = createMachine<{
+        idle: { value: "foo"; to: "loading" };
+        loading: { input: number; value: "bar"; to: "idle" };
+      }>({
+        initial: "idle",
+        states: {
+          idle: () => "foo",
+          loading(input, to) {
+            setTimeout(() => to("idle"), input);
+            return "bar";
+          },
+        },
+      });
+
+      if (state.type === "idle") {
+        state.to.loading(1000);
+      }
+      flush();
+
+      expect(state.type).toBe("loading");
+      expect(state.value).toBe("bar");
+
+      vi.advanceTimersByTime(1000);
+      flush();
+
+      expect(state.type).toBe("idle");
+      expect(state.value).toBe("foo");
+
+      dispose();
+    });
+  });
+
+  test("switches state from a function returned by the callback", () => {
+    createRoot(dispose => {
+      const state = createMachine<{
+        red: { value: { NEXT: () => void }; to: "yellow" };
+        yellow: { value: { NEXT: () => void }; to: "red" };
+      }>({
+        initial: "red",
+        states: {
+          red: (_, next) => ({ NEXT: () => next.yellow() }),
+          yellow: (_, next) => ({ NEXT: () => next.red() }),
+        },
+      });
+
+      state.value.NEXT();
+      flush();
+      expect(state.type).toBe("yellow");
+
+      state.value.NEXT();
+      flush();
+      expect(state.type).toBe("red");
+
+      dispose();
     });
   });
 
