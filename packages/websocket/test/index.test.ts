@@ -78,6 +78,17 @@ describe("createWSState", () => {
         resolve();
       });
     }));
+  it("is closed after close() while waiting to reconnect", () =>
+    createRoot(dispose => {
+      const ws = makeReconnectingWS("ws://localhost:5000");
+      const state = createWSState(ws);
+      vi.advanceTimersByTime(10);
+      ws.dispatchEvent(new Event("close"));
+      ws.close();
+      flush();
+      expect(state()).toBe(3);
+      dispose();
+    }));
 });
 
 describe("createWSMessage", () => {
@@ -156,6 +167,33 @@ describe("makeReconnectingWS", () => {
     vi.advanceTimersByTime(500);
     expect(ws.readyState).toBe(1);
     ws.close();
+  });
+  it("still reconnects when close() throws while waiting to reconnect", () => {
+    const previousSockets = [...WSMessages.keys()];
+    const ws = makeReconnectingWS("ws://localhost:5000");
+    const wsRef = [...WSMessages.keys()].find(socket => !previousSockets.includes(socket))!;
+    vi.advanceTimersByTime(10);
+    ws.dispatchEvent(new Event("close"));
+    vi.spyOn(wsRef, "close").mockImplementationOnce(() => {
+      throw new Error("invalid close code");
+    });
+    expect(() => ws.close(1)).toThrow();
+    vi.advanceTimersByTime(3010);
+    expect(ws.readyState).toBe(1);
+    ws.close();
+  });
+  it("does not use up a retry when reconnect() ends the wait", () => {
+    const ws = makeReconnectingWS("ws://localhost:5000", undefined, { retries: 1 });
+    vi.advanceTimersByTime(10);
+    ws.dispatchEvent(new Event("close"));
+    ws.reconnect();
+    vi.advanceTimersByTime(5000);
+    ws.dispatchEvent(new Event("close"));
+    vi.advanceTimersByTime(3010);
+    expect(ws.readyState).toBe(1);
+    ws.dispatchEvent(new Event("close"));
+    vi.advanceTimersByTime(10000);
+    expect(ws.readyState).toBe(3);
   });
   it("opens one web socket when reconnect() is called while waiting to reconnect", () => {
     WSMessages.clear();
@@ -257,7 +295,7 @@ describe("makeHeartbeatWS", () => {
     const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
     vi.advanceTimersByTime(10);
     ws.close();
-    vi.advanceTimersByTime(100);
+    vi.advanceTimersByTime(2000);
     ws.send("message");
     vi.advanceTimersByTime(10000);
     expect(ws.readyState).toBe(3);
@@ -269,9 +307,9 @@ describe("makeHeartbeatWS", () => {
     vi.spyOn(wsRef, "close").mockImplementationOnce(() => {
       throw new Error("invalid close code");
     });
-    vi.advanceTimersByTime(500);
+    vi.advanceTimersByTime(1500);
     expect(() => ws.close(1)).toThrow();
-    vi.advanceTimersByTime(2000);
+    vi.advanceTimersByTime(1000);
     expect(WSMessages.get(wsRef)).toEqual(["ping"]);
     ws.close();
   });
@@ -291,6 +329,48 @@ describe("makeHeartbeatWS", () => {
     expect(onOpen).toHaveBeenCalledTimes(4);
     ws.close();
   });
+  it("reconnects on a missing answer again after close() and reconnect()", () => {
+    const socket = makeReconnectingWS("ws://localhost:5000");
+    const { reconnect } = socket;
+    const ws = makeHeartbeatWS(socket);
+    for (const reopen of [ws.reconnect, reconnect]) {
+      ws.close();
+      vi.advanceTimersByTime(2000);
+      reopen();
+      const onOpen = vi.fn();
+      ws.addEventListener("open", onOpen);
+      vi.advanceTimersByTime(4000);
+      expect(onOpen).toHaveBeenCalledTimes(2);
+    }
+    ws.close();
+    vi.advanceTimersByTime(2000);
+    ws.reconnect();
+    vi.advanceTimersByTime(10);
+    ws.dispatchEvent(new Event("close"));
+    ws.send("message");
+    vi.advanceTimersByTime(4000);
+    expect(ws.readyState).toBe(1);
+    ws.close();
+  });
+  it("waits for the delay when the connection is lost between two heartbeats", () => {
+    const ws = makeHeartbeatWS(
+      makeReconnectingWS("ws://localhost:5000", undefined, { delay: 10000 }),
+    );
+    vi.advanceTimersByTime(1500);
+    ws.dispatchEvent(new Event("close"));
+    vi.advanceTimersByTime(9000);
+    expect(ws.readyState).toBe(3);
+    ws.close();
+  });
+  it("does not replace every web socket when wait is shorter than interval", () => {
+    const options = { interval: 5000, wait: 500 };
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"), options);
+    const onOpen = vi.fn(() => ws.send("subscribe"));
+    ws.addEventListener("open", onOpen);
+    vi.advanceTimersByTime(5000);
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    ws.close();
+  });
   it("starts the heartbeat when a message sent on open gets no answer", () => {
     const previousSockets = [...WSMessages.keys()];
     const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
@@ -300,8 +380,32 @@ describe("makeHeartbeatWS", () => {
     expect(WSMessages.get(wsRef)).toEqual(["subscribe", "ping"]);
     ws.close();
   });
-  it("does not wait for the answer of a replaced web socket", () => {
+  it("waits for the answer to a message sent by an earlier open listener", () => {
+    const socket = makeReconnectingWS("ws://localhost:5000");
+    const onOpen = vi.fn(() => socket.send("subscribe"));
+    socket.addEventListener("open", onOpen);
+    const ws = makeHeartbeatWS(socket, { interval: 30000 });
+    vi.advanceTimersByTime(2000);
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    ws.close();
+  });
+  it("sends one heartbeat after close() and reconnect()", () => {
     const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
+    vi.advanceTimersByTime(10);
+    ws.close();
+    vi.advanceTimersByTime(2000);
+    const previousSockets = [...WSMessages.keys()];
+    ws.reconnect();
+    const wsRef = [...WSMessages.keys()].find(socket => !previousSockets.includes(socket))!;
+    vi.advanceTimersByTime(2500);
+    expect(WSMessages.get(wsRef)).toEqual(["ping"]);
+    ws.close();
+  });
+  it("does not wait for the answer of a replaced web socket", () => {
+    const previousSockets = [...WSMessages.keys()];
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
+    const wsRef = [...WSMessages.keys()].find(socket => !previousSockets.includes(socket))!;
+    vi.spyOn(wsRef, "close").mockImplementation(() => {}); // no close event from a dead connection
     vi.advanceTimersByTime(1100);
     ws.send("message");
     vi.advanceTimersByTime(600);

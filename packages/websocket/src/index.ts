@@ -72,7 +72,8 @@ export const createWSState = (ws: WebSocket): Accessor<0 | 1 | 2 | 3> => {
   ws.addEventListener("open", () => setState(1));
   ws.close = (...args) => {
     _close(...args);
-    setState(2);
+    // a web socket that is already closed sends no close event
+    setState(ws.readyState as 2 | 3);
   };
   ws.addEventListener("close", () => setState(3));
   return state;
@@ -135,9 +136,12 @@ export const makeReconnectingWS = (
   const queue: WSMessage[] = [];
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   const onClose = () => {
-    if (retries-- > 0) {
+    if (retries > 0) {
       clearTimeout(reconnectTimer);
-      reconnectTimer = setTimeout(getWS, options.delay || 3000);
+      reconnectTimer = setTimeout(() => {
+        retries--;
+        getWS();
+      }, options.delay || 3000);
     }
   };
   let events: Parameters<WebSocket["addEventListener"]>[] = [["close", onClose]];
@@ -153,10 +157,11 @@ export const makeReconnectingWS = (
   };
   getWS();
   const wws: Partial<ReconnectingWebSocket> = {
+    reconnect: getWS,
     close: (...args: Parameters<WebSocket["close"]>) => {
       retries = 0;
+      ws.close(...args);
       clearTimeout(reconnectTimer);
-      return ws.close(...args);
     },
     addEventListener: (...args: Parameters<WebSocket["addEventListener"]>) => {
       events.push(args);
@@ -228,37 +233,39 @@ export const makeHeartbeatWS = (
 ): WebSocket & { reconnect: () => void } => {
   let pingtimer: ReturnType<typeof setTimeout> | undefined;
   let pongtimer: ReturnType<typeof setTimeout> | undefined;
-  let opentimer: ReturnType<typeof setTimeout> | undefined;
-  const clearTimers = () => (
-    clearTimeout(opentimer),
-    clearTimeout(pingtimer),
-    clearTimeout(pongtimer)
-  );
-  const close = ws.close;
+  let closed = false;
+  const clearTimers = () => (clearTimeout(pingtimer), clearTimeout(pongtimer));
+  // reconnect() can also be called through a reference from before this wrapper
+  const isClosed = () => closed && ws.readyState > 1;
+  const close = ws.close.bind(ws);
+  const reconnect = ws.reconnect.bind(ws);
   ws.close = (...args) => {
     close(...args);
+    closed = true;
     clearTimers();
   };
-  ws.send.before = () => {
-    // the open timer stays: it starts the heartbeat when this message gets no answer
-    clearTimeout(pingtimer);
+  ws.reconnect = () => {
+    closed = false;
+    // the replaced web socket owes no answer anymore
     clearTimeout(pongtimer);
-    // a closed web socket has no answer to wait for
-    if (ws.readyState < 2) pongtimer = setTimeout(ws.reconnect, options.wait || 1500);
+    reconnect();
+  };
+  ws.send.before = () => {
+    clearTimers();
+    if (!isClosed()) pongtimer = setTimeout(ws.reconnect, options.wait || 1500);
   };
   const receiveMessage = () => {
     clearTimers();
+    if (isClosed()) return;
     pingtimer = setTimeout(() => ws.send(options.message || "ping"), options.interval || 1000);
   };
   ws.addEventListener("close", () => {
     // a replaced web socket can close after the new one has opened
-    if (ws.readyState !== 1) clearTimers();
+    if (ws.readyState === 1) receiveMessage();
+    else clearTimers();
   });
   ws.addEventListener("message", receiveMessage);
-  ws.addEventListener("open", () => {
-    clearTimers();
-    opentimer = setTimeout(receiveMessage, options.interval || 1000);
-  });
+  ws.addEventListener("open", () => setTimeout(receiveMessage, options.interval || 1000));
   return ws;
 };
 
