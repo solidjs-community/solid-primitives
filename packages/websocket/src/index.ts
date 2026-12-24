@@ -240,7 +240,9 @@ export const makeHeartbeatWS = (
     clearTimers();
   };
   ws.send.before = () => {
-    clearTimers();
+    // the open timer stays: it starts the heartbeat when this message gets no answer
+    clearTimeout(pingtimer);
+    clearTimeout(pongtimer);
     // a closed web socket has no answer to wait for
     if (ws.readyState < 2) pongtimer = setTimeout(ws.reconnect, options.wait || 1500);
   };
@@ -254,7 +256,7 @@ export const makeHeartbeatWS = (
   });
   ws.addEventListener("message", receiveMessage);
   ws.addEventListener("open", () => {
-    clearTimeout(opentimer);
+    clearTimers();
     opentimer = setTimeout(receiveMessage, options.interval || 1000);
   });
   return ws;

@@ -291,6 +291,27 @@ describe("makeHeartbeatWS", () => {
     expect(onOpen).toHaveBeenCalledTimes(4);
     ws.close();
   });
+  it("starts the heartbeat when a message sent on open gets no answer", () => {
+    const previousSockets = [...WSMessages.keys()];
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
+    const wsRef = [...WSMessages.keys()].find(socket => !previousSockets.includes(socket))!;
+    ws.addEventListener("open", () => ws.send("subscribe"));
+    vi.advanceTimersByTime(2500);
+    expect(WSMessages.get(wsRef)).toEqual(["subscribe", "ping"]);
+    ws.close();
+  });
+  it("does not wait for the answer of a replaced web socket", () => {
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
+    vi.advanceTimersByTime(1100);
+    ws.send("message");
+    vi.advanceTimersByTime(600);
+    const onOpen = vi.fn();
+    ws.addEventListener("open", onOpen);
+    ws.reconnect();
+    vi.advanceTimersByTime(1500);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    ws.close();
+  });
 });
 
 describe("wsMessageIterable", () => {
