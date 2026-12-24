@@ -22,6 +22,13 @@ describe("getSearchParamsRecord", () => {
   test("accepts a URLSearchParams instance", () => {
     expect(getSearchParamsRecord(new URLSearchParams("a=1"))).toEqual({ a: "1" });
   });
+
+  test("keeps empty values when a name repeats", () => {
+    expect(getSearchParamsRecord("?foo=&foo=bar")).toEqual({ foo: ["", "bar"] });
+    expect(getSearchParamsRecord("?foo=&foo=")).toEqual({ foo: ["", ""] });
+    expect(getSearchParamsRecord("?foo=bar&foo=")).toEqual({ foo: ["bar", ""] });
+    expect(getSearchParamsRecord("?foo=")).toEqual({ foo: "" });
+  });
 });
 
 describe("ReactiveSearchParams", () => {
@@ -88,6 +95,14 @@ describe("createLocationSearchParams", () => {
       history.replaceState(null, "", "/?foo=bar");
       const [params] = createLocationSearchParams();
       expect(params.foo).toBe("bar");
+      dispose();
+    }));
+
+  test("keeps empty values of a repeated search param", () =>
+    createRoot(dispose => {
+      history.replaceState(null, "", "/?tag=&tag=news");
+      const [params] = createLocationSearchParams();
+      expect(params.tag).toEqual(["", "news"]);
       dispose();
     }));
 
