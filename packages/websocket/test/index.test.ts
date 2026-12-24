@@ -362,6 +362,105 @@ describe("makeHeartbeatWS", () => {
     expect(ws.readyState).toBe(3);
     ws.close();
   });
+  it("ignores an old deadline when a saved reconnect replaces a socket", () => {
+    const socket = makeReconnectingWS("ws://localhost:5000");
+    const { reconnect } = socket;
+    const ws = makeHeartbeatWS(socket, { interval: 1000, wait: 500 });
+    const onOpen = vi.fn();
+    ws.addEventListener("open", onOpen);
+    vi.advanceTimersByTime(20);
+    ws.send("subscribe");
+    vi.advanceTimersByTime(480);
+    reconnect();
+    vi.advanceTimersByTime(40); // old deadline at 520, old close at 550
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    ws.close();
+  });
+  it("does not let the first open timer cancel the replacement's deadline", () => {
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"), {
+      interval: 1000,
+      wait: 500,
+    });
+    const onOpen = vi.fn();
+    ws.addEventListener("open", onOpen);
+    vi.advanceTimersByTime(800);
+    ws.close();
+    vi.advanceTimersByTime(100);
+    ws.reconnect();
+    vi.advanceTimersByTime(50);
+    ws.send("subscribe");
+    vi.advanceTimersByTime(499);
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(11);
+    expect(onOpen).toHaveBeenCalledTimes(3);
+    ws.close();
+  });
+  it("does not let the outgoing open timer fire during the next connection", () => {
+    const socket = makeReconnectingWS("ws://localhost:5000");
+    const { reconnect } = socket;
+    const ws = makeHeartbeatWS(socket, { interval: 1000, wait: 500 });
+    const onOpen = vi.fn();
+    ws.addEventListener("open", onOpen);
+    vi.advanceTimersByTime(800);
+    reconnect();
+    vi.advanceTimersByTime(150);
+    ws.send("subscribe");
+    vi.advanceTimersByTime(509);
+    expect(onOpen).toHaveBeenCalledTimes(2);
+    vi.advanceTimersByTime(1);
+    expect(onOpen).toHaveBeenCalledTimes(3);
+    ws.close();
+  });
+  it("cancels the first heartbeat immediately on close", () => {
+    const count = vi.getTimerCount();
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
+    vi.advanceTimersByTime(20);
+    ws.close();
+    vi.advanceTimersByTime(60);
+    expect(vi.getTimerCount()).toBe(count);
+  });
+  it("keeps the original heartbeat schedule through automatic retries", () => {
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"), {
+      interval: 30000,
+      wait: 5000,
+    });
+    const onOpen = vi.fn(() => ws.send("subscribe"));
+    ws.addEventListener("open", onOpen);
+    // Each close arrives before the next socket opens.
+    const closeEarly = (event: Event) => {
+      const socket = event.target as WebSocket;
+      vi.spyOn(socket, "close").mockImplementation(() => {
+        setTimeout(() => socket.dispatchEvent(new Event("close")), 1);
+      });
+    };
+    ws.addEventListener("open", closeEarly);
+    vi.advanceTimersByTime(60000);
+    expect(onOpen).toHaveBeenCalledTimes(6);
+    ws.close();
+    vi.advanceTimersByTime(100);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+  it("keeps the heartbeat schedule when the server closes before the first ping", () => {
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"), {
+      interval: 5000,
+      wait: 500,
+    });
+    const onOpen = vi.fn((event: Event) => {
+      const socket = event.target as WebSocket;
+      vi.spyOn(socket, "close").mockImplementation(() => {
+        setTimeout(() => socket.dispatchEvent(new Event("close")), 1);
+      });
+      ws.send("subscribe");
+    });
+    ws.addEventListener("open", onOpen);
+    vi.advanceTimersByTime(25);
+    ws.dispatchEvent(new Event("close"));
+    vi.advanceTimersByTime(6000);
+    expect(onOpen).toHaveBeenCalledTimes(5);
+    ws.close();
+    vi.advanceTimersByTime(100);
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it("does not replace every web socket when wait is shorter than interval", () => {
     const options = { interval: 5000, wait: 500 };
     const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"), options);
