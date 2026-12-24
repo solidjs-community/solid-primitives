@@ -5,7 +5,7 @@
 # @solid-primitives/state-machine
 
 [![docs](https://img.shields.io/badge/-docs-blue?style=for-the-badge)](https://primitives.solidjs.community/package/state-machine)
-[![size](https://img.shields.io/badge/size-489_B-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/state-machine)
+[![size](https://img.shields.io/badge/size-503_B-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/state-machine)
 [![version](https://img.shields.io/npm/v/@solid-primitives/state-machine?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/state-machine)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-0.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -159,9 +159,10 @@ const state = createMachine({
       const [count, setCount] = createSignal(0);
       const interval = setInterval(() => setCount(c => c + 1), 1000);
 
-      createEffect(() => {
-        console.log(count());
-      });
+      createEffect(
+        () => count(),
+        count => console.log(count),
+      );
 
       // will be disposed when the state changes
       onCleanup(() => clearInterval(interval));
@@ -217,15 +218,15 @@ function TodoItem(props: TodoProps) {
           </>
         );
       },
-    },
-    Editing(_, next) {
-      function commit() {
-        onEdit(input.value);
-        next.Reading();
-      }
+      Editing(_, next) {
+        function commit() {
+          props.onEdit(input.value);
+          next.Reading();
+        }
 
-      let input!: HTMLInputElement;
-      return <input ref={input} type="text" value={props.todo.title} onChange={commit} />;
+        let input!: HTMLInputElement;
+        return <input ref={input} type="text" value={props.todo.title} onChange={commit} />;
+      },
     },
   });
 
@@ -296,6 +297,9 @@ Then to define a way for the machine to communicate with the outside world, decl
 ```tsx
 type TodoProps = {
   todo: Todo;
+  onToggle: () => void;
+  onRemove: () => void;
+  onEdit: (title: string) => void;
 };
 
 const todo_states: MachineStates<{
@@ -319,7 +323,7 @@ const todo_states: MachineStates<{
   },
   Editing(props, next) {
     function commit() {
-      onEdit(input.value);
+      props.onEdit(input.value);
       next.Reading(props);
     }
 
