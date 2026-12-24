@@ -79,8 +79,12 @@ export const createTimer = (
     fractionDone = 0;
     prevTime = performance.now();
     done = timer === setTimeout;
-    untrack(fn);
-    prevTime = performance.now();
+    try {
+      untrack(fn);
+    } finally {
+      // the time spent in the handler does not count, also when it throws
+      prevTime = performance.now();
+    }
   };
 
   createEffect(

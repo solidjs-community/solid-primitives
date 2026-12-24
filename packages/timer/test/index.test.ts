@@ -420,6 +420,41 @@ describe("createTimer", () => {
     dispose();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  test("accessor delay: a slow handler that changes the delay and throws starts a new period", () => {
+    let count = 0;
+    let spent = 0;
+    const now = performance.now.bind(performance);
+    const spy = vi.spyOn(performance, "now").mockImplementation(() => now() + spent);
+    const [delay, setDelay] = createSignal(1000);
+
+    const dispose = createRoot(dispose => {
+      createTimer(
+        () => {
+          // the handler takes longer than the delay
+          spent += 1500;
+          // stops at five, so that repeated calls fail the test instead of blocking it
+          if (++count < 5) setDelay(1000 + count);
+          throw new Error("handler");
+        },
+        delay,
+        setInterval,
+      );
+      return dispose;
+    });
+    flush();
+
+    expect(() => vi.advanceTimersByTime(1000)).toThrow("handler");
+    flush();
+    spy.mockRestore();
+    expect(count).toBe(1);
+    vi.advanceTimersByTime(1000);
+    expect(count).toBe(1);
+    expect(() => vi.advanceTimersByTime(1)).toThrow("handler");
+    expect(count).toBe(2);
+
+    dispose();
+  });
 });
 
 // createTimeoutLoop
