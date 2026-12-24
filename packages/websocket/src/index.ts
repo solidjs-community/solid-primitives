@@ -135,8 +135,10 @@ export const makeReconnectingWS = (
   const queue: WSMessage[] = [];
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   const onClose = () => {
-    clearTimeout(reconnectTimer);
-    if (retries-- > 0) reconnectTimer = setTimeout(getWS, options.delay || 3000);
+    if (retries-- > 0) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(getWS, options.delay || 3000);
+    }
   };
   let events: Parameters<WebSocket["addEventListener"]>[] = [["close", onClose]];
   const getWS = () => {
@@ -233,10 +235,14 @@ export const makeHeartbeatWS = (
     clearTimeout(pongtimer)
   );
   const close = ws.close;
-  ws.close = (...args) => (clearTimers(), close(...args));
+  ws.close = (...args) => {
+    close(...args);
+    clearTimers();
+  };
   ws.send.before = () => {
     clearTimers();
-    pongtimer = setTimeout(ws.reconnect, options.wait || 1500);
+    // a closed web socket has no answer to wait for
+    if (ws.readyState < 2) pongtimer = setTimeout(ws.reconnect, options.wait || 1500);
   };
   const receiveMessage = () => {
     clearTimers();

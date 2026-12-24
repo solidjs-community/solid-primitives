@@ -148,6 +148,15 @@ describe("makeReconnectingWS", () => {
     vi.advanceTimersByTime(500);
     expect(ws.readyState).toBe(3);
   });
+  it("reconnects after two close events when no other retry is left", () => {
+    const ws = makeReconnectingWS("ws://localhost:5000", undefined, { delay: 100, retries: 1 });
+    vi.advanceTimersByTime(10);
+    ws.dispatchEvent(new Event("close"));
+    ws.dispatchEvent(new Event("close"));
+    vi.advanceTimersByTime(500);
+    expect(ws.readyState).toBe(1);
+    ws.close();
+  });
   it("opens one web socket when reconnect() is called while waiting to reconnect", () => {
     WSMessages.clear();
     const ws = makeReconnectingWS("ws://localhost:5000", undefined, { delay: 100 });
@@ -237,12 +246,35 @@ describe("makeHeartbeatWS", () => {
   });
   it("does not reconnect when closed while waiting for an answer", () => {
     const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
-    vi.advanceTimersByTime(10);
-    ws.dispatchEvent(new Event("close"));
+    vi.advanceTimersByTime(1100);
     ws.send("message");
-    ws.close();
+    vi.advanceTimersByTime(1490);
+    ws.close(); // the close event comes after the wait has ended
     vi.advanceTimersByTime(10000);
     expect(ws.readyState).toBe(3);
+  });
+  it("does not reconnect when a message is sent after close()", () => {
+    const ws = makeHeartbeatWS(makeReconnectingWS("ws://localhost:5000"));
+    vi.advanceTimersByTime(10);
+    ws.close();
+    vi.advanceTimersByTime(100);
+    ws.send("message");
+    vi.advanceTimersByTime(10000);
+    expect(ws.readyState).toBe(3);
+  });
+  it("keeps the heartbeat when close() throws", () => {
+    const socket = makeReconnectingWS("ws://localhost:5000");
+    const close = socket.close;
+    socket.close = () => {
+      throw new Error("invalid close code");
+    };
+    const ws = makeHeartbeatWS(socket);
+    const send = vi.spyOn(ws, "send");
+    vi.advanceTimersByTime(500);
+    expect(() => ws.close(1)).toThrow();
+    vi.advanceTimersByTime(2000);
+    expect(send).toHaveBeenCalledWith("ping");
+    close();
   });
 });
 
