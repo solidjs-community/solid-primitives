@@ -1,5 +1,5 @@
 import { expect, describe, it } from "vitest";
-import { createRoot, createSignal, flush, onCleanup } from "solid-js";
+import { createMemo, createRoot, createSignal, flush, onCleanup } from "solid-js";
 import { mapRange } from "../src/index.js";
 
 describe("mapRange", () => {
@@ -184,6 +184,28 @@ describe("mapRange", () => {
     setTo(2);
     flush();
     expect(mapped()).toEqual([0, 1]);
+
+    dispose();
+  });
+
+  it("updates a memo when an empty range gets items again", () => {
+    const [to, setTo] = createSignal(2);
+    const [text, dispose] = createRoot(dispose => {
+      const mapped = createMemo(
+        mapRange(
+          () => 0,
+          to,
+          () => 1,
+          n => n,
+        ),
+      );
+      return [createMemo(() => mapped().join()), dispose] as const;
+    });
+    const read = (n: number) => (setTo(n), flush(), text());
+
+    expect(text()).toBe("0,1");
+    expect(read(0)).toBe("");
+    expect(read(3)).toBe("0,1,2");
 
     dispose();
   });
