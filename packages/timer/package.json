@@ -29,7 +29,7 @@
       "createPausableTimer"
     ],
     "category": "Browser APIs",
-    "gzip": 1356
+    "gzip": 1387
   },
   "private": false,
   "sideEffects": false,
