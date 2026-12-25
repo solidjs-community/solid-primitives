@@ -1,5 +1,13 @@
 # @solid-primitives/scroll
 
+## 3.1.3
+
+### Patch Changes
+
+- 1e2d15a: `createPreventScroll`: `allowPinchZoom` now also lets a trackpad pinch and Ctrl+wheel zoom the page. Browsers send both as `wheel` events with `ctrlKey` set, which were always blocked.
+- Updated dependencies [5e61de2]
+  - @solid-primitives/event-listener@3.0.2
+
 ## 3.1.2
 
 ### Patch Changes
