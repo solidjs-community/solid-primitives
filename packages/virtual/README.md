@@ -139,6 +139,7 @@ const [virtual, onScroll, helpers] = createVirtualList({
 virtual().offsets; // offset of each row in visibleItems, in the same order
 helpers.getRowOffset(25); // offset of any row; getRowOffset(items.length) is the total height
 helpers.scrollToIndex(25); // scrolls the container seen by onScroll (or pass one explicitly)
+helpers.syncScroll(); // re-reads scrollTop from the container (or pass one explicitly)
 ```
 
 A function must declare its `index` parameter. A zero-parameter function is read as an accessor of a fixed height, as before.

@@ -1,4 +1,12 @@
-import { For, createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js";
+import {
+  For,
+  createEffect,
+  createMemo,
+  createSignal,
+  onCleanup,
+  onSettled,
+  untrack,
+} from "solid-js";
 import type { Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
 import type { JSX } from "@solidjs/web";
@@ -63,6 +71,11 @@ type VirtualListHelpers = {
    * `onScroll` unless `scroller` is passed.
    */
   scrollToIndex: (index: number, scroller?: Element | null) => void;
+  /**
+   * Re-reads `scrollTop` from the scroll container and updates the visible range. Uses the scroll
+   * container seen by `onScroll` (or `scrollToIndex`) unless `scroller` is passed.
+   */
+  syncScroll: (scroller?: Element | null) => void;
 };
 
 type VirtualListReturn<T extends readonly any[]> = [
@@ -128,7 +141,13 @@ export function createVirtualList<T extends readonly any[]>({
 
   const measured = new Map<number, number>();
   const observed = new Map<Element, number | undefined>();
+  const trackedAncestors = new Set<Node>();
   let observer: ResizeObserver | undefined;
+  let ancestorObserver: MutationObserver | undefined;
+  let reconnectObserver: ResizeObserver | undefined;
+  let watchingConnected = false;
+  let syncFrame: number | undefined;
+  let disposed = false;
   let scroller: Element | null = null;
 
   const heightAt = (
@@ -231,10 +250,139 @@ export function createVirtualList<T extends readonly any[]>({
     commit(updates);
   };
 
+  const cancelSyncFrame = () => {
+    if (syncFrame !== undefined && typeof cancelAnimationFrame !== "undefined") {
+      cancelAnimationFrame(syncFrame);
+    }
+    syncFrame = undefined;
+  };
+
+  const stopReconnectObserver = () => {
+    reconnectObserver?.disconnect();
+    reconnectObserver = undefined;
+  };
+
+  const syncFromScroller = (el: Element | null = scroller) => {
+    if (el?.scrollTop === undefined) return;
+    const top = el.scrollTop;
+    if (top !== untrack(offset)) setOffset(top);
+  };
+
+  const scheduleSyncCheck = () => {
+    if (isServer || disposed || typeof requestAnimationFrame === "undefined") return;
+    cancelSyncFrame();
+    syncFrame = requestAnimationFrame(() => {
+      syncFrame = undefined;
+      if (disposed || !scroller || !scroller.isConnected) return;
+      // Skip while hidden (e.g. display: none) where browsers temporarily report scrollTop = 0
+      // and restore the real scroll position when shown again.
+      if (scroller.getBoundingClientRect().height === 0) return;
+      syncFromScroller(scroller);
+    });
+  };
+
+  const watchReconnect = (el: Element) => {
+    stopReconnectObserver();
+    if (isServer || disposed || typeof ResizeObserver === "undefined") return;
+    reconnectObserver = new ResizeObserver(entries => {
+      if (disposed || scroller !== el || !el.isConnected) return;
+      const entry = entries[entries.length - 1];
+      if (!entry) return;
+      const height = entry.borderBoxSize?.[0]?.blockSize ?? entry.contentRect.height;
+      if (height > 0) {
+        stopReconnectObserver();
+        watchAncestors(el);
+        syncFromScroller(el);
+      }
+    });
+    reconnectObserver.observe(el);
+  };
+
+  // Watch the scroll container's ancestor chain (childList only, never subtree) so moving or
+  // removing and re-attaching the container — which resets scrollTop to 0 without firing a
+  // `scroll` event — re-syncs the list without reacting to row updates or unrelated mutations.
+  const watchAncestors = (el: Element) => {
+    ancestorObserver?.disconnect();
+    trackedAncestors.clear();
+    watchingConnected = false;
+    if (isServer || disposed || typeof MutationObserver === "undefined" || !el.isConnected) return;
+
+    if (!ancestorObserver) {
+      ancestorObserver = new MutationObserver(records => {
+        if (disposed || !scroller) return;
+        let moved = false;
+        for (const record of records) {
+          for (const node of record.removedNodes) {
+            if (trackedAncestors.has(node)) {
+              moved = true;
+              break;
+            }
+          }
+          if (moved) break;
+          for (const node of record.addedNodes) {
+            if (trackedAncestors.has(node)) {
+              moved = true;
+              break;
+            }
+          }
+          if (moved) break;
+        }
+        if (!moved) return;
+
+        syncFromScroller(scroller);
+        if (scroller.isConnected) {
+          stopReconnectObserver();
+          watchAncestors(scroller);
+          scheduleSyncCheck();
+        } else {
+          ancestorObserver?.disconnect();
+          trackedAncestors.clear();
+          watchingConnected = false;
+          watchReconnect(scroller);
+        }
+      });
+    }
+
+    let curr: Node | null = el;
+    while (curr) {
+      const parent: Node | null = curr.parentNode;
+      if (parent) {
+        trackedAncestors.add(curr);
+        ancestorObserver.observe(parent, { childList: true });
+        curr = parent;
+      } else {
+        const host: Element | undefined = (curr as Partial<ShadowRoot>).host;
+        if (host) curr = host;
+        else break;
+      }
+    }
+    watchingConnected = trackedAncestors.size > 0;
+  };
+
+  const trackScroller = (el: Element) => {
+    if (isServer || disposed) return;
+    if (scroller !== el) {
+      scroller = el;
+      stopReconnectObserver();
+      cancelSyncFrame();
+      watchAncestors(el);
+    } else if (!watchingConnected && el.isConnected) {
+      stopReconnectObserver();
+      watchAncestors(el);
+    }
+  };
+
   onCleanup(() => {
+    disposed = true;
+    cancelSyncFrame();
     observer?.disconnect();
     observer = undefined;
     observed.clear();
+    ancestorObserver?.disconnect();
+    ancestorObserver = undefined;
+    trackedAncestors.clear();
+    watchingConnected = false;
+    stopReconnectObserver();
     scroller = null;
   });
 
@@ -245,8 +393,19 @@ export function createVirtualList<T extends readonly any[]>({
       return n === 0 ? undefined : getRowOffset(Math.min(Math.max(0, index), n - 1));
     });
     if (top === undefined) return;
-    if (el) el.scrollTop = top;
+    cancelSyncFrame();
+    if (el) {
+      trackScroller(el);
+      el.scrollTop = top;
+    }
     setOffset(top);
+  };
+
+  const syncScroll: VirtualListHelpers["syncScroll"] = (el = scroller) => {
+    if (isServer || disposed || !el) return;
+    cancelSyncFrame();
+    trackScroller(el);
+    syncFromScroller(el);
   };
 
   return [
@@ -254,21 +413,30 @@ export function createVirtualList<T extends readonly any[]>({
       const resolvedItems = getItems();
       const source = getRowHeight();
       const estimate = getEstimate();
-      const currentOffset = offset();
+      const rootH = getRootHeight();
+      const rawOffset = offset();
       const overscan = getOverscanCount();
 
       // fixed-height fast path: no prefix sums, no search
       if (typeof source === "number" && estimate === undefined) {
         const rowH = source;
-        const firstIdx = Math.max(0, Math.floor(currentOffset / rowH) - overscan);
-        const lastIdx = Math.min(
-          resolvedItems.length,
-          Math.floor(currentOffset / rowH) + Math.ceil(getRootHeight() / rowH) + overscan,
+        const containerHeight = resolvedItems.length * rowH;
+        const currentOffset = Math.max(
+          0,
+          Math.min(rawOffset, Math.max(0, containerHeight - rootH)),
         );
+        const firstIdx = rowH > 0 ? Math.max(0, Math.floor(currentOffset / rowH) - overscan) : 0;
+        const lastIdx =
+          rowH > 0
+            ? Math.min(
+                resolvedItems.length,
+                Math.floor(currentOffset / rowH) + Math.ceil(rootH / rowH) + overscan,
+              )
+            : 0;
         const offsets: number[] = [];
         for (let i = firstIdx; i < lastIdx; i++) offsets.push(i * rowH);
         return {
-          containerHeight: resolvedItems.length * rowH,
+          containerHeight,
           viewerTop: firstIdx * rowH,
           visibleItems: resolvedItems.slice(firstIdx, lastIdx) as unknown as T,
           firstIndex: firstIdx,
@@ -280,14 +448,16 @@ export function createVirtualList<T extends readonly any[]>({
 
       const prefix = layout();
       const n = resolvedItems.length;
+      const containerHeight = prefix[n]!;
+      const currentOffset = Math.max(0, Math.min(rawOffset, Math.max(0, containerHeight - rootH)));
       const firstVisible = Math.max(0, countAtMost(prefix, n, currentOffset) - 1);
-      const endVisible = countBefore(prefix, n, currentOffset + getRootHeight());
+      const endVisible = countBefore(prefix, n, currentOffset + rootH);
       const firstIdx = Math.max(0, firstVisible - overscan);
       const lastIdx = Math.min(n, endVisible + overscan);
       const offsets: number[] = [];
       for (let i = firstIdx; i < lastIdx; i++) offsets.push(prefix[i]!);
       return {
-        containerHeight: prefix[n]!,
+        containerHeight,
         viewerTop: prefix[firstIdx]!,
         visibleItems: resolvedItems.slice(firstIdx, lastIdx) as unknown as T,
         firstIndex: firstIdx,
@@ -298,7 +468,8 @@ export function createVirtualList<T extends readonly any[]>({
     e => {
       const target = e.target as HTMLElement | null;
       if (target?.scrollTop !== undefined) {
-        scroller = target;
+        cancelSyncFrame();
+        trackScroller(target);
         setOffset(target.scrollTop);
       }
     },
@@ -309,6 +480,7 @@ export function createVirtualList<T extends readonly any[]>({
       unmeasureElement,
       resetMeasurements,
       scrollToIndex,
+      syncScroll,
     },
   ];
 }
@@ -345,7 +517,7 @@ type VirtualListProps<T extends readonly any[], U extends JSX.Element> = {
 export function VirtualList<T extends readonly any[], U extends JSX.Element>(
   props: VirtualListProps<T, U>,
 ): JSX.Element {
-  const [virtual, onScroll, { measureElement, unmeasureElement }] = createVirtualList({
+  const [virtual, onScroll, { measureElement, unmeasureElement, syncScroll }] = createVirtualList({
     items: () => props.each,
     rootHeight: () => props.rootHeight,
     rowHeight: () => props.rowHeight as RowHeight,
@@ -353,8 +525,14 @@ export function VirtualList<T extends readonly any[], U extends JSX.Element>(
     overscanCount: () => props.overscanCount || 1,
   } as VirtualListConfig<T>);
 
+  let scrollEl: HTMLDivElement | undefined;
+  onSettled(() => {
+    if (scrollEl) syncScroll(scrollEl);
+  });
+
   return (
     <div
+      ref={scrollEl}
       style={{
         overflow: "auto",
         height: `${props.rootHeight}px`,
