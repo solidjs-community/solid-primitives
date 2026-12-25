@@ -267,7 +267,7 @@ createPreventScroll({ enabled: open });
 | `preventScrollbarShift`     | `MaybeAccessor<boolean>`                  | `true`      | Compensate for the hidden scrollbar width to avoid layout shift.      |
 | `preventScrollbarShiftMode` | `MaybeAccessor<"padding" \| "margin">`    | `"padding"` | Which CSS property to use for the scrollbar shift compensation.       |
 | `restoreScrollPosition`     | `MaybeAccessor<boolean>`                  | `true`      | Restore `<body>` scroll position via `window.scrollTo` when disabled. |
-| `allowPinchZoom`            | `MaybeAccessor<boolean>`                  | `false`     | Allow two-finger pinch-zoom gestures.                                 |
+| `allowPinchZoom`            | `MaybeAccessor<boolean>`                  | `false`     | Allow zooming with a two-finger pinch or Ctrl+wheel.                  |
 
 Multiple active instances are stacked; only the topmost one installs event listeners. Body styles are shared and only restored once all instances clean up.
 

@@ -29,7 +29,7 @@ export type CreatePreventScrollProps = {
   preventScrollbarShiftMode?: MaybeAccessor<"padding" | "margin">;
   /** Restore scroll position via `window.scrollTo` when disabled to avoid layout shift. *Default = `true`* */
   restoreScrollPosition?: MaybeAccessor<boolean>;
-  /** Allow two-finger pinch-zoom gestures. *Default = `false`* */
+  /** Allow zooming with a two-finger pinch, on a touch screen or trackpad, or with Ctrl+wheel. *Default = `false`* */
   allowPinchZoom?: MaybeAccessor<boolean>;
 };
 
@@ -273,6 +273,9 @@ export const createPreventScroll = (props: CreatePreventScrollProps = {}): void 
       if (!active || !enabled) return;
 
       const maybePreventWheel = (event: WheelEvent) => {
+        // Ctrl+wheel zooms the page, and browsers report a trackpad pinch the same way.
+        if (allowPinchZoom && event.ctrlKey) return;
+
         const target = event.target as HTMLElement;
         const delta: [number, number] = [event.deltaX, event.deltaY];
         const axis: Axis = Math.abs(delta[0]) > Math.abs(delta[1]) ? "x" : "y";
