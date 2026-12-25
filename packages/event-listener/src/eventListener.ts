@@ -2,6 +2,7 @@ import {
   type Many,
   type MaybeAccessor,
   access,
+  arrayEquals,
   asArray,
   INTERNAL_OPTIONS,
   tryOnCleanup,
@@ -63,9 +64,6 @@ export function makeEventListener(
   return tryOnCleanup(target?.removeEventListener?.bind(target, type, handler, options));
 }
 
-const isSame = <T>(a: readonly T[], b: readonly T[]): boolean =>
-  a.length === b.length && a.every((x, i) => x === b[i]);
-
 /**
  * Creates a reactive event listener, that will be automatically disposed on cleanup,
  * and can take reactive arguments to attach listeners to new targets once changed.
@@ -122,7 +120,7 @@ export function createEventListener(
 
   const compute = (): State => ({
     els: getEls(),
-    types: asArray(access(type)),
+    types: [...asArray(access(type))],
   });
 
   const apply = ({ els, types }: State) => {
@@ -161,8 +159,8 @@ export function createEventListener(
       const keep =
         onlyTrack &&
         attached &&
-        isSame(attached.els, state.els) &&
-        isSame(attached.types, state.types);
+        arrayEquals(attached.els, state.els) &&
+        arrayEquals(attached.types, state.types);
       onlyTrack = false;
       if (!keep) {
         detach?.();
@@ -172,7 +170,7 @@ export function createEventListener(
       // A plain ref can also change after mount, e.g. inside a <Show> that opens later.
       let changed = true;
       try {
-        changed = !isSame(untrack(getEls), state.els);
+        changed = !arrayEquals(untrack(getEls), state.els);
       } catch {
         // An async signal behind the ref isn't ready. The tracked re-run waits for it.
       }
