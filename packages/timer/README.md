@@ -257,7 +257,7 @@ setDelay(500);
 
 ### makePausableTimer
 
-A one-shot timeout that tracks the time REMAINING. Pausing and resuming continues the countdown instead of restarting the full delay (which is what toggling a `createTimer` delay to `false` and back does). It uses `performance.now()` for the arithmetic and does nothing until `start()` is called. `stop()` (alias `clear()`) is the manual cleanup. On the server every control is a no-op.
+A one-shot timeout that tracks the time REMAINING. Pausing and resuming continues the countdown instead of restarting the full delay. It uses `performance.now()` for the arithmetic and does nothing until `start()` is called. `stop()` (alias `clear()`) is the manual cleanup. On the server every control is a no-op.
 
 ```ts
 // Type
