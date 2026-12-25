@@ -389,4 +389,119 @@ describe("virtual list DOM move / re-attach and scroll clamping (#1229)", () => 
     // Disposed owner should no longer react to mutations.
     expect(virtual().firstIndex).toBe(199);
   });
+
+  test("scrollToIndex on a detached scroller arms reconnect observer and resyncs upon attachment", async () => {
+    type ROCallback = (entries: any[]) => void;
+    let roCallback: ROCallback | undefined;
+    let roCount = 0;
+    let roDisconnected = false;
+    class MockRO {
+      constructor(cb: ROCallback) {
+        roCount++;
+        roCallback = cb;
+      }
+      observe() {}
+      unobserve() {}
+      disconnect() {
+        roDisconnected = true;
+      }
+    }
+    vi.stubGlobal("ResizeObserver", MockRO);
+
+    const app = document.createElement("div");
+    const host = document.createElement("div");
+    const scroller = document.createElement("div");
+    host.append(scroller);
+    document.body.append(app);
+
+    let virtual!: ReturnType<typeof createVirtualList<number[]>>[0];
+    let helpers!: ReturnType<typeof createVirtualList<number[]>>[2];
+    const dispose = createRoot(d => {
+      [virtual, , helpers] = createVirtualList({
+        items: makeItems(1000),
+        rootHeight: 300,
+        rowHeight: 30,
+      });
+      return d;
+    });
+
+    // Detached element: scrollToIndex sets offset to 6000 and arms the reconnect observer once.
+    helpers.scrollToIndex(200, scroller);
+    helpers.scrollToIndex(200, scroller);
+    flush();
+    expect(virtual().firstIndex).toBe(199);
+    expect(roCount).toBe(1);
+
+    // Attach to DOM where browser keeps scrollTop at 0 (no scroll event fired).
+    scroller.scrollTop = 0;
+    app.append(host);
+    roCallback!([{ target: scroller, borderBoxSize: [{ blockSize: 300 }], contentRect: {} }]);
+    flush();
+
+    expect(roDisconnected).toBe(true);
+    expect(virtual().firstIndex).toBe(0);
+    expect(virtual().viewerTop).toBe(0);
+
+    // Subsequent moves under `app` are also watched.
+    helpers.scrollToIndex(200, scroller);
+    flush();
+    expect(virtual().firstIndex).toBe(199);
+    scroller.scrollTop = 0;
+    app.append(host);
+    await flushMicrotasks();
+    expect(virtual().firstIndex).toBe(0);
+
+    dispose();
+  });
+
+  test("shrinking and regrowing the list syncs stored offset to the browser's clamped scrollTop", () => {
+    const callbacks: FrameRequestCallback[] = [];
+    vi.stubGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => {
+      callbacks.push(cb);
+      return callbacks.length;
+    });
+    vi.stubGlobal("cancelAnimationFrame", () => {});
+
+    const host = document.createElement("div");
+    const scroller = document.createElement("div");
+    scroller.getBoundingClientRect = () => ({ height: 300 }) as DOMRect;
+    host.append(scroller);
+    document.body.append(host);
+
+    const [count, setCount] = createSignal(1000);
+    const items = () => makeItems(count());
+    let virtual!: ReturnType<typeof createVirtualList<number[]>>[0];
+    let onScroll!: ReturnType<typeof createVirtualList<number[]>>[1];
+    const dispose = createRoot(d => {
+      [virtual, onScroll] = createVirtualList({
+        items,
+        rootHeight: 300,
+        rowHeight: 30,
+      });
+      return d;
+    });
+
+    scroller.scrollTop = 6000;
+    onScroll(scrollEvent(scroller));
+    flush();
+    expect(virtual().firstIndex).toBe(199);
+
+    // Browser clamps scrollTop to 1200 after shrink without firing `scroll`.
+    setCount(50);
+    flush();
+    expect(virtual().firstIndex).toBe(39);
+
+    scroller.scrollTop = 1200;
+    expect(callbacks.length).toBeGreaterThan(0);
+    callbacks.at(-1)!(16);
+    flush();
+
+    // Growing back should remain at 1200 (row 39), not jump back to stale 6000.
+    setCount(1000);
+    flush();
+    expect(virtual().firstIndex).toBe(39);
+    expect(virtual().viewerTop).toBe(1170);
+
+    dispose();
+  });
 });

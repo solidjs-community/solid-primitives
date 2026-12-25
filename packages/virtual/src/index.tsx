@@ -370,7 +370,18 @@ export function createVirtualList<T extends readonly any[]>({
       stopReconnectObserver();
       watchAncestors(el);
     }
+    if (!el.isConnected && !reconnectObserver) watchReconnect(el);
   };
+
+  if (!isServer) {
+    createEffect(
+      () => getItems().length,
+      () => {
+        if (scroller) scheduleSyncCheck();
+      },
+      { defer: true, transparent: true },
+    );
+  }
 
   onCleanup(() => {
     disposed = true;
