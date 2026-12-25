@@ -63,6 +63,26 @@ describe("createInputMask", () => {
     input.remove();
   });
 
+  it("skips several wrongful characters in the middle of the input", () => {
+    const input = document.createElement("input");
+    const mask = createInputMask("9999-99-99");
+    input.addEventListener("input", mask as EventListener);
+    document.body.appendChild(input);
+
+    input.value = "2026 / 12 / 26";
+    dispatchInputEvent(input);
+    expect(input.value).toBe("2026-12-26");
+    expect(input.selectionStart).toBe(10);
+    input.value = "20ab26";
+    input.setSelectionRange(4, 4);
+    dispatchInputEvent(input);
+    expect(input.value).toBe("2026");
+    expect(input.selectionStart).toBe(2);
+    expect(input.selectionEnd).toBe(2);
+
+    input.remove();
+  });
+
   it("works with regex mask", () => {
     const input = document.createElement("input");
     const mask = createInputMask([
