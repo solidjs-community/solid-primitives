@@ -9,21 +9,24 @@ overrides:
   # 2.0.x so the site (and solidbase) share a single copy of each, and no pre-release is installed.
   '@solidjs/meta': 2.0.0
   '@solidjs/router': 2.0.1
-  # @vercel/og 1.0.2+ bundles harfbuzzjs with a `require("fs")` shim and a missing hb.wasm, so its
-  # node entry crashes on import under plain Node ESM (it only works when Next.js bundles it).
-  # 1.0.1 is the last release that loads. Used by the site's OG image server functions.
-  '@solidjs/ogp>@vercel/og': 1.0.1
-  # Dev-tooling advisories fixed by a minor/patch release (lodash, postcss-selector-parser).
+  # Dev-tooling advisories fixed by a minor/patch release (lodash, postcss-selector-parser,
+  # cross-spawn, terser, ws, semver, @vercel/og -> satori).
   lodash@<4.18.0: ^4.18.0
   postcss-selector-parser@<6.1.5: ^6.1.5
+  cross-spawn@<7.1.1: ^7.1.1
+  terser@<5.51.3: ^5.51.3
+  ws@<8.23.0: ^8.23.0
+  semver@<6.3.2: ^6.3.2
+  'semver@>=7.0.0 <7.8.6': ^7.8.6
+  # @vercel/og 1.4.0 replaced harfbuzzjs with layout.wasm (loads cleanly under plain Node ESM)
+  # and ships satori 0.67.0 (fixing GHSA-wx4j-mvgx-mqwp).
+  '@vercel/og@<1.4.0': ^1.4.0
   # Advisories that are only fixed on a newer line than the parent asks for (markdown frontmatter in
-  # solidbase, graphql-codegen). Remove once the parents release with them.
-  #
-  # Not overridden on purpose: satori and fflate. @vercel/og bundles its own copies into dist, so a
-  # lockfile override would not change the code that runs. 1.0.3 (patched satori) still crashes under
-  # plain Node ESM like 1.0.2 (harfbuzzjs `require("fs")`), so we stay on 1.0.1 until that is fixed.
+  # solidbase, graphql-codegen, solid babel-plugin / rehype-raw). Remove once the parents release with them.
   toml@<5.0.1: ^5.0.1
   '@graphql-tools/utils@<12.0.2': ^12.0.2
+  'minimatch@>=7.4.0 <11.0.8': ^11.0.8
+  'parse5@>=7.0.0 <8.1.1': ^8.1.1
   # `geist` is only used for its font files, but lists `next` as a peer and `auto-install-peers`
   # would install the whole Next.js tree (and its pinned postcss) for it.
   geist>next: '-'
