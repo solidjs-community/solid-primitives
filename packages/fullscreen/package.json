@@ -18,7 +18,7 @@
       "fullscreen"
     ],
     "category": "Browser APIs",
-    "gzip": 710
+    "gzip": 711
   },
   "files": [
     "dist"
