@@ -158,6 +158,9 @@ let ref;
 createEventListener(() => ref, "mousemove", e => {});
 <div ref={ref} />;
 
+// the function runs several times on mount and on every update, so keep it cheap and free of
+// side effects – create e.g. an EventSource outside of it
+
 // it can also be used with any HTML Element if you can get a reference to it
 createEventListener(
   document.getElementById("myButton"),
