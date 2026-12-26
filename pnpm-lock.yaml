@@ -600,6 +600,13 @@ importers:
         version: 2.0.6
 
   packages/devices:
+    dependencies:
+      '@solid-primitives/lifecycle':
+        specifier: workspace:^
+        version: link:../lifecycle
+      '@solid-primitives/rootless':
+        specifier: workspace:^
+        version: link:../rootless
     devDependencies:
       '@solidjs/web':
         specifier: 'catalog:'

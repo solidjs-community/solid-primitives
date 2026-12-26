@@ -110,7 +110,8 @@ describe("devices hydration value invariant (staged stream)", () => {
         },
         import.meta.dirname,
       );
-      await expectInvariant(report, { server: "0", live: "3" });
+      if (setupRead) pinSetupRead(report, "3");
+      else await expectInvariant(report, { server: "0", live: "3" });
     });
   }
 
