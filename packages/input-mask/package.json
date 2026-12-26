@@ -21,7 +21,7 @@
       "createMaskPattern"
     ],
     "category": "Inputs",
-    "gzip": 694
+    "gzip": 690
   },
   "sideEffects": false,
   "type": "module",
