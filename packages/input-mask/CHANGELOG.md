@@ -1,5 +1,11 @@
 # @solid-primitives/input-mask
 
+## 1.0.2
+
+### Patch Changes
+
+- 8c8bb7f: Fix array and string masks when two or more invalid characters sit before a valid one: the position was moved back, so `"999-999-9999"` turned a pasted `"(555) 123-4567"` into `"555-12-3456"` instead of `"555-123-4567"`.
+
 ## 1.0.1
 
 ### Patch Changes
