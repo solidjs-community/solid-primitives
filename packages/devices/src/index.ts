@@ -1,16 +1,19 @@
 import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
+import { createSingletonRoot } from "@solid-primitives/rootless";
 
 /**
- * Creates a list of all media devices
+ * Accessor that gets the list of all media devices.
  *
  * @returns () => MediaDeviceInfo[]
  *
  * If the permissions to use the media devices are not granted, you'll get a single device of that kind with empty ids and label to show that devices are available at all.
  *
  * If the array does not contain a device of a certain kind, you cannot get permissions, as requesting permissions requires requesting a stream on any device of the kind.
+ *
+ * Due to media device event listeners not firing until permissions are granted, you should request permissions before mounting / accessing this signal.
  */
-export const createDevices = (): Accessor<MediaDeviceInfo[]> => {
+export const createDevices: () => Accessor<MediaDeviceInfo[]> = createSingletonRoot(() => {
   if (isServer) {
     return () => [] as MediaDeviceInfo[];
   }
@@ -22,7 +25,7 @@ export const createDevices = (): Accessor<MediaDeviceInfo[]> => {
   navigator.mediaDevices.addEventListener("devicechange", enumerate);
   onCleanup(() => navigator.mediaDevices.removeEventListener("devicechange", enumerate));
   return devices;
-};
+});
 
 // Client-only filter memos (the server returns before creating them), so they are `transparent`
 // and take no hydration id (#1181).

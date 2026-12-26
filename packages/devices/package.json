@@ -57,6 +57,9 @@
     "primitives"
   ],
   "browser": {},
+  "dependencies": {
+    "@solid-primitives/rootless": "workspace:^"
+  },
   "peerDependencies": {
     "@solidjs/web": "catalog:peer",
     "solid-js": "catalog:peer"
