@@ -18,6 +18,11 @@ const cases: [string, string, string?][] = [
     `createEventListener(() => undefined, "click", () => {});`,
   ],
   [
+    "createEventListener with a plain ref",
+    `let el!: HTMLButtonElement; createEventListener(() => el, "click", () => {});`,
+    `<button ref={el}>b</button>`,
+  ],
+  [
     "createEventListener with a plain target",
     `createEventListener(typeof document === "undefined" ? undefined : document, "click", () => {});`,
   ],

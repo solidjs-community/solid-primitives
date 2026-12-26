@@ -42,6 +42,7 @@ class MockWebSocket extends EventTarget {
     );
   }
   close() {
+    if (this.readyState > 1) return;
     this.readyState = 2;
     setTimeout(
       function (this: MockWebSocket) {

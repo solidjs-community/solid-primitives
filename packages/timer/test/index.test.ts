@@ -185,6 +185,276 @@ describe("createTimer", () => {
 
     dispose();
   });
+
+  test("accessor delay: elapsed time carries forward over several pauses", () => {
+    let count = 0;
+    const [delay, setDelay] = createSignal<number | false>(1000);
+    const set = (value: number | false) => (setDelay(value), flush());
+
+    const dispose = createRoot(dispose => {
+      createTimer(() => count++, delay, setTimeout);
+      return dispose;
+    });
+    flush();
+
+    for (let i = 0; i < 2; i++) {
+      vi.advanceTimersByTime(400);
+      set(false);
+      vi.advanceTimersByTime(5000);
+      set(1000);
+    }
+
+    vi.advanceTimersByTime(190);
+    expect(count).toBe(0);
+    vi.advanceTimersByTime(20);
+    expect(count).toBe(1);
+    vi.advanceTimersByTime(5000);
+    expect(count).toBe(1);
+
+    dispose();
+  });
+
+  test("accessor delay: an interval ticks when its accessor runs again several times per period", () => {
+    let count = 0;
+    const [value, setValue] = createSignal(0);
+
+    const dispose = createRoot(dispose => {
+      createTimer(
+        () => count++,
+        () => (value(), 500),
+        setInterval,
+      );
+      return dispose;
+    });
+    flush();
+
+    for (let i = 1; i <= 15; i++) {
+      vi.advanceTimersByTime(200);
+      setValue(i);
+      flush();
+    }
+    expect(count).toBe(6);
+
+    dispose();
+  });
+
+  test("accessor delay: an interval carries elapsed time forward after a tick", () => {
+    let count = 0;
+    const [delay, setDelay] = createSignal<number | false>(1000);
+    const set = (value: number | false) => (setDelay(value), flush());
+
+    const dispose = createRoot(dispose => {
+      createTimer(() => count++, delay, setInterval);
+      return dispose;
+    });
+    flush();
+
+    vi.advanceTimersByTime(500);
+    set(false);
+    set(1000);
+    vi.advanceTimersByTime(500);
+    expect(count).toBe(1);
+
+    vi.advanceTimersByTime(900);
+    set(false);
+    set(1000);
+    vi.advanceTimersByTime(90);
+    expect(count).toBe(1);
+    vi.advanceTimersByTime(20);
+    expect(count).toBe(2);
+    vi.advanceTimersByTime(1000);
+    expect(count).toBe(3);
+
+    dispose();
+  });
+
+  test("accessor delay: disposing in the handler stops an interval that was paused", () => {
+    let count = 0;
+    const [delay, setDelay] = createSignal<number | false>(1000);
+    const set = (value: number | false) => (setDelay(value), flush());
+
+    createRoot(dispose => {
+      createTimer(() => ++count === 2 && dispose(), delay, setInterval);
+    });
+    flush();
+
+    for (let i = 0; i < 2; i++) {
+      vi.advanceTimersByTime(500);
+      set(false);
+      set(1000);
+      vi.advanceTimersByTime(500);
+    }
+    expect(count).toBe(2);
+    vi.advanceTimersByTime(5000);
+    expect(count).toBe(2);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("accessor delay: a change flushed in the handler starts a new period", () => {
+    for (const timer of [setTimeout, setInterval]) {
+      let count = 0;
+      const [delay, setDelay] = createSignal(1000);
+
+      const dispose = createRoot(dispose => {
+        createTimer(
+          () => {
+            count++;
+            setDelay(d => d / 2);
+            flush();
+          },
+          delay,
+          timer,
+        );
+        return dispose;
+      });
+      flush();
+
+      vi.advanceTimersByTime(600);
+      setDelay(500);
+      flush();
+      vi.advanceTimersByTime(199);
+      expect(count).toBe(0);
+      vi.advanceTimersByTime(1);
+      expect(count).toBe(1);
+      vi.advanceTimersByTime(249);
+      expect(count).toBe(1);
+      vi.advanceTimersByTime(1);
+      expect(count).toBe(timer === setTimeout ? 1 : 2);
+
+      dispose();
+    }
+  });
+
+  test("accessor delay: an interval that was paused keeps running after the handler throws", () => {
+    let count = 0;
+    const [delay, setDelay] = createSignal<number | false>(1000);
+
+    const dispose = createRoot(dispose => {
+      createTimer(
+        () => {
+          if (++count === 1) throw new Error("handler");
+        },
+        delay,
+        setInterval,
+      );
+      return dispose;
+    });
+    flush();
+
+    vi.advanceTimersByTime(500);
+    setDelay(false);
+    flush();
+    setDelay(1000);
+    flush();
+    expect(() => vi.advanceTimersByTime(500)).toThrow("handler");
+    vi.advanceTimersByTime(1000);
+    expect(count).toBe(2);
+
+    dispose();
+  });
+
+  test("accessor delay: disposing in an overdue handler stops an interval", () => {
+    for (const paused of [false, true]) {
+      let count = 0;
+      const last = paused ? 2 : 1;
+      const [delay, setDelay] = createSignal<number | false>(1000);
+      const set = (value: number | false) => (setDelay(value), flush());
+
+      createRoot(dispose => {
+        createTimer(() => ++count === last && dispose(), delay, setInterval);
+      });
+      flush();
+
+      if (paused) {
+        vi.advanceTimersByTime(500);
+        set(false);
+        set(1000);
+        vi.advanceTimersByTime(500);
+      }
+
+      // the delay changes after the deadline, but before the interval could tick
+      vi.advanceTimersByTime(900);
+      const spy = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 200);
+      set(2000);
+      spy.mockRestore();
+      expect(count).toBe(last);
+      expect(vi.getTimerCount()).toBe(0);
+    }
+  });
+
+  test("accessor delay: an interval keeps running after an overdue handler throws", () => {
+    let count = 0;
+    const seen: number[] = [];
+    const [delay, setDelay] = createSignal(1000);
+
+    const dispose = createRoot(dispose => {
+      createEffect(delay, value => {
+        seen.push(value);
+      });
+      createTimer(
+        () => {
+          if (++count === 1) throw new Error("handler");
+        },
+        delay,
+        setInterval,
+      );
+      return dispose;
+    });
+    flush();
+
+    vi.advanceTimersByTime(900);
+    const spy = vi.spyOn(performance, "now").mockReturnValue(performance.now() + 200);
+    setDelay(2000);
+    flush();
+    spy.mockRestore();
+    expect(count).toBe(1);
+    expect(() => vi.advanceTimersByTime(1)).toThrow("handler");
+    vi.advanceTimersByTime(2000);
+    expect(count).toBe(2);
+
+    // the error did not halt other effects
+    setDelay(3000);
+    flush();
+    expect(seen).toEqual([1000, 2000, 3000]);
+
+    dispose();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  test("accessor delay: a slow handler that changes the delay and throws starts a new period", () => {
+    let count = 0;
+    let spent = 0;
+    const now = performance.now.bind(performance);
+    const spy = vi.spyOn(performance, "now").mockImplementation(() => now() + spent);
+    const [delay, setDelay] = createSignal(1000);
+
+    const dispose = createRoot(dispose => {
+      createTimer(
+        () => {
+          // the handler takes longer than the delay
+          spent += 1500;
+          // stops at five, so that repeated calls fail the test instead of blocking it
+          if (++count < 5) setDelay(1000 + count);
+          throw new Error("handler");
+        },
+        delay,
+        setInterval,
+      );
+      return dispose;
+    });
+    flush();
+
+    expect(() => vi.advanceTimersByTime(1000)).toThrow("handler");
+    flush();
+    spy.mockRestore();
+    expect(count).toBe(1);
+    vi.advanceTimersByTime(1000);
+    expect(count).toBe(1);
+    expect(() => vi.advanceTimersByTime(1)).toThrow("handler");
+    expect(count).toBe(2);
+
+    dispose();
+  });
 });
 
 // createTimeoutLoop

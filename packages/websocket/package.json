@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/websocket",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Primitive to create a web socket connection",
   "author": "David Di Biase <dave@solidjs.com>",
   "contributors": [
@@ -28,7 +28,7 @@
       "createWSStore"
     ],
     "category": "Network",
-    "gzip": 1094
+    "gzip": 1348
   },
   "private": false,
   "type": "module",

@@ -195,6 +195,34 @@ describe("createPreventScroll", () => {
       dispose();
     }));
 
+  it("lets Ctrl+wheel zoom the page only with allowPinchZoom", () =>
+    createRoot(dispose => {
+      const [allowPinchZoom, setAllowPinchZoom] = createSignal(false, { ownedWrite: true });
+      createPreventScroll({ allowPinchZoom });
+      flush();
+
+      const isBlocked = (init: WheelEventInit) => {
+        const event = new WheelEvent("wheel", {
+          bubbles: true,
+          cancelable: true,
+          deltaY: 100,
+          ...init,
+        });
+        document.body.dispatchEvent(event);
+        return event.defaultPrevented;
+      };
+
+      expect(isBlocked({ ctrlKey: true })).toBe(true);
+
+      setAllowPinchZoom(true);
+      flush();
+
+      expect(isBlocked({ ctrlKey: true })).toBe(false);
+      expect(isBlocked({})).toBe(true);
+
+      dispose();
+    }));
+
   it("accepts a signal ref as element — wrapper updates reactively", () =>
     createRoot(dispose => {
       const container = document.createElement("div");

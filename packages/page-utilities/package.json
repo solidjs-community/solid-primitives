@@ -23,7 +23,7 @@
       "createPageLeaveBlocker"
     ],
     "category": "Display & Media",
-    "gzip": 950
+    "gzip": 953
   },
   "files": [
     "dist"

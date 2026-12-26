@@ -101,6 +101,8 @@ export function mapRange<T>(
 
     // previous range was empty
     if (!items.length) {
+      // a memo reading the range only updates when it gets a new array
+      items = [];
       for (; n < to; i++, n += step) mapper(i, n, items, disposers);
       return items;
     }
