@@ -33,7 +33,8 @@ export function getSearchParamsRecord(
   const record: Record<string, string | string[]> = {};
   instance.forEach((value, name) => {
     const prev = record[name];
-    if (!prev) record[name] = value;
+    // Empty string is a real value (`?foo=`), so only a missing key starts a new entry.
+    if (prev === undefined) record[name] = value;
     else if (typeof prev === "string") record[name] = [prev, value];
     else prev.push(value);
   });
