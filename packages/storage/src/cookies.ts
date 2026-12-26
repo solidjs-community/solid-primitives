@@ -89,13 +89,14 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
           const requestCookies = (options?.getRequestHeaders?.() || getRequestHeaders()).get(
             "Cookie",
           );
-          const responseCookies = (options?.getResponseHeaders?.() || getResponseHeaders()).get(
-            "Set-Cookie",
-          );
+          const responseCookies = (
+            options?.getResponseHeaders?.() || getResponseHeaders()
+          ).getSetCookie();
           const cookies: Record<string, string> = {};
           const addCookie = (_: string, key: string, val: string) => (cookies[key] = val);
-          requestCookies?.replace(/(?:^|;)([^=]+)=([^;]+)/g, addCookie);
-          responseCookies?.replace(/(?:^|, )([^=]+)=([^;]+)/g, addCookie);
+          requestCookies?.replace(/(?:^|;\s*)([^=]+)=([^;]+)/g, addCookie);
+          // only the first pair of each Set-Cookie header, the rest are attributes
+          responseCookies.forEach(cookie => cookie.replace(/^([^=]+)=([^;]+)/, addCookie));
           return Object.entries(cookies)
             .map(keyval => keyval.join("="))
             .join("; ");
@@ -103,15 +104,16 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
       : () => document.cookie,
     _write: isServer
       ? (key: string, value: string, options?: CookieOptions) => {
-          const responseHeaders = getResponseHeaders();
-          const currentCookies =
-            responseHeaders
-              .get("Set-Cookie")
-              ?.split(", ")
-              .filter(cookie => cookie && !cookie.startsWith(`${key}=`)) ?? [];
-          responseHeaders.set(
-            "Set-Cookie",
-            [...currentCookies, `${key}=${value}${serializeCookieOptions(options)}`].join(", "),
+          const responseHeaders = options?.getResponseHeaders?.() || getResponseHeaders();
+          const newCookie = `${key}=${value}${serializeCookieOptions(options)}`;
+          // throws on an invalid value before any header is removed
+          new Headers().append("Set-Cookie", newCookie);
+          const otherCookies = responseHeaders
+            .getSetCookie()
+            .filter(cookie => !cookie.startsWith(`${key}=`));
+          responseHeaders.delete("Set-Cookie");
+          [...otherCookies, newCookie].forEach(cookie =>
+            responseHeaders.append("Set-Cookie", cookie),
           );
         }
       : (key: string, value: string, options?: CookieOptions) => {
