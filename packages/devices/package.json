@@ -58,7 +58,6 @@
   ],
   "browser": {},
   "dependencies": {
-    "@solid-primitives/lifecycle": "workspace:^",
     "@solid-primitives/rootless": "workspace:^"
   },
   "peerDependencies": {
