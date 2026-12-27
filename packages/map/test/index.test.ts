@@ -331,6 +331,66 @@ describe("ReactiveMap", () => {
     dispose();
   });
 
+  test(".values() reacts to inserting a new key with value undefined without triggering get()", () => {
+    const map = new ReactiveMap<string, unknown>();
+    const valuesSeen: unknown[][] = [];
+    const getSeen = vi.fn();
+    const fnValue = () => "fn";
+
+    const dispose = createRoot(dispose => {
+      createEffect(
+        () => [...map.values()],
+        values => {
+          valuesSeen.push(values);
+        },
+      );
+      createEffect(
+        () => map.get("a"),
+        value => {
+          getSeen(value);
+        },
+      );
+      return dispose;
+    });
+    flush();
+
+    expect(valuesSeen).toEqual([[]]);
+    expect(getSeen).toHaveBeenCalledTimes(1);
+    expect(getSeen).toHaveBeenLastCalledWith(undefined);
+
+    // Inserting a new key with undefined changes values() without changing get("a")
+    map.set("a", undefined);
+    flush();
+    expect(valuesSeen).toEqual([[], [undefined]]);
+    expect(getSeen).toHaveBeenCalledTimes(1);
+
+    // Re-setting the existing key to undefined remains a no-op
+    map.set("a", undefined);
+    flush();
+    expect(valuesSeen).toHaveLength(2);
+    expect(getSeen).toHaveBeenCalledTimes(1);
+
+    // Deleting the undefined-valued key notifies values() without triggering get("a")
+    map.delete("a");
+    flush();
+    expect(valuesSeen).toEqual([[], [undefined], []]);
+    expect(getSeen).toHaveBeenCalledTimes(1);
+
+    // Other falsy and function values remain unaffected
+    for (const [key, val] of [
+      ["n", null],
+      ["z", 0],
+      ["e", ""],
+      ["f", fnValue],
+    ] as const) {
+      map.set(key, val);
+    }
+    flush();
+    expect(valuesSeen.at(-1)).toEqual([null, 0, "", fnValue]);
+
+    dispose();
+  });
+
   test(".entries() is reactive", () => {
     const map = new ReactiveMap([
       [1, "a"],
