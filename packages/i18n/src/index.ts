@@ -182,10 +182,14 @@ export type TemplateResolver<O = string> = <T extends string>(
  * ```
  */
 export const resolveTemplate: TemplateResolver = (string: string, args?: BaseTemplateArgs) => {
-  if (args)
-    for (const [key, value] of Object.entries(args))
-      string = string.replace(new RegExp(`{{\\s*${key}\\s*}}`, "g"), value as string);
-  return string;
+  if (!args) return string;
+  return string.replace(/\{\{([^{}]*)\}\}/g, (match, rawKey: string) => {
+    const key = rawKey.trim();
+    if (!hasOwn.call(args, key)) return match;
+    const value = args[key];
+    // Call functions, so that a signal accessor can be passed as a value.
+    return String(typeof value === "function" ? value() : value);
+  });
 };
 
 /**
