@@ -88,6 +88,21 @@ describe("template", () => {
     expect(i18n.resolveTemplate("{{ [a }}", { "[a": "X" })).toBe("X");
     expect(i18n.resolveTemplate("{{ toString }}", {})).toBe("{{ toString }}");
   });
+
+  test("calls accessor values and stays reactive", () => {
+    const [name, setName] = createSignal("John");
+    const [message, dispose] = createRoot(dispose => [
+      createMemo(() => i18n.resolveTemplate("hello {{ name }}!", { name })),
+      dispose,
+    ]);
+    flush();
+    expect(message()).toBe("hello John!");
+
+    setName("$&");
+    flush();
+    expect(message()).toBe("hello $&!");
+    dispose();
+  });
 });
 
 describe("translator", () => {

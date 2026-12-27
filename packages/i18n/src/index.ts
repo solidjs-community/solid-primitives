@@ -185,7 +185,10 @@ export const resolveTemplate: TemplateResolver = (string: string, args?: BaseTem
   if (!args) return string;
   return string.replace(/\{\{([^{}]*)\}\}/g, (match, rawKey: string) => {
     const key = rawKey.trim();
-    return hasOwn.call(args, key) ? String(args[key]) : match;
+    if (!hasOwn.call(args, key)) return match;
+    const value = args[key];
+    // Call functions, so that a signal accessor can be passed as a value.
+    return String(typeof value === "function" ? value() : value);
   });
 };
 
