@@ -4,7 +4,7 @@
 
 # @solid-primitives/virtual
 
-[![size](https://img.shields.io/badge/size-1.76_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/virtual)
+[![size](https://img.shields.io/badge/size-2.36_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/virtual)
 [![version](https://img.shields.io/npm/v/@solid-primitives/virtual?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/virtual)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-0.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -138,10 +138,13 @@ const [virtual, onScroll, helpers] = createVirtualList({
 });
 virtual().offsets; // offset of each row in visibleItems, in the same order
 helpers.getRowOffset(25); // offset of any row; getRowOffset(items.length) is the total height
-helpers.scrollToIndex(25); // scrolls the container seen by onScroll (or pass one explicitly)
+helpers.scrollToIndex(25, container); // scrolls the container (or the last one seen by onScroll)
+helpers.syncScroll(container); // re-reads scrollTop from the container
 ```
 
 A function must declare its `index` parameter. A zero-parameter function is read as an accessor of a fixed height, as before.
+
+Scroll position re-syncs automatically when the scroll container (or an ancestor) is moved or re-attached in the DOM, and the visible window clamps to the list bounds when items shrink. `helpers.syncScroll(container?)` lets you re-read `scrollTop` on demand (for example, after revealing a previously hidden container). Calling `helpers.syncScroll()` without an argument uses the container previously registered via `onScroll`, `scrollToIndex`, or `syncScroll(container)`, and is a no-op until a container is known.
 
 ### Measured row heights
 

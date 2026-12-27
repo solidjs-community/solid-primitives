@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/timer",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "description": "Primitives to manage timeout and interval",
   "author": "David Di Biase <dave@solidjs.com>",
   "contributors": [
@@ -29,7 +29,7 @@
       "createPausableTimer"
     ],
     "category": "Browser APIs",
-    "gzip": 1356
+    "gzip": 1387
   },
   "private": false,
   "sideEffects": false,

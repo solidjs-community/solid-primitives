@@ -1,5 +1,11 @@
 # @solid-primitives/url
 
+## 0.2.2
+
+### Patch Changes
+
+- 0c1772b: getSearchParamsRecord: keep an empty value when the same name repeats. `?foo=&foo=bar` used to become `{ foo: "bar" }` because an empty first value was treated as missing.
+
 ## 0.2.1
 
 ### Patch Changes

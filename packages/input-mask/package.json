@@ -1,6 +1,6 @@
 {
   "name": "@solid-primitives/input-mask",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "input masking event primitive.",
   "author": "Alex Lohr <alex.lohr@logmein.com>",
   "contributors": [],
@@ -21,7 +21,7 @@
       "createMaskPattern"
     ],
     "category": "Inputs",
-    "gzip": 694
+    "gzip": 690
   },
   "sideEffects": false,
   "type": "module",

@@ -1,5 +1,5 @@
 import { expect, describe, it } from "vitest";
-import { createRoot, createSignal, flush, onCleanup } from "solid-js";
+import { createMemo, createRoot, createSignal, flush, onCleanup } from "solid-js";
 import { indexRange } from "../src/index.js";
 
 describe("indexRange", () => {
@@ -189,6 +189,53 @@ describe("indexRange", () => {
     setTo(2);
     flush();
     expect(mapped()).toEqual([0, 1]);
+
+    dispose();
+  });
+
+  it("updates a memo when the number of items changes", () => {
+    const [to, setTo] = createSignal(3);
+    const [text, dispose] = createRoot(dispose => {
+      const mapped = createMemo(
+        indexRange(
+          () => 0,
+          to,
+          () => 1,
+          n => n(),
+        ),
+      );
+      return [createMemo(() => mapped().join()), dispose] as const;
+    });
+    const read = (n: number) => (setTo(n), flush(), text());
+
+    expect(text()).toBe("0,1,2");
+    expect(read(5)).toBe("0,1,2,3,4");
+    expect(read(2)).toBe("0,1");
+    expect(read(0)).toBe("");
+    expect(read(4)).toBe("0,1,2,3");
+
+    dispose();
+  });
+
+  it("returns the same array when only the values change", () => {
+    const [start, setStart] = createSignal(0);
+    const [mapped, dispose] = createRoot(dispose => [
+      createMemo(
+        indexRange(
+          start,
+          () => start() + 3,
+          () => 1,
+          n => n,
+        ),
+      ),
+      dispose,
+    ]);
+    const before = mapped();
+
+    setStart(5);
+    flush();
+    expect(mapped()).toBe(before);
+    expect(mapped().map(n => n())).toEqual([5, 6, 7]);
 
     dispose();
   });

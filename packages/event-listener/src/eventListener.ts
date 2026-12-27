@@ -2,10 +2,12 @@ import {
   type Many,
   type MaybeAccessor,
   access,
+  arrayEquals,
   asArray,
+  INTERNAL_OPTIONS,
   tryOnCleanup,
 } from "@solid-primitives/utils";
-import { type Accessor, createEffect, createRenderEffect, createSignal } from "solid-js";
+import { type Accessor, createEffect, createRenderEffect, createSignal, untrack } from "solid-js";
 import { isServer } from "@solidjs/web";
 import type {
   EventListenerDirectiveProps,
@@ -65,7 +67,8 @@ export function makeEventListener(
 /**
  * Creates a reactive event listener, that will be automatically disposed on cleanup,
  * and can take reactive arguments to attach listeners to new targets once changed.
- * @param target - ref to HTMLElement, EventTarget or Array thereof
+ * @param target - ref to HTMLElement, EventTarget or Array thereof. An accessor runs several times
+ * on mount and on every update, so it should be cheap and free of side effects.
  * @param type - name of the handled event
  * @param handler - event handler
  * @param options - addEventListener options
@@ -113,9 +116,11 @@ export function createEventListener(
 
   type State = { els: EventTarget[]; types: string[] };
 
+  const getEls = (): EventTarget[] => asArray(access(targets)).filter(x => !!x);
+
   const compute = (): State => ({
-    els: asArray(access(targets)).filter(x => !!x),
-    types: asArray(access(type)),
+    els: getEls(),
+    types: [...asArray(access(type))],
   });
 
   const apply = ({ els, types }: State) => {
@@ -128,11 +133,66 @@ export function createEventListener(
     return () => cleanups.forEach(c => c());
   };
 
+  // if the target prop is NOT an accessor, the event listeners can be added right away
+  if (typeof targets !== "function") {
+    createRenderEffect(compute, apply, { transparent: true });
+    return;
+  }
+
   // if the target is an accessor the listeners will be added on the first effect (after mount)
   // so that when passed a jsx ref it will be available
-  if (typeof targets === "function") createEffect(compute, apply, { transparent: true });
-  // if the target prop is NOT an accessor, the event listeners can be added right away
-  else createRenderEffect(compute, apply, { transparent: true });
+
+  // Bumped to re-run compute once a plain ref has been assigned (see below).
+  const [refreshed, refresh] = createSignal(0, INTERNAL_OPTIONS);
+  let mounted = false;
+  let onlyTrack = false;
+  let retried = false;
+  let attached: State | undefined;
+  let detach: VoidFunction | undefined;
+  tryOnCleanup(() => detach?.());
+  createEffect(
+    // compute runs during setup, before a JSX ref has been assigned.
+    () => (refreshed(), compute()),
+    state => {
+      // A re-run that only picks up signals leaves the listeners as they are. Adding them again
+      // would bring back a `once` listener that has already been called.
+      const keep =
+        onlyTrack &&
+        attached &&
+        arrayEquals(attached.els, state.els) &&
+        arrayEquals(attached.types, state.types);
+      onlyTrack = false;
+      if (!keep) {
+        detach?.();
+        attached = state;
+        detach = apply(state);
+      }
+      // A plain ref can also change after mount, e.g. inside a <Show> that opens later.
+      let changed = true;
+      try {
+        changed = !arrayEquals(untrack(getEls), state.els);
+      } catch {
+        // An async signal behind the ref isn't ready. The tracked re-run waits for it.
+      }
+      if (mounted && changed && !retried) {
+        onlyTrack = true;
+        refresh(n => n + 1);
+      }
+      retried = changed;
+    },
+    { transparent: true },
+  );
+  // Runs after mount, so a plain `let` ref is assigned by now. Re-run compute to pick it up, along
+  // with any signals the accessor didn't reach before (e.g. `() => ref && enabled()`). This is a
+  // separate effect, so the one above doesn't re-run because of its own write.
+  createEffect(
+    () => {},
+    () => {
+      mounted = onlyTrack = true;
+      refresh(n => n + 1);
+    },
+    { transparent: true },
+  );
 }
 
 // Possible targets prop shapes:

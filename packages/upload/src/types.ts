@@ -100,7 +100,7 @@ export interface FileUploader {
   status: Accessor<UploadStatus>;
   /** Cancel all in-flight uploads. */
   abort: () => void;
-  /** Remove a single file entry by name; aborts all in-flight uploads. */
+  /** Remove a single file entry by name, aborting its upload if in flight; other uploads continue. */
   removeFile: (fileName: string) => void;
   /** Remove all file entries and abort all in-flight uploads. */
   clearFiles: () => void;
