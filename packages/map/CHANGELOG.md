@@ -1,5 +1,11 @@
 # @solid-primitives/map
 
+## 1.0.1
+
+### Patch Changes
+
+- 3c9f744: Notify `ReactiveMap.values()` subscribers when inserting a new key with value `undefined`.
+
 ## 1.0.0
 
 ### Major Changes
