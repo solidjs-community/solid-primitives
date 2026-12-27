@@ -1,5 +1,11 @@
 # @solid-primitives/i18n
 
+## 3.0.2
+
+### Patch Changes
+
+- 15defb7: resolveTemplate: replace placeholders in a single pass with literal values so `$` replacement patterns (`$$`, `$&`, `$'`, `` $` ``), placeholders inside values, and regex characters in keys are not misinterpreted.
+
 ## 3.0.1
 
 ### Patch Changes
