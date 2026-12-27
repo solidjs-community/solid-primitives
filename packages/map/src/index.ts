@@ -77,8 +77,9 @@ export class ReactiveMap<K, V> extends Map<K, V> {
   }
 
   /**
-   * Sets a value. Notifies key-presence subscribers only if the key is new; notifies value
-   * subscribers only if the value changed by reference. Setting the same value is a no-op.
+   * Sets a value. Notifies key-presence subscribers only if the key is new; notifies `get(key)`
+   * subscribers only if the value changed by reference, and `values()` subscribers in either case.
+   * Setting an existing key to the same value is a no-op.
    */
   override set(key: K, value: V): this {
     const hadNoKey = !super.has(key);
