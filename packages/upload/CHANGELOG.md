@@ -1,5 +1,11 @@
 # @solid-primitives/upload
 
+## 1.1.0
+
+### Minor Changes
+
+- b6f4a98: createFileUploader: `removeFile` during an upload now aborts only the removed file's request, and the other files keep uploading. It used to abort every in-flight request and leave the remaining files stuck at `"uploading"`. Removing a name that isn't in the list no longer aborts anything.
+
 ## 1.0.1
 
 ### Patch Changes
