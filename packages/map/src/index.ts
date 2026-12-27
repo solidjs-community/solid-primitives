@@ -89,8 +89,10 @@ export class ReactiveMap<K, V> extends Map<K, V> {
       this.#keyTriggers.dirty($OBJECT);
       this.#keyTriggers.dirty(key);
     }
-    if (hasChanged) {
+    if (hadNoKey || hasChanged) {
       this.#valueTriggers.dirty($OBJECT);
+    }
+    if (hasChanged) {
       this.#valueTriggers.dirty(key);
     }
 
