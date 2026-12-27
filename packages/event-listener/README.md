@@ -4,7 +4,7 @@
 
 # @solid-primitives/event-listener
 
-[![size](https://img.shields.io/badge/size-1.01_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/event-listener)
+[![size](https://img.shields.io/badge/size-1.22_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/event-listener)
 [![size](https://img.shields.io/npm/v/@solid-primitives/event-listener?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/event-listener)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-3.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -157,6 +157,9 @@ createEventListener(ref, type, e => {...});
 let ref;
 createEventListener(() => ref, "mousemove", e => {});
 <div ref={ref} />;
+
+// the function runs several times on mount and on every update, so keep it cheap and free of
+// side effects – create e.g. an EventSource outside of it
 
 // it can also be used with any HTML Element if you can get a reference to it
 createEventListener(

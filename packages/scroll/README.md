@@ -4,7 +4,7 @@
 
 # @solid-primitives/scroll
 
-[![size](https://img.shields.io/badge/size-2.71_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/scroll)
+[![size](https://img.shields.io/badge/size-2.72_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/scroll)
 [![size](https://img.shields.io/npm/v/@solid-primitives/scroll?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/scroll)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-2.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -267,7 +267,7 @@ createPreventScroll({ enabled: open });
 | `preventScrollbarShift`     | `MaybeAccessor<boolean>`                  | `true`      | Compensate for the hidden scrollbar width to avoid layout shift.      |
 | `preventScrollbarShiftMode` | `MaybeAccessor<"padding" \| "margin">`    | `"padding"` | Which CSS property to use for the scrollbar shift compensation.       |
 | `restoreScrollPosition`     | `MaybeAccessor<boolean>`                  | `true`      | Restore `<body>` scroll position via `window.scrollTo` when disabled. |
-| `allowPinchZoom`            | `MaybeAccessor<boolean>`                  | `false`     | Allow two-finger pinch-zoom gestures.                                 |
+| `allowPinchZoom`            | `MaybeAccessor<boolean>`                  | `false`     | Allow zooming with a two-finger pinch or Ctrl+wheel.                  |
 
 Multiple active instances are stacked; only the topmost one installs event listeners. Body styles are shared and only restored once all instances clean up.
 

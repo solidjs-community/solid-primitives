@@ -68,10 +68,23 @@ export const createTimer = (
   let fractionDone = 0;
   let shouldHandleFraction = false;
 
+  // An overdue handler runs inside the effect. If it disposes the owner there,
+  // the cleanup that the effect returns afterwards never runs.
+  onCleanup(() => {
+    done = true;
+  });
+
   const callHandler = () => {
-    untrack(fn);
+    // set before the handler runs, because it can change the delay, dispose the owner or throw
+    fractionDone = 0;
     prevTime = performance.now();
     done = timer === setTimeout;
+    try {
+      untrack(fn);
+    } finally {
+      // the time spent in the handler does not count, also when it throws
+      prevTime = performance.now();
+    }
   };
 
   createEffect(
@@ -95,22 +108,23 @@ export const createTimer = (
         prevTime = performance.now();
         if (fractionDone >= 1) {
           fractionDone = 0;
-          callHandler();
-        } else if (fractionDone > 0) {
-          const reconcileDelay = (1 - fractionDone) * currDelay;
-          fractionDone = 0;
-          let mainId: ReturnType<typeof timer> | undefined;
-          const reconcileId = setTimeout(() => {
-            shouldHandleFraction = false;
+          try {
             callHandler();
-            if (!done) {
-              mainId = timer(callHandler, currDelay);
-            }
+          } catch (error) {
+            // report it like any other tick does, an error in an effect halts all reactivity
+            setTimeout(() => {
+              throw error;
+            });
+          }
+        } else if (fractionDone > 0) {
+          // keep the fraction until the handler runs, the delay can change again before that
+          const reconcileDelay = (1 - fractionDone) * currDelay;
+          let id: ReturnType<typeof timer> = setTimeout(() => {
+            // start the interval before the handler, so that a cleanup in the handler clears it
+            if (timer !== setTimeout) id = timer(callHandler, currDelay);
+            callHandler();
           }, reconcileDelay);
-          return () => {
-            clearTimeout(reconcileId);
-            if (mainId !== undefined) clearInterval(mainId);
-          };
+          return () => clearInterval(id);
         }
       }
 

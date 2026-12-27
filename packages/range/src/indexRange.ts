@@ -109,6 +109,8 @@ export function indexRange<T>(
 
     // previous range was empty
     if (!oldLength) {
+      // a memo reading the range only updates when it gets a new array
+      items = [];
       for (; i < newLength; i++, n += step) mapper(i, n);
       return items;
     }
@@ -119,11 +121,12 @@ export function indexRange<T>(
     for (; i < bodyEnd; i++, n += step) setters[i]!(n);
 
     // add at the back:
+    if (newLength > oldLength) items = items.slice();
     for (; i < newLength; i++, n += step) mapper(i, n);
 
     // remove from the back:
     if (newLength < oldLength) {
-      items.splice(i);
+      items = items.slice(0, i);
       setters.splice(i);
       disposers.splice(i).forEach(f => f());
     }

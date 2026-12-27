@@ -1,5 +1,11 @@
 # @solid-primitives/event-listener
 
+## 3.0.2
+
+### Patch Changes
+
+- 5e61de2: createEventListener: attach to a plain `let` ref passed as an accessor (`createEventListener(() => ref, …)`). The accessor was only read during setup, before the ref was assigned, so the listener was never added. `createEventListenerMap` and `createEventSignal` had the same problem.
+
 ## 3.0.1
 
 ### Patch Changes
