@@ -195,7 +195,7 @@ const results = await upload(myFiles);
 | `progress`   | `Accessor<UploadProgress>`                    | Aggregate `{ loaded, total, percentage }` across all files       |
 | `status`     | `Accessor<UploadStatus>`                      | Aggregate status: `uploading > error > aborted > success > idle` |
 | `abort`      | `() => void`                                  | Cancel all in-flight uploads                                     |
-| `removeFile` | `(fileName: string) => void`                  | Remove one entry by name; aborts all in-flight uploads           |
+| `removeFile` | `(fileName: string) => void`                  | Remove one entry by name and abort its upload; others continue   |
 | `clearFiles` | `() => void`                                  | Remove all entries; aborts all in-flight uploads                 |
 
 > **Note:** `removeFile` matches by `file.name`. If a batch contains duplicate file names, only the first match is removed. Avoid batching files with duplicate names when using `removeFile`.
