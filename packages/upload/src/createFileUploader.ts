@@ -9,6 +9,8 @@ import type {
   UploadStatus,
 } from "./types.ts";
 
+type UploadJob = { file: UploadFile; controller: AbortController };
+
 /**
  * Primitive for uploading files with per-file and aggregate reactive state.
  *
@@ -47,14 +49,25 @@ function createFileUploader(send: SendFunction): FileUploader {
   }
 
   const [files, setFiles] = createStore<FileUploadEntry[]>([]);
-  let controllers: AbortController[] = [];
-  // Incremented on each upload() call or removal; lets stale async closures silently abandon their writes.
-  let generation = 0;
+  // One job per entry of `files`, in the same order. Dropping a job makes its request's later writes no-ops.
+  let jobs: UploadJob[] = [];
+
+  /** Update the entry belonging to `job`, wherever removals have moved it; no-op once it is gone. */
+  const updateEntry = (job: UploadJob, update: (entry: FileUploadEntry) => void) => {
+    const idx = jobs.indexOf(job);
+    if (idx !== -1) setFiles(s => update(s[idx]!));
+  };
+
+  const abort = () => jobs.forEach(job => job.controller.abort());
 
   const upload = async (uploadFiles: UploadFile[]): Promise<unknown[]> => {
-    controllers.forEach(c => c.abort());
-    controllers = uploadFiles.map(() => new AbortController());
-    const thisGen = ++generation;
+    abort();
+    const batch = uploadFiles.map((file): UploadJob => ({
+      file,
+      controller: new AbortController(),
+    }));
+    // Copied, because `removeFile` mutates `jobs` while `batch` is still in use below.
+    jobs = [...batch];
 
     setFiles(() =>
       uploadFiles.map(file => ({
@@ -67,38 +80,32 @@ function createFileUploader(send: SendFunction): FileUploader {
     );
 
     const settled = await Promise.allSettled(
-      uploadFiles.map((uploadFile, i) =>
+      batch.map(job =>
         new Promise<unknown>(resolve =>
           resolve(
             send(
-              uploadFile,
-              (p: UploadProgress) => {
-                if (generation === thisGen)
-                  setFiles(s => {
-                    s[i]!.progress = p;
-                  });
-              },
-              controllers[i]!.signal,
+              job.file,
+              (p: UploadProgress) =>
+                updateEntry(job, entry => {
+                  entry.progress = p;
+                }),
+              job.controller.signal,
             ),
           ),
         ).then(
           result => {
-            if (generation === thisGen) {
-              setFiles(s => {
-                s[i]!.status = "success";
-                s[i]!.response = result;
-              });
-            }
+            updateEntry(job, entry => {
+              entry.status = "success";
+              entry.response = result;
+            });
             return result;
           },
           (err: unknown) => {
-            if (generation === thisGen) {
-              setFiles(s => {
-                s[i]!.status =
-                  err instanceof DOMException && err.name === "AbortError" ? "aborted" : "error";
-                s[i]!.error = err instanceof DOMException && err.name === "AbortError" ? null : err;
-              });
-            }
+            const aborted = err instanceof DOMException && err.name === "AbortError";
+            updateEntry(job, entry => {
+              entry.status = aborted ? "aborted" : "error";
+              entry.error = aborted ? null : err;
+            });
             return undefined;
           },
         ),
@@ -108,24 +115,19 @@ function createFileUploader(send: SendFunction): FileUploader {
     return settled.map(r => (r.status === "fulfilled" ? r.value : undefined));
   };
 
-  const abort = () => controllers.forEach(c => c.abort());
-
   const removeFile = (fileName: string) => {
-    controllers.forEach(c => c.abort());
-    controllers = [];
-    generation++;
+    const idx = jobs.findIndex(job => job.file.name === fileName);
+    if (idx === -1) return;
+    const [removed] = jobs.splice(idx, 1);
     setFiles(s => {
-      const idx = s.findIndex(f => f.file.name === fileName);
-      if (idx !== -1) s.splice(idx, 1);
-      // The generation bump above drops the writes of the aborted requests, so set their status here.
-      for (const f of s) if (f.status === "uploading") f.status = "aborted";
+      s.splice(idx, 1);
     });
+    removed!.controller.abort();
   };
 
   const clearFiles = () => {
-    controllers.forEach(c => c.abort());
-    controllers = [];
-    generation++;
+    abort();
+    jobs = [];
     setFiles(() => []);
   };
 

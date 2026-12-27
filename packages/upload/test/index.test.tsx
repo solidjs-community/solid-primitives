@@ -871,52 +871,129 @@ describe("createFileUploader", () => {
     dispose();
   });
 
-  it("removeFile removes a single entry and aborts in-flight uploads", async () => {
-    const { send } = makeBlockingSend();
-    const { upload, files, removeFile, dispose } = createRoot(dispose => ({
-      ...createFileUploader(send),
+  it("removeFile aborts only the removed file and lets the others finish", async () => {
+    const { send, resolveCall, rejectCall, emitProgressCall } = makeBlockingSend();
+    const signals: AbortSignal[] = [];
+    const { upload, files, status, removeFile, dispose } = createRoot(dispose => ({
+      ...createFileUploader((file, onProgress, signal) => {
+        signals.push(signal);
+        return send(file, onProgress, signal);
+      }),
       dispose,
     }));
 
-    const uploadPromise = upload([makeUploadFile("a.png"), makeUploadFile("b.png")]).catch(
-      () => {},
-    );
-    await Promise.resolve();
+    const uploadPromise = upload(["a", "b", "c"].map(makeUploadFile));
     flush();
-    expect(files.length).toBe(2);
 
-    removeFile("a.png");
-    await uploadPromise;
+    removeFile("a");
     flush();
-    expect(files.length).toBe(1);
-    expect(files[0]!.file.name).toBe("b.png");
+    expect(signals.map(s => s.aborted)).toEqual([true, false, false]);
+    expect(files.map(f => [f.file.name, f.status])).toEqual([
+      ["b", "uploading"],
+      ["c", "uploading"],
+    ]);
+
+    // Later writes land on their own entry even though the list has shifted.
+    emitProgressCall(2, 512, 1024);
+    flush();
+    expect(files.map(f => f.progress.percentage)).toEqual([0, 50]);
+
+    const boom = new Error("failed");
+    resolveCall(1, "done-b");
+    rejectCall(2, boom);
+    expect(await uploadPromise).toEqual([undefined, "done-b", undefined]);
+    flush();
+    expect(files.map(f => f.status)).toEqual(["success", "error"]);
+    expect(files[0]!.response).toBe("done-b");
+    expect((files[1]!.error as Error).message).toBe(boom.message);
+    expect(status()).toBe("error");
+
+    removeFile("c");
+    flush();
+    expect(status()).toBe("success");
     dispose();
   });
 
-  it("removeFile marks the other in-flight files as aborted and keeps finished ones", async () => {
-    const { send, resolveCall, rejectCall } = makeBlockingSend();
+  it("removeFile right after upload(), before a flush, removes the matching entry", async () => {
+    const { send, resolveCall } = makeBlockingSend();
     const { upload, files, status, removeFile, dispose } = createRoot(dispose => ({
       ...createFileUploader(send),
       dispose,
     }));
 
-    const uploadPromise = upload(["a", "b", "c", "d"].map(makeUploadFile));
-    resolveCall(1, "done");
-    rejectCall(2, new Error("failed"));
-    await new Promise(r => setTimeout(r));
-    flush();
-    expect(files.map(f => f.status)).toEqual(["uploading", "success", "error", "uploading"]);
-
+    const uploadPromise = upload(["a", "b", "c"].map(makeUploadFile));
+    removeFile("b");
     removeFile("a");
+    resolveCall(2, "done-c");
     await uploadPromise;
     flush();
-    expect(files.map(f => f.status)).toEqual(["success", "error", "aborted"]);
-    expect(files[2]!.error).toBeNull();
-    expect(status()).toBe("error");
+    expect(files.map(f => [f.file.name, f.response])).toEqual([["c", "done-c"]]);
+    expect(status()).toBe("success");
+    dispose();
+  });
 
-    removeFile("c");
+  it("ignores late writes from a removed file whose sender ignores the abort signal", async () => {
+    const calls: { progress: (loaded: number) => void; resolve: (v: unknown) => void }[] = [];
+    const { upload, files, removeFile, dispose } = createRoot(dispose => ({
+      ...createFileUploader(
+        (_file, onProgress) =>
+          new Promise(resolve =>
+            calls.push({
+              progress: loaded => onProgress({ loaded, total: 100, percentage: loaded }),
+              resolve,
+            }),
+          ),
+      ),
+      dispose,
+    }));
+
+    const uploadPromise = upload(["a", "b"].map(makeUploadFile));
+    removeFile("a");
+    calls[0]!.progress(75);
+    calls[0]!.resolve("done-a");
+    await new Promise(r => setTimeout(r));
     flush();
-    expect(status()).toBe("aborted");
+    expect(files.length).toBe(1);
+    expect(files[0]!.status).toBe("uploading");
+    expect(files[0]!.progress.loaded).toBe(0);
+
+    calls[1]!.resolve("done-b");
+    await uploadPromise;
+    flush();
+    expect(files[0]!.response).toBe("done-b");
+    dispose();
+  });
+
+  it("removeFile with an unknown name leaves in-flight uploads alone", async () => {
+    const { send, resolveCall } = makeBlockingSend();
+    const { upload, files, status, removeFile, dispose } = createRoot(dispose => ({
+      ...createFileUploader(send),
+      dispose,
+    }));
+
+    const uploadPromise = upload([makeUploadFile("a")]);
+    removeFile("nope");
+    resolveCall(0, "done");
+    await uploadPromise;
+    flush();
+    expect(files.length).toBe(1);
+    expect(status()).toBe("success");
+    dispose();
+  });
+
+  it("abort() after removeFile still cancels the remaining uploads", async () => {
+    const { send } = makeBlockingSend();
+    const { upload, abort, files, removeFile, dispose } = createRoot(dispose => ({
+      ...createFileUploader(send),
+      dispose,
+    }));
+
+    const uploadPromise = upload(["a", "b", "c"].map(makeUploadFile));
+    removeFile("a");
+    abort();
+    await uploadPromise;
+    flush();
+    expect(files.map(f => f.status)).toEqual(["aborted", "aborted"]);
     dispose();
   });
 
