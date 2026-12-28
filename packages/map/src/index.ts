@@ -77,8 +77,9 @@ export class ReactiveMap<K, V> extends Map<K, V> {
   }
 
   /**
-   * Sets a value. Notifies key-presence subscribers only if the key is new; notifies value
-   * subscribers only if the value changed by reference. Setting the same value is a no-op.
+   * Sets a value. Notifies key-presence subscribers only if the key is new; notifies `get(key)`
+   * subscribers only if the value changed by reference, and `values()` subscribers in either case.
+   * Setting an existing key to the same value is a no-op.
    */
   override set(key: K, value: V): this {
     const hadNoKey = !super.has(key);
@@ -89,8 +90,10 @@ export class ReactiveMap<K, V> extends Map<K, V> {
       this.#keyTriggers.dirty($OBJECT);
       this.#keyTriggers.dirty(key);
     }
-    if (hasChanged) {
+    if (hadNoKey || hasChanged) {
       this.#valueTriggers.dirty($OBJECT);
+    }
+    if (hasChanged) {
       this.#valueTriggers.dirty(key);
     }
 
@@ -197,9 +200,23 @@ export type SignalMap<K, V> = Accessor<[K, V][]> & ReactiveMap<K, V>;
 /** @deprecated Use `new ReactiveMap(initial)` instead. */
 export function createMap<K, V>(initial?: [K, V][]): SignalMap<K, V> {
   const map = new ReactiveMap(initial);
-  return new Proxy(() => [...map], {
-    get: (_, b) => map[b as keyof typeof map],
+  // Methods have to be bound to the map: called through the proxy, `this`
+  // would be the proxy function, and every Map method rejects that receiver.
+  const bound = new Map<PropertyKey, unknown>();
+  const proxy = new Proxy(() => [...map], {
+    get: (_, b) => {
+      const value = map[b as keyof typeof map];
+      if (typeof value !== "function" || b === "constructor") return value;
+      if (!bound.has(b)) bound.set(b, value.bind(map));
+      return bound.get(b);
+    },
   }) as SignalMap<K, V>;
+  // `set` returns the map it was called on, which here is the callable proxy.
+  bound.set("set", (key: K, value: V) => {
+    map.set(key, value);
+    return proxy;
+  });
+  return proxy;
 }
 
 /** @deprecated Use `new ReactiveWeakMap(initial)` instead. */

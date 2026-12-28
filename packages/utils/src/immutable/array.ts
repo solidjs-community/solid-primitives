@@ -110,11 +110,12 @@ export function concat<A extends any[], V extends ItemsOf<A>>(
 
 /**
  * Remove item from array
- * @returns changed array copy
+ * @returns changed array copy, with the same items if `item` is not in the array
  */
 export const remove = <T>(list: readonly T[], item: T, ...insertItems: T[]): T[] => {
   const index = list.indexOf(item);
-  return splice(list, index, 1, ...insertItems);
+  // splice would count -1 from the end
+  return index === -1 ? list.slice() : splice(list, index, 1, ...insertItems);
 };
 
 /**
@@ -140,14 +141,15 @@ export const flatten = <T extends any[]>(arr: T): FlattenArray<T>[] =>
   arr.reduce((flat, next) => flat.concat(Array.isArray(next) ? (flatten as any)(next) : next), []);
 
 /**
- * Sort an array by object key, or multiple keys
+ * Sort an array by object key, or multiple keys. Every next key only orders the items that are equal by the previous ones.
  * @returns changed array copy
  */
 export const sortBy = <T>(
   arr: T[],
   ...paths: T extends object ? (Many<keyof T> | Many<(item: T) => any>)[] : Many<(item: T) => any>[]
 ): T[] =>
-  flatten(paths).reduce(
+  // the sort is stable, so sorting by the most significant key has to come last
+  flatten(paths).reduceRight(
     (source, path) =>
       sort(source, (a, b) =>
         typeof path === "function"

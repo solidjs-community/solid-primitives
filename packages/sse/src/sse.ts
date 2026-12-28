@@ -302,7 +302,8 @@ export const createSSE = <T = string>(
         ? { retries: 0, delay: 0 }
         : options.reconnect;
 
-  let retriesLeft = reconnectConfig.retries ?? 0;
+  const maxRetries = reconnectConfig.retries ?? Infinity;
+  let retriesLeft = maxRetries;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
   const clearReconnectTimer = () => {
@@ -316,7 +317,7 @@ export const createSSE = <T = string>(
 
   /** Open a fresh connection, resetting the retry counter and terminal error. */
   const connect = (resolvedUrl: string) => {
-    retriesLeft = reconnectConfig.retries ?? 0;
+    retriesLeft = maxRetries;
     setTerminalError(undefined);
     _open(resolvedUrl);
   };
@@ -324,6 +325,11 @@ export const createSSE = <T = string>(
   /** Internal: open connection, decrement retries on terminal errors. */
   const _open = (resolvedUrl: string) => {
     clearReconnectTimer();
+    // release the source that failed, a worker keeps its connection until then
+    currentCleanup?.();
+    currentCleanup = undefined;
+    // set once this source is cleaned up, its errors must not schedule a reconnect after that
+    let released = false;
 
     const handleOpen = (e: Event) => {
       setReadyState(SSEReadyState.OPEN);
@@ -337,9 +343,12 @@ export const createSSE = <T = string>(
     };
 
     const handleError = (e: Event) => {
+      if (released) return;
       const es = e.target as SSESourceHandle;
       setReadyState(es.readyState as SSEReadyStateValue);
       options.onError?.(e);
+      // onError may have disposed the owner, or called close() or reconnect()
+      if (released) return;
 
       if (es.readyState === SSEReadyState.CLOSED) {
         if (retriesLeft > 0) {
@@ -364,7 +373,10 @@ export const createSSE = <T = string>(
 
     setSource(() => es);
     setReadyState(es.readyState as SSEReadyStateValue);
-    currentCleanup = cleanup;
+    currentCleanup = () => {
+      released = true;
+      cleanup();
+    };
   };
 
   const close = () => {

@@ -4,7 +4,7 @@
 
 # @solid-primitives/upload
 
-[![size](https://img.shields.io/badge/size-2.34_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/upload)
+[![size](https://img.shields.io/badge/size-2.38_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/upload)
 [![size](https://img.shields.io/npm/v/@solid-primitives/upload?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/upload)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-0.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
@@ -195,7 +195,7 @@ const results = await upload(myFiles);
 | `progress`   | `Accessor<UploadProgress>`                    | Aggregate `{ loaded, total, percentage }` across all files       |
 | `status`     | `Accessor<UploadStatus>`                      | Aggregate status: `uploading > error > aborted > success > idle` |
 | `abort`      | `() => void`                                  | Cancel all in-flight uploads                                     |
-| `removeFile` | `(fileName: string) => void`                  | Remove one entry by name; aborts all in-flight uploads           |
+| `removeFile` | `(fileName: string) => void`                  | Remove one entry by name and abort its upload; others continue   |
 | `clearFiles` | `() => void`                                  | Remove all entries; aborts all in-flight uploads                 |
 
 > **Note:** `removeFile` matches by `file.name`. If a batch contains duplicate file names, only the first match is removed. Avoid batching files with duplicate names when using `removeFile`.

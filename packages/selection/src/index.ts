@@ -17,8 +17,7 @@ export const getTextNodes = (startNode: Node): Node[] => {
   const textNodes: Node[] = [];
   const walkNodes = (node: Node) => {
     node instanceof Text && textNodes.push(node);
-    node.firstChild && walkNodes(node.firstChild);
-    node.nextSibling && walkNodes(node.nextSibling);
+    node.childNodes.forEach(walkNodes);
   };
   walkNodes(startNode);
   return textNodes;

@@ -293,7 +293,7 @@ function createMs(fps: MaybeAccessor<number>, limit?: MaybeAccessor<number>): Ms
       initialTs ||= ts;
       const ms = ts - initialTs;
       setMs(ts - initialTs);
-      if (ms === (typeof limit === "function" ? limit() : limit)) reset();
+      if (ms >= ((typeof limit === "function" ? limit() : limit) ?? Infinity)) reset();
     }, fps),
   );
   start();

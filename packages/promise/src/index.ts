@@ -69,7 +69,7 @@ export function raceTimeout(
     });
     const race = Promise.race([...promises, timeout]);
     race.then(resolve, reject);
-    race.finally(() => {
+    const cleanup = () => {
       settled = true;
       promises.forEach(
         // inputted promises can have .dispose() method on them,
@@ -78,7 +78,9 @@ export function raceTimeout(
           p && typeof p === "object" && typeof p.dispose === "function" && p.dispose();
         },
       );
-    });
+    };
+    // `race.finally(cleanup)` would reject once more, with nobody to handle it
+    race.then(cleanup, cleanup);
   });
 }
 

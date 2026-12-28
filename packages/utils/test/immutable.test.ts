@@ -6,6 +6,7 @@ import {
   get,
   sortBy,
   merge,
+  remove,
   removeItems,
   filterInstance,
   filterOutInstance,
@@ -97,6 +98,21 @@ describe("get", () => {
   });
 });
 
+describe("remove", () => {
+  test("removes or replaces the first occurrence of the item", () => {
+    expect(remove([1, 2, 3, 2], 2)).toEqual([1, 3, 2]);
+    expect(remove([1, 2, 3, 2], 2, 8, 9)).toEqual([1, 8, 9, 3, 2]);
+  });
+
+  test("returns an unchanged copy when the item is missing", () => {
+    const source = [1, 2, 3];
+    const result = remove(source, 4);
+    expect(result).toEqual([1, 2, 3]);
+    expect(result).not.toBe(source);
+    expect(remove(source, 4, 5)).toEqual([1, 2, 3]);
+  });
+});
+
 describe("sortBy", () => {
   test("sortBy()", () => {
     const source = [
@@ -126,6 +142,30 @@ describe("sortBy", () => {
       { x: "b", y: 3 },
       { x: "b", y: 4 },
     ]);
+  });
+
+  test("the first key takes precedence", () => {
+    const source = [
+      { name: "Bob", age: 20 },
+      { name: "Ann", age: 40 },
+      { name: "Ann", age: 30 },
+    ];
+    const byName = [
+      { name: "Ann", age: 30 },
+      { name: "Ann", age: 40 },
+      { name: "Bob", age: 20 },
+    ];
+
+    expect(sortBy(source, ["name", "age"])).toEqual(byName);
+    expect(sortBy(source, "name", "age")).toEqual(byName);
+    expect(
+      sortBy(
+        source,
+        ({ name }) => name,
+        ({ age }) => age,
+      ),
+    ).toEqual(byName);
+    expect(sortBy(source, ["age", "name"]).map(({ age }) => age)).toEqual([20, 30, 40]);
   });
 });
 

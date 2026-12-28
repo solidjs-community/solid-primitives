@@ -169,6 +169,78 @@ describe("createSSE", () => {
       dispose();
     }));
 
+  it("keeps reconnecting when only the delay is set", () =>
+    createRoot(dispose => {
+      const { data, source } = createSSE("https://example.com/events", {
+        initialValue: "waiting",
+        reconnect: { delay: 100 },
+      });
+      for (let i = 0; i < 5; i++) {
+        vi.advanceTimersByTime(20);
+        flush();
+        const current = source();
+        (current as unknown as MockEventSource).simulateError();
+        flush();
+        expect(data()).toBe("waiting"); // the error is not terminal
+        vi.advanceTimersByTime(100);
+        flush();
+        expect(source()).not.toBe(current);
+      }
+      dispose();
+    }));
+
+  it("cleans up the failed source before opening the next one", () =>
+    createRoot(dispose => {
+      const calls: string[] = [];
+      let opened = 0;
+      const { source } = createSSE("https://example.com/events", {
+        reconnect: { delay: 100 },
+        source: (url, options) => {
+          const id = ++opened;
+          calls.push(`open ${id}`);
+          const [es, cleanup] = makeSSE(url, options);
+          return [
+            es,
+            () => {
+              calls.push(`cleanup ${id}`);
+              cleanup();
+            },
+          ];
+        },
+      });
+      vi.advanceTimersByTime(20);
+      flush();
+      (source() as unknown as MockEventSource).simulateError();
+      vi.advanceTimersByTime(100);
+      flush();
+      expect(calls).toEqual(["open 1", "cleanup 1", "open 2"]);
+      dispose();
+      expect(calls).toEqual(["open 1", "cleanup 1", "open 2", "cleanup 2"]);
+    }));
+
+  it("does not reconnect when onError released the source", () => {
+    for (const release of ["dispose", "close", "reconnect"] as const) {
+      createRoot(dispose => {
+        let opened = 0;
+        const sse = createSSE("https://example.com/events", {
+          initialValue: "waiting",
+          reconnect: { delay: 100 },
+          source: (url, options) => (opened++, makeSSE(url, options)),
+          onError: () => (release === "dispose" ? dispose() : sse[release]()),
+        });
+        vi.advanceTimersByTime(20);
+        flush();
+        (sse.source() as unknown as MockEventSource).simulateError();
+        vi.advanceTimersByTime(1000);
+        flush();
+        // only reconnect() opens another source, and only one
+        expect(opened, release).toBe(release === "reconnect" ? 2 : 1);
+        if (release === "close") expect(sse.data()).toBe("waiting"); // closing is not an error
+        dispose();
+      });
+    }
+  });
+
   it("does not app-reconnect on transient errors (browser handles those)", () =>
     createRoot(dispose => {
       const initialCount = SSEInstances.length;
