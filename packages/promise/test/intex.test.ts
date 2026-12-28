@@ -84,17 +84,25 @@ describe("raceTimeout", () => {
     expect(done).toBe(reason);
   });
 
-  // test("rejects before timeout", async () => {
-  //   let done: unknown;
-  //   const reason = new Error("raceTimeout rejection reason");
-  //   const rejectetPromise = Promise.reject();  //vitest complains about unhandled promises, even though it is handled later
-  //   raceTimeout([rejectetPromise], 100).then(
-  //     () => (done = true),
-  //     r => (done = r),
-  //   );
-  //   await vi.advanceTimersByTimeAsync(50);
-  //   expect(done).toBe(reason);
-  // });
+  // vitest fails the run when a rejection is left unhandled
+  test("rejects before timeout", async () => {
+    let done: unknown;
+    const reason = new Error("raceTimeout rejection reason");
+    raceTimeout([Promise.reject(reason)], 100).then(
+      () => (done = true),
+      r => (done = r),
+    );
+    await vi.advanceTimersByTimeAsync(50);
+    expect(done).toBe(reason);
+  });
+
+  test("disposes the promises before the caller continues", async () => {
+    const calls: string[] = [];
+    const pending = Object.assign(new Promise(() => {}), { dispose: () => calls.push("dispose") });
+    await raceTimeout([pending, Promise.resolve()], 100).then(() => calls.push("resolved"));
+    await raceTimeout([pending, Promise.reject()], 100).catch(() => calls.push("rejected"));
+    expect(calls).toEqual(["dispose", "resolved", "dispose", "rejected"]);
+  });
 });
 
 describe("until", () => {

@@ -61,17 +61,27 @@ const endLiterals: Record<string, string> = {
   nul: "l",
 };
 
-const closeJSONPart = (json: string) =>
-  json.replace(/[,:]\s*$/, "") +
-  ((endMatcher.test(json) && endLiterals[RegExp.$1]) || "") +
-  [...json]
-    .reduce((stack: string[], char: string) => {
-      const close = { '"': '"', "[": "]", "{": "}" }[char];
-      if (char === stack[0]) stack.shift();
-      else if (close) stack.unshift(close);
-      return stack;
-    }, [])
-    .join("");
+const closeJSONPart = (json: string) => {
+  let closing = "";
+  let inString = false;
+  for (let i = 0; i < json.length; i++) {
+    const char = json[i];
+    if (inString) {
+      // brackets inside a string are text, and an escaped quote doesn't end the string
+      if (char === "\\") i++;
+      else if (char === '"') inString = false;
+    } else if (char === '"') inString = true;
+    else if (char === "[") closing = "]" + closing;
+    else if (char === "{") closing = "}" + closing;
+    else if (char === "]" || char === "}") closing = closing.slice(1);
+  }
+  if (inString) return json + '"' + closing;
+  return (
+    json.replace(/[,:]\s*$/, "") +
+    ((endMatcher.test(json) && endLiterals[RegExp.$1]) || "") +
+    closing
+  );
+};
 
 /**
  * **aggregates web stream chunks into a memo supporting partial JSON**
@@ -224,9 +234,9 @@ export function makeRetrying<T>(
   options: RetryOptions = {},
 ): () => AsyncGenerator<T, void> {
   const delay = options.delay ?? 5000;
-  let retries = options.retries ?? 3;
 
   return async function* retrying(v?: T): AsyncGenerator<T> {
+    let retries = options.retries ?? 3;
     let result: T | PromiseLike<T> | AsyncIterable<T> | undefined;
     while (true) {
       try {
@@ -248,7 +258,6 @@ export function makeRetrying<T>(
         }
       } catch (_error) {
         if (retries-- <= 0) {
-          retries = options.retries ?? 3;
           throw new Error(`retry failed ${options.retries ?? 3} times`);
         }
         if (delay) await new Promise<void>(resolve => setTimeout(resolve, delay));

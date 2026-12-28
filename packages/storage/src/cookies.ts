@@ -63,6 +63,15 @@ const getResponseHeaders = isServer
         .headers || new Headers()
   : () => new Headers();
 
+// whole runs are checked, since "%C3" alone does not decode but "%C3%BC" does
+function isEncoded(value: string): boolean {
+  try {
+    return decodeURIComponent(value) !== value;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * handle cookies exactly like you would handle localStorage
  *
@@ -89,13 +98,14 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
           const requestCookies = (options?.getRequestHeaders?.() || getRequestHeaders()).get(
             "Cookie",
           );
-          const responseCookies = (options?.getResponseHeaders?.() || getResponseHeaders()).get(
-            "Set-Cookie",
-          );
+          const responseCookies = (
+            options?.getResponseHeaders?.() || getResponseHeaders()
+          ).getSetCookie();
           const cookies: Record<string, string> = {};
           const addCookie = (_: string, key: string, val: string) => (cookies[key] = val);
-          requestCookies?.replace(/(?:^|;)([^=]+)=([^;]+)/g, addCookie);
-          responseCookies?.replace(/(?:^|, )([^=]+)=([^;]+)/g, addCookie);
+          requestCookies?.replace(/(?:^|;\s*)([^=]+)=([^;]+)/g, addCookie);
+          // only the first pair of each Set-Cookie header, the rest are attributes
+          responseCookies.forEach(cookie => cookie.replace(/^([^=]+)=([^;]+)/, addCookie));
           return Object.entries(cookies)
             .map(keyval => keyval.join("="))
             .join("; ");
@@ -103,15 +113,16 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
       : () => document.cookie,
     _write: isServer
       ? (key: string, value: string, options?: CookieOptions) => {
-          const responseHeaders = getResponseHeaders();
-          const currentCookies =
-            responseHeaders
-              .get("Set-Cookie")
-              ?.split(", ")
-              .filter(cookie => cookie && !cookie.startsWith(`${key}=`)) ?? [];
-          responseHeaders.set(
-            "Set-Cookie",
-            [...currentCookies, `${key}=${value}${serializeCookieOptions(options)}`].join(", "),
+          const responseHeaders = options?.getResponseHeaders?.() || getResponseHeaders();
+          const newCookie = `${key}=${value}${serializeCookieOptions(options)}`;
+          // throws on an invalid value before any header is removed
+          new Headers().append("Set-Cookie", newCookie);
+          const otherCookies = responseHeaders
+            .getSetCookie()
+            .filter(cookie => !cookie.startsWith(`${key}=`));
+          responseHeaders.delete("Set-Cookie");
+          [...otherCookies, newCookie].forEach(cookie =>
+            responseHeaders.append("Set-Cookie", cookie),
           );
         }
       : (key: string, value: string, options?: CookieOptions) => {
@@ -122,7 +133,10 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
     setItem: (key: string, value: string, options?: CookieOptions) => {
       cookieStorage._write(
         key,
-        value.replace(/[\u00c0-\uffff\&;]/g, c => encodeURIComponent(c)),
+        // escapes that decode are left alone, so already encoded values are not encoded twice
+        value.replace(/(?:%[\da-fA-F]{2})+|[\u00c0-\u{10ffff}&;%]/gu, c =>
+          isEncoded(c) ? c : encodeURIComponent(c),
+        ),
         options,
       );
     },

@@ -29,7 +29,7 @@
       "makeObjectStorage"
     ],
     "category": "Browser APIs",
-    "gzip": 2821
+    "gzip": 2901
   },
   "files": [
     "dist"

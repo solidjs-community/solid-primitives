@@ -119,6 +119,31 @@ describe("fromJSONStream", () => {
         });
       }),
     ));
+
+  const collect = async (chunks: string[]) => {
+    const values: unknown[] = [];
+    for await (const value of fromJSONStream(() => createStream(chunks))()) values.push(value);
+    return values;
+  };
+
+  test("treats brackets and escaped quotes inside a string as text", async () => {
+    expect(await collect(['{"text": "see [1', ' and {2", "ok": true}'])).toEqual([
+      { text: "see [1" },
+      { text: "see [1 and {2", ok: true },
+    ]);
+    expect(await collect(['{"text": "a \\"quoted', ' word"}'])).toEqual([
+      { text: 'a "quoted' },
+      { text: 'a "quoted word' },
+    ]);
+  });
+
+  test("does not complete or cut the text of an unfinished string", async () => {
+    expect(await collect(['{"text": "yes, t', "hanks,", ' bye"}'])).toEqual([
+      { text: "yes, t" },
+      { text: "yes, thanks," },
+      { text: "yes, thanks, bye" },
+    ]);
+  });
 });
 
 describe("makeAbortable", () => {
@@ -203,6 +228,17 @@ describe("makeRetrying", () => {
     const wrapped = makeRetrying(fetcher, { delay: 15 });
     const result = wrapped()[Symbol.asyncIterator]().next();
     await expect(result).rejects.toThrow();
+  });
+
+  test("starts every call with all its retries", async () => {
+    let calls = 0;
+    // every other request fails, so each call needs exactly one retry
+    const fetcher = () =>
+      calls++ % 2 === 0 ? Promise.reject(new Error("retry")) : Promise.resolve(calls);
+    const wrapped = makeRetrying(fetcher, { delay: 0, retries: 1 });
+    expect(await wrapped().next()).toEqual({ done: false, value: 2 });
+    expect(await wrapped().next()).toEqual({ done: false, value: 4 });
+    expect(await wrapped().next()).toEqual({ done: false, value: 6 });
   });
 });
 

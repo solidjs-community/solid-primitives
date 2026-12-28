@@ -1,6 +1,6 @@
 import { createEffect, createRoot, flush } from "solid-js";
 import { expect, describe, it, test, vi } from "vitest";
-import { ReactiveMap, ReactiveWeakMap } from "../src/index.js";
+import { ReactiveMap, ReactiveWeakMap, createMap } from "../src/index.js";
 
 describe("ReactiveMap", () => {
   it("behaves like a Map", () => {
@@ -738,5 +738,101 @@ describe("ReactiveMap iterator consumed in effect apply phase (#830)", () => {
     flush();
     expect(runs).toBe(2);
     dispose();
+  });
+});
+
+describe("createMap", () => {
+  it("is callable and returns its entries", () => {
+    const map = createMap([["a", 1]]);
+    expect(map()).toEqual([["a", 1]]);
+  });
+
+  it("keeps the Map methods working when called through the proxy", () => {
+    const map = createMap<string, number>();
+
+    map.set("a", 1);
+    expect(map.get("a")).toBe(1);
+    expect(map.has("a")).toBe(true);
+    expect(map.size).toBe(1);
+    expect([...map.keys()]).toEqual(["a"]);
+    expect(map.delete("a")).toBe(true);
+    expect(map.size).toBe(0);
+  });
+
+  it("tracks reads inside a reactive scope", () => {
+    createRoot(dispose => {
+      const map = createMap<string, number>([["a", 1]]);
+      const seen: number[] = [];
+
+      createEffect(
+        () => map.get("a"),
+        value => {
+          seen.push(value ?? -1);
+        },
+      );
+      flush();
+
+      map.set("a", 2);
+      flush();
+
+      expect(seen).toEqual([1, 2]);
+      dispose();
+    });
+  });
+
+  it("iterates through the proxy", () => {
+    const map = createMap<string, number>([
+      ["a", 1],
+      ["b", 2],
+    ]);
+
+    expect([...map]).toEqual([
+      ["a", 1],
+      ["b", 2],
+    ]);
+    expect([...map.entries()]).toEqual([
+      ["a", 1],
+      ["b", 2],
+    ]);
+    expect([...map.values()]).toEqual([1, 2]);
+
+    const acc: [string, number][] = [];
+    for (const [k, v] of map) acc.push([k, v]);
+    expect(acc).toEqual([
+      ["a", 1],
+      ["b", 2],
+    ]);
+  });
+
+  it("returns a stable bound method", () => {
+    const map = createMap<string, number>();
+    expect(map.get).toBe(map.get);
+  });
+
+  it("returns the callable map from set", () => {
+    const map = createMap<string, number>();
+    const result = map.set("a", 1).set("b", 2);
+    expect(result).toBe(map);
+    expect(result()).toEqual([
+      ["a", 1],
+      ["b", 2],
+    ]);
+  });
+
+  it("does not bind the constructor", () => {
+    expect(createMap().constructor).toBe(ReactiveMap);
+  });
+
+  it("keeps methods bound to the map they came from", () => {
+    const map = createMap<string, number>([["a", 1]]);
+    const other = createMap<string, number>([["a", 2]]);
+    expect(map.get.call(other, "a")).toBe(1);
+  });
+
+  it("clears", () => {
+    const map = createMap<string, number>([["a", 1]]);
+    map.clear();
+    expect(map.size).toBe(0);
+    expect(map()).toEqual([]);
   });
 });
