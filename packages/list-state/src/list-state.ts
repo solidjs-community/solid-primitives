@@ -100,7 +100,9 @@ export function createListState<T>(props: ListStateOptions<T>): ListStateReturn<
     if (_items.length === 0) return;
     const _itemCount = _items.length;
     const _active = active();
-    const _activeIndex = _active !== undefined ? _items.indexOf(_active) : undefined;
+    // an active item that is no longer in the list counts as none
+    const _activeIndex =
+      _active !== undefined && _items.includes(_active) ? _items.indexOf(_active) : undefined;
 
     if (nextKeys().includes(eventKey)) {
       event.preventDefault();
