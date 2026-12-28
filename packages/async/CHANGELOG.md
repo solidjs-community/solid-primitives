@@ -1,5 +1,12 @@
 # @solid-primitives/async
 
+## 0.0.102
+
+### Patch Changes
+
+- 76b2eef: Fix `fromJSONStream` dropping values when a string contains `[`, `{` or an escaped quote.
+- eaf810b: Fix `makeRetrying` carrying used up retries over to later calls.
+
 ## 0.0.101
 
 ### Patch Changes
