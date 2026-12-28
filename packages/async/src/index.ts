@@ -267,7 +267,7 @@ export function makeRetrying<T>(
 }
 
 function toArray(item: any) {
-  return Array.isArray(item) ? item : item ? [item] : [];
+  return Array.isArray(item) ? item : item != null ? [item] : [];
 }
 
 /**
