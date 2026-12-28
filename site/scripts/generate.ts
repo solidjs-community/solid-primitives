@@ -293,20 +293,23 @@ function buildMetaTable(
   const stage = module.primitive!.stage;
   const versionLink = `[${module.version}](/changelog/${module.name}#${releaseAnchor(module.version)})`;
   const version = PRERELEASE_TAG ? `${versionLink} (${PRERELEASE_TAG})` : versionLink;
-  const headers = ["Stage", "Category", "Version", "Last Updated"];
+  const buttons = [
+    `<a class="meta-button meta-button-secondary" href="/changelog/${module.name}">Changelog</a>`,
+  ];
+  if (storyId) {
+    buttons.push(
+      `<a class="meta-button" href="${STORYBOOK_URL}/?path=/story/${storyId}" target="_blank" rel="noopener noreferrer">Demo →</a>`,
+    );
+  }
+  // The buttons' column has no header.
+  const headers = ["Stage", "Category", "Version", "Last Updated", ""];
   const cells = [
     `<span class="stage-badge stage-${stage}">${stage}</span>`,
     module.primitive!.category,
     version,
     lastUpdated ?? "Unknown",
+    `<span class="meta-buttons">${buttons.join("")}</span>`,
   ];
-
-  if (storyId) {
-    headers.push("Demo");
-    cells.push(
-      `<a class="demo-button" href="${STORYBOOK_URL}/?path=/story/${storyId}" target="_blank" rel="noopener noreferrer">Demo →</a>`,
-    );
-  }
 
   // Real GFM table syntax (not a raw HTML <table>) so it picks up the theme's
   // actual table component — bordered card, header background, cell padding.
@@ -422,7 +425,7 @@ async function main() {
     byCategory.set(category, list);
   }
 
-  const changelogPages = writeChangelogPages(changelogs, routesDir, GITHUB_REPO);
+  const changelogPages = writeChangelogPages(changelogs, routesDir, generatedDir, GITHUB_REPO);
 
   const categories = [...byCategory.keys()].sort(categorySort);
 

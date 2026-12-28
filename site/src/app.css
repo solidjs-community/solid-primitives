@@ -191,9 +191,19 @@ html[data-theme*="dark"] {
   background: #2962ff;
 }
 
-/* "Demo" button in the per-primitive meta table (see site/scripts/generate.ts) —
-   links out to the package's first Storybook story. */
-.demo-button {
+/* "Changelog" and "Demo" buttons in the per-primitive meta table (see
+   site/scripts/generate.ts). Demo links out to the package's first Storybook story. */
+.meta-buttons {
+  display: inline-flex;
+  gap: 0.5rem;
+}
+/* Shrinks the column to its buttons (below 641px the table is stacked). */
+@media (min-width: 641px) {
+  td:has(> .meta-buttons) {
+    width: 1%;
+  }
+}
+.meta-button {
   display: inline-flex;
   align-items: center;
   gap: 0.3em;
@@ -207,8 +217,17 @@ html[data-theme*="dark"] {
   white-space: nowrap;
   transition: background-color 0.15s ease;
 }
-.demo-button:hover {
+.meta-button:hover {
   background: var(--pl-secondary);
+}
+.meta-button.meta-button-secondary {
+  color: var(--sb-text-color) !important;
+  background: var(--sb-background-color);
+  box-shadow: inset 0 0 0 1px color-mix(in hsl, var(--sb-decoration-color) 30%, transparent);
+}
+.meta-button.meta-button-secondary:hover {
+  color: var(--pl-primary) !important;
+  box-shadow: inset 0 0 0 1px var(--pl-primary);
 }
 
 /* Primitive-name headings (e.g. `readClipboard`) render as a single inline code
@@ -609,10 +628,10 @@ article:has(.pl-hero) > [class*="content_"] {
   box-shadow: none !important;
 }
 
-/* Stack the per-primitive meta table (Stage/Category/Version/Last Updated/Demo —
+/* Stack the per-primitive meta table (Stage/Category/Version/Last Updated/buttons —
    see site/scripts/generate.ts) into label/value rows on narrow viewports, since
-   five columns don't fit a phone width. Column order is fixed, so nth-child works
-   whether or not a given page has the (optional) Demo column. */
+   five columns don't fit a phone width. Column order is fixed, so nth-child works.
+   The buttons' row has no label. */
 @media (max-width: 640px) {
   [class*="_table_"] table,
   [class*="_table_"] thead,
@@ -651,9 +670,6 @@ article:has(.pl-hero) > [class*="content_"] {
   }
   [class*="_table_"] td:nth-child(4)::before {
     content: "Last Updated";
-  }
-  [class*="_table_"] td:nth-child(5)::before {
-    content: "Demo";
   }
 }
 
@@ -833,4 +849,141 @@ p.cl-kind {
   border-color: var(--pl-primary);
   background: color-mix(in hsl, var(--pl-primary) 15%, transparent);
   font-weight: 600;
+}
+.cl-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1.5rem 0;
+  font-size: 0.9rem;
+}
+.cl-filter-kinds {
+  display: flex;
+  gap: 0.25rem;
+}
+.cl-filters button,
+.cl-status button {
+  height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid color-mix(in hsl, var(--sb-decoration-color) 25%, transparent);
+  border-radius: 0.5rem;
+  font: inherit;
+  color: var(--sb-text-color);
+  background: var(--sb-background-color);
+  cursor: pointer;
+}
+.cl-filter-kinds button {
+  text-transform: capitalize;
+}
+.cl-filters button:is(:hover, :focus-visible, [data-expanded]) {
+  border-color: var(--pl-primary);
+}
+.cl-filters button:focus-visible {
+  outline: 2px solid var(--pl-primary);
+  outline-offset: 1px;
+}
+.cl-select-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.cl-select-icon {
+  width: 0.5rem;
+  height: 0.5rem;
+  margin: -0.25rem 0.15rem 0;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+  opacity: 0.6;
+}
+.cl-select-content {
+  z-index: 50;
+  min-width: var(--kb-popper-anchor-width);
+  border: 1px solid color-mix(in hsl, var(--sb-decoration-color) 25%, transparent);
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+  color: var(--sb-text-color);
+  background: var(--sb-background-color);
+  box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 0.15);
+}
+.cl-select-list {
+  /* The selected item is scrolled to before Kobalte sets the available height. Without a
+     fallback the list has no limit until then, so there would be nothing to scroll. */
+  max-height: min(20rem, var(--kb-popper-content-available-height, 20rem));
+  margin: 0;
+  padding: 0.3rem;
+  overflow-y: auto;
+  list-style: none;
+  outline: none;
+}
+.cl-select-item {
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.35rem;
+  outline: none;
+  cursor: pointer;
+}
+.cl-select-item[data-highlighted] {
+  background: color-mix(in hsl, var(--sb-decoration-color) 15%, transparent);
+}
+.cl-select-item[data-selected] {
+  font-weight: 600;
+  color: var(--pl-primary);
+}
+.cl-filter-kinds button[aria-pressed="true"] {
+  border-color: var(--pl-primary);
+  background: color-mix(in hsl, var(--pl-primary) 22%, transparent);
+  font-weight: 600;
+}
+.cl-filters .cl-filter-clear {
+  border-color: transparent;
+  background: none;
+  text-decoration: underline;
+}
+.cl-status {
+  margin: 0;
+  font-size: 0.9rem;
+  color: color-mix(in hsl, var(--sb-text-color) 70%, transparent);
+}
+/* Rendered in the browser, so without the theme's MDX components. Matches them. */
+.cl-results h2 {
+  margin: 2em 0 1em;
+  font-size: 1.5em;
+  font-weight: 700;
+  line-height: 1.33;
+  color: var(--sb-heading-color);
+}
+.cl-results ul {
+  margin: 0 0 1.25em;
+  padding-left: 1.625em;
+  list-style: disc;
+}
+.cl-results li {
+  margin: 0.5em 0;
+  padding-left: 0.375em;
+  color: var(--sb-text-color);
+}
+.cl-results li::marker {
+  color: var(--sb-decoration-color);
+}
+.cl-results li a {
+  color: var(--sb-heading-color);
+  text-decoration: none;
+  box-shadow: var(--sb-link-underline-color) 0 -2px 0 0 inset;
+}
+.cl-results li a:is(:hover, :focus-visible) {
+  box-shadow: var(--sb-link-underline-color) 0 -6px 0 0 inset;
+}
+.cl-results code {
+  padding: 0.1em 0.3em;
+  border-radius: var(--sb-border-radius);
+  font-size: 0.9em;
+  color: var(--sb-code-text-color);
+  background: var(--sb-highlight-background-color);
+  overflow-wrap: break-word;
+}
+/* "On This Page" lists the days of the unfiltered page. */
+main:has(.cl-results) [class*="_toc"],
+body:has(.cl-results) button[aria-label="Open table of contents"] {
+  visibility: hidden;
 }

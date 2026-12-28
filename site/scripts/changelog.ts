@@ -9,11 +9,12 @@ import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { formatDay, type FeedEntry, type Kind } from "../src/lib/changelog.js";
+
 const RELEASES_PER_PAGE = 10;
 /** The feed never splits a day, so a page can hold more than this. */
 const FEED_CHANGES_PER_PAGE = 30;
 
-type Kind = "major" | "minor" | "patch";
 /** `body` is the Markdown of the list item without its bullet, indentation and commit hash. */
 type Change = { kind: Kind | null; commit: string | null; body: string };
 type Dependency = { name: string; version: string };
@@ -210,10 +211,36 @@ function summarize(body: string): string {
     .replace(/:$/, "");
 }
 
-// ---- pages ---------------------------------------------------------------------------------------
+const escapeHtml = (text: string) =>
+  text.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
-const dayFormatter = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
-const formatDay = (day: string) => dayFormatter.format(new Date(`${day}T00:00:00Z`));
+/** Renders the inline Markdown of a summary, for the filtered feed, which isn't compiled by MDX. */
+export function inlineToHtml(markdown: string, repoUrl: string): string {
+  const kept: string[] = [];
+  const keep = (html: string) => `\0${kept.push(html) - 1}\0`;
+  const link = (href: string, html: string) =>
+    /^(https?:\/\/|\/|#)/.test(href)
+      ? `${keep(`<a href="${href}"${href.startsWith("http") ? ' target="_blank" rel="noopener noreferrer"' : ""}>`)}${html}${keep("</a>")}`
+      : html;
+  let html = markdown
+    .replace(/(?<!`)(`+)(?!`)([^]*?[^`])\1(?!`)/g, (_, _ticks, code: string) =>
+      keep(`<code>${escapeHtml(code.replace(/^ (.*) $/, "$1"))}</code>`),
+    )
+    .replace(/\\([!-/:-@[-`{-~])/g, (_, char: string) => keep(escapeHtml(char)))
+    .replace(/<(https?:\/\/[^\s>]+)>/g, "[$1]($1)");
+  html = escapeHtml(html)
+    .replace(/!?\[([^\]]*)\]\(([^)\s]*)\)/g, (_, text: string, href: string) => link(href, text))
+    .replace(/(?<![\w/&#])#([1-9]\d{1,4})\b/g, (match, issue: string) =>
+      link(`${repoUrl}/issues/${issue}`, match),
+    )
+    .replace(/\*\*(\S(?:[^]*?\S)?)\*\*/g, "<strong>$1</strong>")
+    .replace(/(?<![\w*])([*_])(?=\S)([^*_]*?\S)\1(?![\w*])/g, "<em>$2</em>");
+  // Twice, for code inside of a link's text.
+  for (let i = 0; i < 2; i++) html = html.replace(/\0(\d+)\0/g, (_, index) => kept[index]!);
+  return html;
+}
+
+// ---- pages ---------------------------------------------------------------------------------------
 
 function frontmatter(title: string, description: string): string {
   const data = { title, description, lastUpdated: false, prev: false, next: false };
@@ -238,10 +265,14 @@ function pager(base: string, page: number, pages: number): string {
   return `<nav class="cl-pager" aria-label="Changelog pages">${items.join("")}</nav>`;
 }
 
-/** Writes the changelog routes and returns how many pages there are. */
+/**
+ * Writes the changelog routes, and the data for filtering the feed (src/components/ChangelogFeed.tsx).
+ * Returns how many pages there are.
+ */
 export function writeChangelogPages(
   packages: readonly ChangelogPackage[],
   routesDir: string,
+  generatedDir: string,
   repoUrl: string,
 ): number {
   const dir = path.join(routesDir, "changelog");
@@ -347,9 +378,20 @@ export function writeChangelogPages(
       }
     }
   }
+  const sortedDays = [...days].sort(([a], [b]) => b.localeCompare(a));
+  const entries: FeedEntry[] = sortedDays.flatMap(([date, changes]) =>
+    [...changes.values()].map(({ summary, kind, releases }) => ({
+      date,
+      kind,
+      releases,
+      html: inlineToHtml(summary, repoUrl),
+    })),
+  );
+  fs.writeFileSync(path.join(generatedDir, "changelog-feed.json"), JSON.stringify(entries));
+
   const feed: string[][] = [];
   let room = 0;
-  for (const [day, changes] of [...days].sort(([a], [b]) => b.localeCompare(a))) {
+  for (const [day, changes] of sortedDays) {
     if (room <= 0) {
       feed.push([]);
       room = FEED_CHANGES_PER_PAGE;
@@ -368,10 +410,13 @@ export function writeChangelogPages(
         `Changelog${i > 0 ? ` (page ${i + 1})` : ""}`,
         "Every release of the Solid Primitives packages, newest first",
       ),
+      `import { ChangelogFeed } from "../../components/ChangelogFeed";`,
       "# Changelog",
       "Every release, newest first. Follow a package to its full release notes. Releases that only update dependencies are left out here.",
+      "<ChangelogFeed>",
       ...content,
       pager("/changelog", i + 1, feed.length),
+      "</ChangelogFeed>",
     ]);
   });
   return written;
