@@ -110,11 +110,12 @@ export function concat<A extends any[], V extends ItemsOf<A>>(
 
 /**
  * Remove item from array
- * @returns changed array copy
+ * @returns changed array copy, with the same items if `item` is not in the array
  */
 export const remove = <T>(list: readonly T[], item: T, ...insertItems: T[]): T[] => {
   const index = list.indexOf(item);
-  return splice(list, index, 1, ...insertItems);
+  // splice would count -1 from the end
+  return index === -1 ? list.slice() : splice(list, index, 1, ...insertItems);
 };
 
 /**
