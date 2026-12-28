@@ -30,15 +30,16 @@ export function getSearchParamsRecord(
 ): Record<string, string | string[]> {
   const instance =
     searchParams instanceof URLSearchParams ? searchParams : new URLSearchParams(searchParams);
-  const record: Record<string, string | string[]> = {};
+  // Collected in a Map, because `{}` already has a `constructor` or `toString` before the first param.
+  const record = new Map<string, string | string[]>();
   instance.forEach((value, name) => {
-    const prev = record[name];
+    const prev = record.get(name);
     // Empty string is a real value (`?foo=`), so only a missing key starts a new entry.
-    if (prev === undefined) record[name] = value;
-    else if (typeof prev === "string") record[name] = [prev, value];
+    if (prev === undefined) record.set(name, value);
+    else if (typeof prev === "string") record.set(name, [prev, value]);
     else prev.push(value);
   });
-  return record;
+  return Object.fromEntries(record);
 }
 
 /** @internal */

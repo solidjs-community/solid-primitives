@@ -29,6 +29,17 @@ describe("getSearchParamsRecord", () => {
     expect(getSearchParamsRecord("?foo=bar&foo=")).toEqual({ foo: ["bar", ""] });
     expect(getSearchParamsRecord("?foo=")).toEqual({ foo: "" });
   });
+
+  test("accepts names that are members of Object.prototype", () => {
+    expect(getSearchParamsRecord("?constructor=1&toString=a&toString=b")).toEqual({
+      constructor: "1",
+      toString: ["a", "b"],
+    });
+    expect(Object.entries(getSearchParamsRecord("?__proto__=x&foo=bar"))).toEqual([
+      ["__proto__", "x"],
+      ["foo", "bar"],
+    ]);
+  });
 });
 
 describe("ReactiveSearchParams", () => {
@@ -103,6 +114,15 @@ describe("createLocationSearchParams", () => {
       history.replaceState(null, "", "/?tag=&tag=news");
       const [params] = createLocationSearchParams();
       expect(params.tag).toEqual(["", "news"]);
+      dispose();
+    }));
+
+  test("reads a search param named like a member of Object.prototype", () =>
+    createRoot(dispose => {
+      history.replaceState(null, "", "/?constructor=1&tag=news");
+      const [params] = createLocationSearchParams();
+      expect(params.constructor).toBe("1");
+      expect(params.tag).toBe("news");
       dispose();
     }));
 
