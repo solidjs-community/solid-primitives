@@ -328,6 +328,8 @@ export const createSSE = <T = string>(
     // release the source that failed, a worker keeps its connection until then
     currentCleanup?.();
     currentCleanup = undefined;
+    // set once this source is cleaned up, its errors must not schedule a reconnect after that
+    let released = false;
 
     const handleOpen = (e: Event) => {
       setReadyState(SSEReadyState.OPEN);
@@ -341,9 +343,12 @@ export const createSSE = <T = string>(
     };
 
     const handleError = (e: Event) => {
+      if (released) return;
       const es = e.target as SSESourceHandle;
       setReadyState(es.readyState as SSEReadyStateValue);
       options.onError?.(e);
+      // onError may have disposed the owner, or called close() or reconnect()
+      if (released) return;
 
       if (es.readyState === SSEReadyState.CLOSED) {
         if (retriesLeft > 0) {
@@ -368,7 +373,10 @@ export const createSSE = <T = string>(
 
     setSource(() => es);
     setReadyState(es.readyState as SSEReadyStateValue);
-    currentCleanup = cleanup;
+    currentCleanup = () => {
+      released = true;
+      cleanup();
+    };
   };
 
   const close = () => {

@@ -218,6 +218,29 @@ describe("createSSE", () => {
       expect(calls).toEqual(["open 1", "cleanup 1", "open 2", "cleanup 2"]);
     }));
 
+  it("does not reconnect when onError released the source", () => {
+    for (const release of ["dispose", "close", "reconnect"] as const) {
+      createRoot(dispose => {
+        let opened = 0;
+        const sse = createSSE("https://example.com/events", {
+          initialValue: "waiting",
+          reconnect: { delay: 100 },
+          source: (url, options) => (opened++, makeSSE(url, options)),
+          onError: () => (release === "dispose" ? dispose() : sse[release]()),
+        });
+        vi.advanceTimersByTime(20);
+        flush();
+        (sse.source() as unknown as MockEventSource).simulateError();
+        vi.advanceTimersByTime(1000);
+        flush();
+        // only reconnect() opens another source, and only one
+        expect(opened, release).toBe(release === "reconnect" ? 2 : 1);
+        if (release === "close") expect(sse.data()).toBe("waiting"); // closing is not an error
+        dispose();
+      });
+    }
+  });
+
   it("does not app-reconnect on transient errors (browser handles those)", () =>
     createRoot(dispose => {
       const initialCount = SSEInstances.length;
