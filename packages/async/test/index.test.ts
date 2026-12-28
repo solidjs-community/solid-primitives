@@ -119,6 +119,31 @@ describe("fromJSONStream", () => {
         });
       }),
     ));
+
+  const collect = async (chunks: string[]) => {
+    const values: unknown[] = [];
+    for await (const value of fromJSONStream(() => createStream(chunks))()) values.push(value);
+    return values;
+  };
+
+  test("treats brackets and escaped quotes inside a string as text", async () => {
+    expect(await collect(['{"text": "see [1', ' and {2", "ok": true}'])).toEqual([
+      { text: "see [1" },
+      { text: "see [1 and {2", ok: true },
+    ]);
+    expect(await collect(['{"text": "a \\"quoted', ' word"}'])).toEqual([
+      { text: 'a "quoted' },
+      { text: 'a "quoted word' },
+    ]);
+  });
+
+  test("does not complete or cut the text of an unfinished string", async () => {
+    expect(await collect(['{"text": "yes, t', "hanks,", ' bye"}'])).toEqual([
+      { text: "yes, t" },
+      { text: "yes, thanks," },
+      { text: "yes, thanks, bye" },
+    ]);
+  });
 });
 
 describe("makeAbortable", () => {
