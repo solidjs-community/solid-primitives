@@ -201,6 +201,44 @@ describe("makeAbortable", () => {
       .then(() => expect.fail("filtered error that was not an AbortError"))
       .catch(err => expect(err).toBe(noAbortError));
   });
+
+  // rejects with the reason of the signal, like fetch does
+  const request = (signal: AbortSignal) =>
+    new Promise<string>((_, reject) =>
+      signal.addEventListener("abort", () => reject(signal.reason)),
+    );
+
+  test("filters the rejection of a request that was aborted with a reason", async () => {
+    const [parentSignal, abortParent] = makeAbortable();
+    const [signal, abort, filterAbortError] = makeAbortable({ timeout: 10, chainTo: parentSignal });
+    parentSignal();
+
+    const refetched = request(signal()).catch(filterAbortError);
+    const timedOut = request(signal()).catch(filterAbortError);
+    await expect(refetched).resolves.toBeUndefined();
+    await expect(timedOut).resolves.toBeUndefined();
+
+    const chained = request(signal()).catch(filterAbortError);
+    abortParent();
+    await expect(chained).resolves.toBeUndefined();
+
+    const aborted = request(signal()).catch(filterAbortError);
+    abort("cancelled by the user");
+    await expect(aborted).resolves.toBeUndefined();
+  });
+
+  test("re-throws rejections that are not the reason of an abort", async () => {
+    const [, , filterAbortError] = makeAbortable();
+    await expect(Promise.reject("offline").catch(filterAbortError)).rejects.toBe("offline");
+    await expect(Promise.reject(undefined).catch(filterAbortError)).rejects.toBeUndefined();
+  });
+
+  test("re-throws the reason of an abort that had no signal to abort", async () => {
+    const [signal, abort, filterAbortError] = makeAbortable();
+    abort("offline");
+    signal();
+    await expect(Promise.reject("offline").catch(filterAbortError)).rejects.toBe("offline");
+  });
 });
 
 describe("createAbortable", () => {
@@ -357,6 +395,20 @@ describe("makeAggregated", () => {
         });
       }),
     ));
+  test("keeps falsy values", () => {
+    const [data, addData] = createSignal<number | boolean | string | null>(1);
+    const [aggregated, dispose] = createRoot(dispose => [
+      createAggregated(data, [] as any[]),
+      dispose,
+    ]);
+    for (const value of [0, null, false, "", 2]) {
+      flush();
+      addData(value);
+    }
+    flush();
+    expect(aggregated()).toEqual([1, 0, false, "", 2]);
+    dispose();
+  });
   test("an initial value [] allows to aggregate objects into arrays", () =>
     new Promise<void>(resolve =>
       createRoot(dispose => {

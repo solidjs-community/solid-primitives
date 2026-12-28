@@ -66,6 +66,7 @@ export default defineConfig({
         nav: [
           { text: "Guide", link: "/" },
           { text: "Primitives", link: "/primitives" },
+          { text: "Changelog", link: "/changelog" },
           { text: "Philosophy", link: "/philosophy" },
           { text: "JSR & NPM", link: "/jsr-npm" },
           { text: "Contributors", link: "/contributors" },
