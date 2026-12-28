@@ -148,8 +148,11 @@ export type AbortableOptions = {
 export function makeAbortable(options: AbortableOptions = {}): AbortableReturn {
   let controller: AbortController;
   let timeout: ReturnType<typeof setTimeout> | undefined;
+  // `fetch` rejects with the reason itself, so a string reason never arrives as an "AbortError"
+  const reasons = new Set<unknown>();
   const abort = (reason?: string) => {
     timeout && clearTimeout(timeout);
+    if (reason !== undefined && controller?.signal.aborted === false) reasons.add(reason);
     controller?.abort(reason);
   };
   if (options.chainTo) {
@@ -171,7 +174,7 @@ export function makeAbortable(options: AbortableOptions = {}): AbortableReturn {
     signal,
     abort,
     err => {
-      if (err.name === "AbortError") {
+      if (err?.name === "AbortError" || reasons.has(err)) {
         return undefined;
       }
       throw err;
@@ -267,7 +270,7 @@ export function makeRetrying<T>(
 }
 
 function toArray(item: any) {
-  return Array.isArray(item) ? item : item ? [item] : [];
+  return Array.isArray(item) ? item : item != null ? [item] : [];
 }
 
 /**
