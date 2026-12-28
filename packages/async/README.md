@@ -211,7 +211,7 @@ onCleanup(abort);
 - `abort(reason?)` aborts the current signal, regardless of `autoAbort`
 - if `timeout` is set, the signal aborts itself automatically after that many milliseconds
 - if `chainTo` is set to another `makeAbortable`/`createAbortable` signal accessor, this signal aborts whenever that parent signal does (for any reason — manual `abort()`, `timeout`, or an `autoAbort`'d retry) — handy for cascading an abort down a chain of dependent requests
-- `filterAbortError(err)` returns `undefined` for errors whose `.name` is `"AbortError"` (what `fetch` rejects with when its signal aborts) and re-throws everything else, so you can `.catch(filterAbortError)` without swallowing real failures
+- `filterAbortError(err)` returns `undefined` for errors whose `.name` is `"AbortError"` and for the reasons its own signals were aborted with (`fetch` rejects with the reason when its signal aborts), and re-throws everything else, so you can `.catch(filterAbortError)` without swallowing real failures
 
 ```tsx repl
 import { render } from "@solidjs/web";
