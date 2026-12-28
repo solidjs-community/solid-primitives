@@ -170,4 +170,75 @@ describe("createSelection", () => {
       }
     });
   });
+
+  describe("contentEditable range boundaries", () => {
+    type Boundary = [node: Node, offset: number];
+
+    // text after the editable element must never be counted
+    const readRange = (html: string, getRange: (el: HTMLElement) => [Boundary, Boundary]) => {
+      const { container, unmount } = renderTest(() => (
+        <>
+          <div />
+          <p>after</p>
+        </>
+      ));
+      const el = container.querySelector("div")!;
+      // jsdom does not implement contentEditable
+      el.contentEditable = "true";
+      el.innerHTML = html;
+      const [selection, dispose] = createRoot(dispose => [createSelection()[0], dispose]);
+      try {
+        flush();
+        const [start, end] = getRange(el);
+        window.getSelection()!.setBaseAndExtent(...start, ...end);
+        document.dispatchEvent(new Event("selectionchange"));
+        flush();
+        const [node, ...offsets] = selection();
+        expect(node).toBe(el);
+        return offsets;
+      } finally {
+        dispose();
+        window.getSelection()!.removeAllRanges();
+        unmount();
+      }
+    };
+
+    const contents = (el: Node): [Boundary, Boundary] => [
+      [el, 0],
+      [el, el.childNodes.length],
+    ];
+    const caret = (node: Node, offset: number): [Boundary, Boundary] => [
+      [node, offset],
+      [node, offset],
+    ];
+
+    it.each<[string, string, (el: HTMLElement) => [Boundary, Boundary], [number, number]]>([
+      ["all of a plain text", "Hello world", contents, [0, 11]],
+      ["all of nested elements", "Hello, <b>World</b>!", contents, [0, 13]],
+      ["a nested element", "Hello, <b>World</b>!", el => contents(el.children[0]!), [7, 12]],
+      [
+        "a paragraph up to the start of the next one",
+        "<p>one</p><p>two</p>",
+        el => [
+          [el.children[0]!.firstChild!, 0],
+          [el.children[1]!, 0],
+        ],
+        [0, 3],
+      ],
+      ["a caret between children", "one<br>two", el => caret(el, 2), [3, 3]],
+      ["a caret on an empty line", "one<p><br></p>two", el => caret(el.children[0]!, 0), [3, 3]],
+      [
+        "text nodes",
+        "Hello, <b>World</b>!",
+        el => [
+          [el.firstChild!, 2],
+          [el.children[0]!.firstChild!, 3],
+        ],
+        [2, 10],
+      ],
+      ["an element without text", "<br>", el => caret(el, 0), [NaN, NaN]],
+    ])("reads the text offsets of %s", (_, html, getRange, expected) => {
+      expect(readRange(html, getRange)).toEqual(expected);
+    });
+  });
 });
