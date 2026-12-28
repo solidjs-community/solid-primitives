@@ -4,7 +4,7 @@
 
 # @solid-primitives/async
 
-[![size](https://img.shields.io/badge/size-1.16_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/async)
+[![size](https://img.shields.io/badge/size-1.2_kB-blue?style=for-the-badge)](https://bundlephobia.com/package/@solid-primitives/async)
 [![version](https://img.shields.io/npm/v/@solid-primitives/async?style=for-the-badge)](https://www.npmjs.com/package/@solid-primitives/async)
 [![stage](https://img.shields.io/endpoint?style=for-the-badge&url=https%3A%2F%2Fraw.githubusercontent.com%2Fsolidjs-community%2Fsolid-primitives%2Fmain%2Fassets%2Fbadges%2Fstage-1.json)](https://github.com/solidjs-community/solid-primitives#contribution-process)
 
@@ -211,7 +211,7 @@ onCleanup(abort);
 - `abort(reason?)` aborts the current signal, regardless of `autoAbort`
 - if `timeout` is set, the signal aborts itself automatically after that many milliseconds
 - if `chainTo` is set to another `makeAbortable`/`createAbortable` signal accessor, this signal aborts whenever that parent signal does (for any reason — manual `abort()`, `timeout`, or an `autoAbort`'d retry) — handy for cascading an abort down a chain of dependent requests
-- `filterAbortError(err)` returns `undefined` for errors whose `.name` is `"AbortError"` (what `fetch` rejects with when its signal aborts) and re-throws everything else, so you can `.catch(filterAbortError)` without swallowing real failures
+- `filterAbortError(err)` returns `undefined` for errors whose `.name` is `"AbortError"` and for the reasons its own signals were aborted with (`fetch` rejects with the reason when its signal aborts), and re-throws everything else, so you can `.catch(filterAbortError)` without swallowing real failures
 
 ```tsx repl
 import { render } from "@solidjs/web";

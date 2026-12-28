@@ -141,14 +141,15 @@ export const flatten = <T extends any[]>(arr: T): FlattenArray<T>[] =>
   arr.reduce((flat, next) => flat.concat(Array.isArray(next) ? (flatten as any)(next) : next), []);
 
 /**
- * Sort an array by object key, or multiple keys
+ * Sort an array by object key, or multiple keys. Every next key only orders the items that are equal by the previous ones.
  * @returns changed array copy
  */
 export const sortBy = <T>(
   arr: T[],
   ...paths: T extends object ? (Many<keyof T> | Many<(item: T) => any>)[] : Many<(item: T) => any>[]
 ): T[] =>
-  flatten(paths).reduce(
+  // the sort is stable, so sorting by the most significant key has to come last
+  flatten(paths).reduceRight(
     (source, path) =>
       sort(source, (a, b) =>
         typeof path === "function"

@@ -66,8 +66,10 @@ const failures: string[] = [];
 const version = ogVersion();
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const MIN_BYTES = 20_000;
+/** Every card fetches its images from GitHub, where a single request can fail. */
+const ATTEMPTS = 4;
 
-async function render(pathAndQuery: string): Promise<void> {
+async function render(pathAndQuery: string, attempt = 1): Promise<void> {
   try {
     const res = await server.fetch(new Request(new URL(pathAndQuery, "http://localhost")));
     const type = res.headers.get("content-type") ?? "";
@@ -84,6 +86,10 @@ async function render(pathAndQuery: string): Promise<void> {
     fs.writeFileSync(path.join(clientDir, publicPath), bytes);
     staticPath.set(pathAndQuery, publicPath);
   } catch (err) {
+    if (attempt < ATTEMPTS) {
+      await new Promise(resolve => setTimeout(resolve, attempt * 1000));
+      return render(pathAndQuery, attempt + 1);
+    }
     failures.push(`${pathAndQuery.slice(0, 140)}…  ${err}`);
   }
 }
