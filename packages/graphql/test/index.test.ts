@@ -365,13 +365,10 @@ describe("gql comments", () => {
   });
 
   test("keeps a # inside a block string", () => {
+    const text = '"""see "#1" and #2"""';
     expect(gql`
       mutation {
-        post(
-          text: """
-          see "#1" and #2
-          """
-        ) # note
+        post(text: ${text}) # note
       }
     `).toEqual('mutation { post(text: """see "#1" and #2""") }');
   });
@@ -384,6 +381,8 @@ describe("gql comments", () => {
       "#\n".repeat(50_000),
       '"'.repeat(100_001),
       '"#\n'.repeat(50_000),
+      '"' + '\\"'.repeat(50_000),
+      '"""' + '\\"""'.repeat(50_000),
     ]) {
       const start = performance.now();
       // a hand-built template strings array: exactly `input`, no added whitespace

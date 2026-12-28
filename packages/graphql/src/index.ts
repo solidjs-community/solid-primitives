@@ -336,8 +336,8 @@ export function makeMultipartBody(query: string, variables: object): FormData {
 }
 
 // Strings are matched first, because a `#` inside them doesn't start a comment.
-// Every part consumes at least one character it can't give back, so long runs of `#` or `"` take linear time.
-const STRING_OR_COMMENT = /"""(?:\\"""|(?!""")[^])*"""|"(?:\\.|[^"\\\r\n])*"|#[^\r\n]*/g;
+// The closing quotes are optional, so an unterminated string is not scanned again from every quote in it.
+const STRING_OR_COMMENT = /"""(?:\\"""|(?!""")[^])*(?:""")?|"(?:\\.|[^"\\\r\n])*"?|#[^\r\n]*/g;
 
 /**
  * Creates a GraphQL query string.
