@@ -143,6 +143,30 @@ describe("sortBy", () => {
       { x: "b", y: 4 },
     ]);
   });
+
+  test("the first key takes precedence", () => {
+    const source = [
+      { name: "Bob", age: 20 },
+      { name: "Ann", age: 40 },
+      { name: "Ann", age: 30 },
+    ];
+    const byName = [
+      { name: "Ann", age: 30 },
+      { name: "Ann", age: 40 },
+      { name: "Bob", age: 20 },
+    ];
+
+    expect(sortBy(source, ["name", "age"])).toEqual(byName);
+    expect(sortBy(source, "name", "age")).toEqual(byName);
+    expect(
+      sortBy(
+        source,
+        ({ name }) => name,
+        ({ age }) => age,
+      ),
+    ).toEqual(byName);
+    expect(sortBy(source, ["age", "name"]).map(({ age }) => age)).toEqual([20, 30, 40]);
+  });
 });
 
 describe("merge", () => {
