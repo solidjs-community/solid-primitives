@@ -24,8 +24,7 @@ export const getTextNodes = (startNode: Node): Node[] => {
 };
 
 const getRangePos = (container: Node, offset: number, parent: Node, texts: Node[]) => {
-  // getTextNodes also walks the siblings after parent, so texts[0] can be outside of it
-  if (!texts[0] || !parent.contains(texts[0])) return NaN;
+  if (!texts[0]) return NaN;
   // On an element, offset counts child nodes, so let a range measure the text before it
   const range = document.createRange();
   range.setStart(parent, 0);
