@@ -3,3 +3,5 @@
 ---
 
 Fix `createSSE` never reconnecting when `reconnect` is an object without `retries`, which defaults to `Infinity`.
+
+The failed source is now also cleaned up before reconnecting, so sources from `makeSSEWorker` no longer leak a connection and a listener on every retry.
