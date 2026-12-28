@@ -181,6 +181,39 @@ describe("mapRange", () => {
     dispose();
   });
 
+  it("keeps the items of a fractional range which did not change", () =>
+    createRoot(dispose => {
+      let created = 0;
+      const mapped = mapRange(
+        () => 0.8,
+        () => -0.8,
+        () => 0.3,
+        () => created++,
+      );
+      expect(mapped()).toHaveLength(6);
+      mapped();
+      expect(created).toBe(6);
+      dispose();
+    }));
+
+  it("disposes new items if mapping another one fails", () =>
+    createRoot(dispose => {
+      let live = 0;
+      const mapped = mapRange(
+        () => 0,
+        () => 3,
+        () => 1,
+        n => {
+          if (n === 1) throw new Error("test");
+          live++;
+          onCleanup(() => live--);
+        },
+      );
+      expect(mapped).toThrow("test");
+      expect(live).toBe(0);
+      dispose();
+    }));
+
   it("disposes on remove and cleanup", () => {
     const [start, setStart] = createSignal(4);
     const [to, setTo] = createSignal(8);

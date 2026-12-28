@@ -9,7 +9,15 @@ import {
   createMemo,
 } from "solid-js";
 import { isServer, type JSX } from "@solidjs/web";
-import { abs, accessor, rangeLength, type RangeProps, sign, toFunction } from "./common.ts";
+import {
+  abs,
+  accessor,
+  rangeLength,
+  type RangeProps,
+  sign,
+  stepsBetween,
+  toFunction,
+} from "./common.ts";
 
 /**
  * Reactively maps a number range of specified `stop`, `to` and `step`, with a callback function - underlying helper for the `<Range>` control flow.
@@ -100,23 +108,30 @@ export function mapRange<T>(
 
     const newItems: T[] = [];
     const newDisposers: VoidFunction[] = [];
-    const oldDisposers: (VoidFunction | undefined)[] = disposers;
+    // `n` is rounded in each step, in this range and in the previous one
+    const roundings = 4 + newLength + items.length;
+    const added: number[] = [];
+    const kept = new Set<number>();
 
-    for (let i = 0, n = start; i < newLength; i++, n += step) {
-      let index = (n - prevStart) / prevStep;
-      if (index < 1 && index + Number.EPSILON > 1) index = 1;
-      const dispose = oldDisposers[index];
-      // keep the item if the number was in the previous range
-      if (dispose) {
-        newItems[i] = items[index]!;
-        newDisposers[i] = dispose;
-        oldDisposers[index] = undefined;
-      } else {
-        mapper(i, n, newItems, newDisposers);
+    try {
+      for (let i = 0, n = start; i < newLength; i++, n += step) {
+        const index = stepsBetween(prevStart, n, prevStep, roundings);
+        // keep the item if the number was in the previous range
+        if (index in disposers && !kept.has(index)) {
+          newItems[i] = items[index]!;
+          newDisposers[i] = disposers[index]!;
+          kept.add(index);
+        } else {
+          mapper(i, n, newItems, newDisposers);
+          added.push(i);
+        }
       }
+    } catch (err) {
+      added.forEach(i => newDisposers[i]!());
+      throw err;
     }
 
-    oldDisposers.forEach(f => f?.());
+    disposers.forEach((f, i) => kept.has(i) || f());
     disposers = newDisposers;
     return (items = newItems);
   };
