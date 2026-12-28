@@ -310,6 +310,10 @@ abstract class Color implements IColor {
   }
 }
 
+/** Two hex digits for a 0-255 channel, which can be fractional: `50%` is parsed to `127.5`. */
+const toHex = (channel: number): string =>
+  Math.round(channel).toString(16).padStart(2, "0").toUpperCase();
+
 /**
  * RGB color with red/green/blue stored as integers in `[0, 255]` and alpha as a
  * float in `[0, 1]`. This is the canonical representation — hex strings and `rgb()`
@@ -390,20 +394,9 @@ class RGBColor extends Color {
   toString(format: ColorFormat | "css" = "css"): string {
     switch (format) {
       case "hex":
-        return `#${(
-          this.red.toString(16).padStart(2, "0") +
-          this.green.toString(16).padStart(2, "0") +
-          this.blue.toString(16).padStart(2, "0")
-        ).toUpperCase()}`;
+        return `#${toHex(this.red)}${toHex(this.green)}${toHex(this.blue)}`;
       case "hexa":
-        return `#${(
-          this.red.toString(16).padStart(2, "0") +
-          this.green.toString(16).padStart(2, "0") +
-          this.blue.toString(16).padStart(2, "0") +
-          Math.round(this.alpha * 255)
-            .toString(16)
-            .padStart(2, "0")
-        ).toUpperCase()}`;
+        return `#${toHex(this.red)}${toHex(this.green)}${toHex(this.blue)}${toHex(this.alpha * 255)}`;
       case "css":
       case "rgb":
         return `rgb(${this.red}, ${this.green}, ${this.blue}${
@@ -436,7 +429,7 @@ class RGBColor extends Color {
 
   /** Packs red/green/blue into a 24-bit integer via bitwise shifts (alpha is not included). */
   override toHexInt(): number {
-    return (this.red << 16) | (this.green << 8) | this.blue;
+    return (Math.round(this.red) << 16) | (Math.round(this.green) << 8) | Math.round(this.blue);
   }
 
   /**
