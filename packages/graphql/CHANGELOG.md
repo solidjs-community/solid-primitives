@@ -1,5 +1,13 @@
 # @solid-primitives/graphql
 
+## 3.0.1
+
+### Patch Changes
+
+- 6106a03: Fix `gql` cutting the query at a `#` inside a string, such as `color: "#fff"`.
+- Updated dependencies [b0f8e10]
+  - @solid-primitives/utils@7.1.2
+
 ## 3.0.0
 
 ### Major Changes

@@ -1,5 +1,13 @@
 # @solid-primitives/until
 
+## 2.0.1
+
+### Patch Changes
+
+- d006410: Fix `raceTimeout` causing an unhandled rejection when one of the promises rejects first.
+- Updated dependencies [b0f8e10]
+  - @solid-primitives/utils@7.1.2
+
 ## 2.0.0
 
 ### Major Changes
