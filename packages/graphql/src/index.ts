@@ -335,6 +335,10 @@ export function makeMultipartBody(query: string, variables: object): FormData {
   return formData;
 }
 
+// Strings are matched first, because a `#` inside them doesn't start a comment.
+// Every part consumes at least one character it can't give back, so long runs of `#` or `"` take linear time.
+const STRING_OR_COMMENT = /"""(?:\\"""|(?!""")[^])*"""|"(?:\\.|[^"\\\r\n])*"|#[^\r\n]*/g;
+
 /**
  * Creates a GraphQL query string.
  */
@@ -342,8 +346,7 @@ export const gql = (query: TemplateStringsArray, ...expressions: any[]): string 
   query
     .map((s, i) => `${s}${expressions[i] ?? ""}`)
     .join("")
-    // `[^\r\n]*` always matches, so there is no backtracking: linear time even for a long run of `#`
-    .replace(/#[^\r\n]*/g, "")
+    .replace(STRING_OR_COMMENT, match => (match[0] === "#" ? "" : match))
     .replace(/\r?\n|\r/g, "")
     .replace(/\s{2,}/g, " ")
     .trim();

@@ -353,9 +353,38 @@ describe("gql comments", () => {
     `).toEqual("query { a }");
   });
 
+  test("keeps a # inside a string", () => {
+    expect(gql`
+      mutation {
+        setColor(color: "#fff", label: "a \\"#1\\" b") {
+          # "quoted" note
+          id
+        }
+      }
+    `).toEqual('mutation { setColor(color: "#fff", label: "a \\"#1\\" b") { id } }');
+  });
+
+  test("keeps a # inside a block string", () => {
+    expect(gql`
+      mutation {
+        post(
+          text: """
+          see "#1" and #2
+          """
+        ) # note
+      }
+    `).toEqual('mutation { post(text: """see "#1" and #2""") }');
+  });
+
   // The previous regex (`/#.+\r?\n/`) was quadratic: 160k characters took about 19 seconds.
-  test("runs in linear time on a long run of #", () => {
-    for (const input of ["#".repeat(100_000), "# ".repeat(100_000), "#\n".repeat(50_000)]) {
+  test("runs in linear time on a long run of # or quotes", () => {
+    for (const input of [
+      "#".repeat(100_000),
+      "# ".repeat(100_000),
+      "#\n".repeat(50_000),
+      '"'.repeat(100_001),
+      '"#\n'.repeat(50_000),
+    ]) {
       const start = performance.now();
       // a hand-built template strings array: exactly `input`, no added whitespace
       gql(Object.assign([input], { raw: [input] }) as unknown as TemplateStringsArray);
