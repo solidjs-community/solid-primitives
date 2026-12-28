@@ -31,6 +31,13 @@ describe("parseColor", () => {
       expect(parseColor("rgb(0 0 0)").toString("hex")).toBe("#000000");
     });
 
+    it("rounds fractional channels in hex", () => {
+      const color = parseColor("rgb(50% 12.5% 33.3 / 50%)");
+      expect(color.toString("hex")).toBe("#802021");
+      expect(color.toString("hexa")).toBe("#80202180");
+      expect(color.toHexInt()).toBe(0x802021);
+    });
+
     it("converts rgb with alpha to hexa", () => {
       expect(parseColor("rgb(0 0 0 / 0.5)").toString("hexa")).toBe("#00000080");
     });
