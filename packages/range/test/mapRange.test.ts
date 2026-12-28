@@ -123,6 +123,64 @@ describe("mapRange", () => {
     dispose();
   });
 
+  it("maps only added numbers when the direction changes", () => {
+    const [start, setStart] = createSignal(0);
+    const [to, setTo] = createSignal(4);
+    const captured: number[] = [];
+
+    const [dispose, mapped] = createRoot(
+      dispose =>
+        [
+          dispose,
+          mapRange(
+            start,
+            to,
+            () => 1,
+            n => {
+              captured.push(n);
+              return n;
+            },
+          ),
+        ] as const,
+    );
+
+    expect(mapped()).toEqual([0, 1, 2, 3]);
+
+    setStart(4);
+    setTo(1);
+    flush();
+    expect(mapped()).toEqual([4, 3, 2]);
+    expect(captured).toEqual([0, 1, 2, 3, 4]);
+
+    dispose();
+  });
+
+  it("keeps the number of items when a fractional range updates", () => {
+    const [to, setTo] = createSignal(0.5);
+
+    const [dispose, mapped] = createRoot(
+      dispose =>
+        [
+          dispose,
+          mapRange(
+            () => 1,
+            to,
+            () => 0.1,
+            n => n,
+          ),
+        ] as const,
+    );
+
+    expect(mapped()).toHaveLength(5);
+
+    setTo(0);
+    flush();
+    expect(mapped()).toHaveLength(10);
+    expect(mapped()[0]).toBe(1);
+
+    dispose();
+  });
+
   it("disposes on remove and cleanup", () => {
     const [start, setStart] = createSignal(4);
     const [to, setTo] = createSignal(8);

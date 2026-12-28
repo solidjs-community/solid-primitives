@@ -9,7 +9,7 @@ import {
   createMemo,
 } from "solid-js";
 import { isServer, type JSX } from "@solidjs/web";
-import { abs, accessor, ceil, floor, min, type RangeProps, toFunction } from "./common.ts";
+import { abs, accessor, rangeLength, type RangeProps, sign, toFunction } from "./common.ts";
 
 /**
  * Reactively maps a number range of specified `stop`, `to` and `step`, with a callback function - underlying helper for the `<Range>` control flow.
@@ -46,8 +46,7 @@ export function mapRange<T>(
   let disposers: VoidFunction[] = [],
     items: T[] = [],
     prevStart = 0,
-    prevTo = 0,
-    prevStep = getStep(),
+    prevStep = 1,
     fallback = false;
 
   onCleanup(() => disposers.forEach(f => f()));
@@ -66,8 +65,10 @@ export function mapRange<T>(
     );
 
   const mapNewRange = (start: number, to: number, step: number): T[] => {
+    const newLength = rangeLength(start, to, step);
+
     // new range is empty
-    if (start === to) {
+    if (newLength === 0) {
       disposers.forEach(f => f());
 
       if (options.fallback) {
@@ -90,52 +91,29 @@ export function mapRange<T>(
       return (items = []);
     }
 
-    let n = start,
-      i = 0;
-
     if (fallback) {
       fallback = false;
       disposers[0]!();
       items = [];
+      disposers = [];
     }
 
-    // previous range was empty
-    if (!items.length) {
-      // a memo reading the range only updates when it gets a new array
-      items = [];
-      for (; n < to; i++, n += step) mapper(i, n, items, disposers);
-      return items;
-    }
-
-    const newLength = ceil((to - start) / step);
-    const newItems = new Array(newLength) as T[];
-    const newDisposers = new Array(newLength) as VoidFunction[];
+    const newItems: T[] = [];
+    const newDisposers: VoidFunction[] = [];
     const oldDisposers: (VoidFunction | undefined)[] = disposers;
-    let end: number;
 
-    // front - add
-    if (start < prevStart) {
-      end = min(ceil((prevStart - start) / step), newLength);
-      for (n = start; i < end; i++, n += step) mapper(i, n, newItems, newDisposers);
-    }
-
-    // body - keep/add
-    end = ceil((min(prevTo, to) - start) / step);
-    for (; i < end; n += step, i++) {
+    for (let i = 0, n = start; i < newLength; i++, n += step) {
       let index = (n - prevStart) / prevStep;
-      if (Number.isInteger(index) || (index < 1 && index + Number.EPSILON > 1)) {
-        index = ceil(index);
+      if (index < 1 && index + Number.EPSILON > 1) index = 1;
+      const dispose = oldDisposers[index];
+      // keep the item if the number was in the previous range
+      if (dispose) {
         newItems[i] = items[index]!;
-        newDisposers[i] = disposers[index]!;
+        newDisposers[i] = dispose;
         oldDisposers[index] = undefined;
       } else {
         mapper(i, n, newItems, newDisposers);
       }
-    }
-
-    // back - add
-    if (to > prevTo) {
-      for (; i < newLength; i++, n += step) mapper(i, n, newItems, newDisposers);
     }
 
     oldDisposers.forEach(f => f?.());
@@ -154,21 +132,13 @@ export function mapRange<T>(
       if (!isServer && DEV) console.warn("Range cannot have a step of 0");
       return items;
     }
-    let _start = getStart();
-    let _to = getTo();
-    _step = abs(_step);
-    const positive = _start <= _to;
-    if (!positive) {
-      const temp = _start;
-      const x = (_start - _to) / _step;
-      _start = _start - (Number.isInteger(x) ? x - 1 : floor(x)) * _step;
-      _to = temp + _step;
-    }
+    const _start = getStart();
+    const _to = getTo();
+    _step = abs(_step) * sign(_to - _start || 1);
     const list = untrack(mapNewRange.bind(void 0, _start, _to, _step));
     prevStart = _start;
-    prevTo = _to;
     prevStep = _step;
-    return positive ? list : [...list].reverse();
+    return list;
   };
 }
 
