@@ -206,7 +206,7 @@ export function createMap<K, V>(initial?: [K, V][]): SignalMap<K, V> {
   return new Proxy(() => [...map], {
     get: (_, b) => {
       const value = map[b as keyof typeof map];
-      if (typeof value !== "function") return value;
+      if (typeof value !== "function" || b === "constructor") return value;
       if (!bound.has(b)) bound.set(b, value.bind(map));
       return bound.get(b);
     },

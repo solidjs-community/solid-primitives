@@ -809,6 +809,10 @@ describe("createMap", () => {
     expect(map.get).toBe(map.get);
   });
 
+  it("does not bind the constructor", () => {
+    expect(createMap().constructor).toBe(ReactiveMap);
+  });
+
   it("keeps methods bound to the map they came from", () => {
     const map = createMap<string, number>([["a", 1]]);
     const other = createMap<string, number>([["a", 2]]);
