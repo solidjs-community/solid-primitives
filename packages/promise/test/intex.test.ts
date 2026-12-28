@@ -95,6 +95,14 @@ describe("raceTimeout", () => {
     await vi.advanceTimersByTimeAsync(50);
     expect(done).toBe(reason);
   });
+
+  test("disposes the promises before the caller continues", async () => {
+    const calls: string[] = [];
+    const pending = Object.assign(new Promise(() => {}), { dispose: () => calls.push("dispose") });
+    await raceTimeout([pending, Promise.resolve()], 100).then(() => calls.push("resolved"));
+    await raceTimeout([pending, Promise.reject()], 100).catch(() => calls.push("rejected"));
+    expect(calls).toEqual(["dispose", "resolved", "dispose", "rejected"]);
+  });
 });
 
 describe("until", () => {
