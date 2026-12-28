@@ -224,9 +224,9 @@ export function makeRetrying<T>(
   options: RetryOptions = {},
 ): () => AsyncGenerator<T, void> {
   const delay = options.delay ?? 5000;
-  let retries = options.retries ?? 3;
 
   return async function* retrying(v?: T): AsyncGenerator<T> {
+    let retries = options.retries ?? 3;
     let result: T | PromiseLike<T> | AsyncIterable<T> | undefined;
     while (true) {
       try {
@@ -248,7 +248,6 @@ export function makeRetrying<T>(
         }
       } catch (_error) {
         if (retries-- <= 0) {
-          retries = options.retries ?? 3;
           throw new Error(`retry failed ${options.retries ?? 3} times`);
         }
         if (delay) await new Promise<void>(resolve => setTimeout(resolve, delay));
