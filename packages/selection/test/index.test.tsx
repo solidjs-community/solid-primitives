@@ -2,8 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import { render } from "@solidjs/web";
 
-import { createSelection } from "../src/index.js";
+import { createSelection, getTextNodes } from "../src/index.js";
 import { createRoot, flush, type JSX } from "solid-js";
+
+describe("getTextNodes", () => {
+  it("returns the text nodes inside the node in order, but not the ones after it", () => {
+    const container = document.createElement("div");
+    container.innerHTML = "<div>Hello, <b>World</b>!</div><button>Save</button> now";
+    const text = (node: Node) => getTextNodes(node).map(text => text.textContent);
+
+    expect(text(container.querySelector("div")!)).toEqual(["Hello, ", "World", "!"]);
+    expect(text(container.querySelector("b")!)).toEqual(["World"]);
+    expect(text(container)).toEqual(["Hello, ", "World", "!", "Save", " now"]);
+  });
+});
 
 describe("createSelection", () => {
   const renderTest = (component: () => JSX.Element) => {
