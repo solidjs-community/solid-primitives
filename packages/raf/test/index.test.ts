@@ -353,6 +353,20 @@ describe("targetFPS", () => {
 });
 
 describe("createMs", () => {
+  it.each([
+    ["number", 100],
+    ["accessor", () => 100],
+  ] as const)("starts over once the limit is passed (%s)", (_, limit) => {
+    const ms = root(() => createMs(60, limit));
+    const values = Array.from({ length: 10 }, () => {
+      vi.advanceTimersToNextFrame();
+      flush();
+      return ms();
+    });
+    // the fake frames are 16 ms apart, so none of them lands on 100 exactly
+    expect(values).toEqual([0, 16, 32, 48, 64, 80, 96, 112, 0, 16]);
+  });
+
   it("yields a timestamp starting at approximately zero", () => {
     const ms = root(() => createMs(60));
     expect(ms()).toBeLessThanOrEqual(3);
