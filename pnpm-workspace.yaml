@@ -5,10 +5,11 @@ packages:
 overrides:
   react: 19.2.7
   react-dom: 19.2.7
-  # @kobalte/solidbase 3.0.0 hard-pins @solidjs/meta and @solidjs/router to next builds. Force the stable
-  # 2.0.x so the site (and solidbase) share a single copy of each, and no pre-release is installed.
+  # @kobalte/solidbase 3.0.0 hard-pins @solidjs/meta, @solidjs/router and @kobalte/core to pre-releases.
+  # Force the stable 2.x so the site (and solidbase) share a single copy of each.
   '@solidjs/meta': 2.0.0
   '@solidjs/router': 2.0.1
+  '@kobalte/core': ^2.1.2
   # Dev-tooling advisories fixed by a minor/patch release (lodash, postcss-selector-parser,
   # cross-spawn, terser, ws, semver, @vercel/og -> satori).
   lodash@<4.18.0: ^4.18.0
