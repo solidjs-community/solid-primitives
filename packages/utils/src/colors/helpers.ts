@@ -315,8 +315,8 @@ const toHex = (channel: number): string =>
   Math.round(channel).toString(16).padStart(2, "0").toUpperCase();
 
 /**
- * RGB color with red/green/blue stored as integers in `[0, 255]` and alpha as a
- * float in `[0, 1]`. This is the canonical representation — hex strings and `rgb()`
+ * RGB color with red/green/blue stored as numbers in `[0, 255]` (rounded for hex output) and
+ * alpha as a float in `[0, 1]`. This is the canonical representation — hex strings and `rgb()`
  * strings parse directly into this class, and all other spaces delegate `toHexInt()`
  * through an RGB conversion.
  */
