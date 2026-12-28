@@ -61,7 +61,7 @@
     "test:ssr": "pnpm run vitest --mode ssr"
   },
   "peerDependencies": {
-    "@solid-primitives/utils": "^7.1.1",
+    "@solid-primitives/utils": "^7.1.2",
     "@solidjs/web": "catalog:peer",
     "solid-js": "catalog:peer"
   },
