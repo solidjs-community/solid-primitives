@@ -1,7 +1,6 @@
 import { isServer } from "@solidjs/web";
 import { keys } from "@solid-primitives/utils";
-import { type Component } from "solid-js";
-import { makeEventListener } from "./eventListener.ts";
+import { type Component, createMemo, createRenderEffect } from "solid-js";
 
 export type WindowEventProps = {
   [K in keyof WindowEventMap as `on${Capitalize<K>}` | `on${K}`]?: (
@@ -19,8 +18,23 @@ const attachPropListeners = (
   props: WindowEventProps | DocumentEventProps,
 ) => {
   keys(props).forEach(attr => {
-    if (attr.startsWith("on") && typeof props[attr] === "function")
-      makeEventListener(target, attr.substring(2).toLowerCase(), props[attr] as any);
+    if (!attr.startsWith("on")) return;
+    const type = attr.substring(2).toLowerCase();
+    // Client-only (the components return early on the server): neither takes a hydration id (#1181).
+    // The memo keeps the listener in place while the prop gives the same function.
+    const listener = createMemo(() => props[attr] as EventListener | undefined, {
+      transparent: true,
+    });
+    // a render effect, so a listener is in place during setup
+    createRenderEffect(
+      listener,
+      handler => {
+        if (typeof handler !== "function") return;
+        target.addEventListener(type, handler);
+        return () => target.removeEventListener(type, handler);
+      },
+      { transparent: true },
+    );
   });
 };
 
