@@ -6,6 +6,7 @@ import {
   get,
   sortBy,
   merge,
+  remove,
   removeItems,
   filterInstance,
   filterOutInstance,
@@ -94,6 +95,21 @@ describe("get", () => {
     expect(get(original, "c", "inner", "x")).toBe("baz");
     expect(get(original, "d", 2, 0)).toBe("bar");
     expect(original).toEqual(originalCopy);
+  });
+});
+
+describe("remove", () => {
+  test("removes or replaces the first occurrence of the item", () => {
+    expect(remove([1, 2, 3, 2], 2)).toEqual([1, 3, 2]);
+    expect(remove([1, 2, 3, 2], 2, 8, 9)).toEqual([1, 8, 9, 3, 2]);
+  });
+
+  test("returns an unchanged copy when the item is missing", () => {
+    const source = [1, 2, 3];
+    const result = remove(source, 4);
+    expect(result).toEqual([1, 2, 3]);
+    expect(result).not.toBe(source);
+    expect(remove(source, 4, 5)).toEqual([1, 2, 3]);
   });
 });
 
