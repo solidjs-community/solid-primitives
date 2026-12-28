@@ -105,7 +105,8 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
       .filter(
         element =>
           !isInside(element.closest("[hidden], [inert]")) &&
-          !(element.matches(":disabled") && isInside(element.closest("[disabled]"))),
+          !(element.matches(":disabled") && isInside(element.closest("[disabled]"))) &&
+          !element.matches('input[type="hidden"]'),
       )
       .map((element, domIndex) => ({ element, domIndex, tabIndex: element.tabIndex }))
       .sort((a, b) =>
@@ -203,7 +204,7 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
           subtree: true,
           childList: true,
           attributes: true,
-          attributeFilter: ["tabindex", "disabled", "hidden", "inert"],
+          attributeFilter: ["tabindex", "disabled", "hidden", "inert", "type"],
         });
       }
 

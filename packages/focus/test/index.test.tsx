@@ -444,6 +444,42 @@ describe("createFocusTrap", () => {
     }
   });
 
+  test("leaves hidden inputs out of the first and last element", async () => {
+    // A form often carries an id or a token in a hidden input, and focus() does nothing there.
+    const container = document.createElement("form");
+    const id = document.createElement("input");
+    const field = document.createElement("input");
+    const save = document.createElement("button");
+    const token = document.createElement("input");
+    id.type = "hidden";
+    token.type = "hidden";
+    container.append(id, field, save, token);
+
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, restoreFocus: false });
+      return dispose;
+    });
+
+    settle();
+    expect(focused).toBe(field);
+    field.dispatchEvent(tabKey(true));
+    expect(focused).toBe(save);
+    save.dispatchEvent(tabKey(false));
+    expect(focused).toBe(field);
+
+    // Once it is a visible field, the input is the last element.
+    token.type = "text";
+    await Promise.resolve(); // Deliver the MutationObserver callback before advancing timers.
+    vi.runAllTimers();
+    flush(); // Move the wrap handlers to the new last element.
+    focused = null;
+    save.dispatchEvent(tabKey(false));
+    expect(focused).toBeNull();
+    token.dispatchEvent(tabKey(false));
+    expect(focused).toBe(field);
+    dispose();
+  });
+
   test.each([
     ["hidden", "section"],
     ["inert", "section"],
