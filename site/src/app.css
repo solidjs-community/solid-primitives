@@ -658,13 +658,13 @@ article:has(.pl-hero) > [class*="content_"] {
 }
 
 /* The theme only collapses the top nav into its hamburger menu below 500px (it was designed
-   for a short 2-item nav). With 6 items (Guide/Primitives/Philosophy/JSR & NPM/Contributors/
-   Security) that leaves a wide "tablet" range where every link is forced onto one flat row
-   with no room to breathe. Widen the collapse threshold so it switches to the hamburger well
+   for a short 2-item nav). With 8 items (Guide/Primitives/Changelog/Philosophy/JSR & NPM/
+   Contributors/Security/Migration) that leaves a wide "tablet" range where every link is forced
+   onto a second row (the theme stacks the header up to 1100px). Widen the collapse threshold so it switches to the hamburger well
    before that gets cramped. Matches the theme's own selector/specificity approach (`!important`
    attribute selectors against the hashed CSS-module class names) since Header.module.css's
    500px query already uses `!important` on the same properties. */
-@media screen and (max-width: 900px) {
+@media screen and (max-width: 1100px) {
   [class*="_top-nav_"] > *:not([class*="_mobile-nav-menu_"]) {
     display: none !important;
   }
@@ -776,4 +776,61 @@ article:has(.pl-hero) > [class*="content_"] {
   .pl-footer-bottom {
     flex-direction: column;
   }
+}
+
+/* Changelog pages (scripts/changelog.ts) */
+.cl-anchor {
+  scroll-margin-top: 6rem;
+}
+.cl-meta {
+  margin: -1rem 0 0;
+  font-size: 0.85rem;
+  color: color-mix(in hsl, var(--sb-text-color) 70%, transparent);
+}
+.cl-kind {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 0.4rem;
+  font-family: var(--sb-font-mono);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sb-text-color);
+  background: color-mix(in hsl, var(--sb-decoration-color) 15%, transparent);
+}
+p.cl-kind {
+  margin: 0 0 -0.75rem;
+}
+.cl-kind.cl-minor {
+  background: color-mix(in hsl, var(--pl-primary) 22%, transparent);
+}
+.cl-kind.cl-major {
+  color: #fff;
+  background: #c2182f;
+}
+.cl-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 3rem;
+  font-size: 0.9rem;
+}
+.cl-pager a {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid color-mix(in hsl, var(--sb-decoration-color) 25%, transparent);
+  border-radius: 0.5rem;
+  color: var(--sb-text-color);
+  text-decoration: none;
+}
+.cl-pager a:hover,
+.cl-pager a:focus-visible {
+  border-color: var(--pl-primary);
+  color: var(--pl-primary);
+}
+.cl-pager a[aria-current="page"] {
+  border-color: var(--pl-primary);
+  background: color-mix(in hsl, var(--pl-primary) 15%, transparent);
+  font-weight: 600;
 }

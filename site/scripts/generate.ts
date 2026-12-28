@@ -6,6 +6,14 @@ import { fileURLToPath } from "url";
 import { getModulesData, type ModuleData } from "../../scripts/utils/index.js";
 import { STORYBOOK_URL } from "../src/config.js";
 import { fetchProjectStats, type ProjectStats } from "../src/lib/project-stats.js";
+import {
+  ensureFullHistory,
+  getReleaseDates,
+  parseChangelog,
+  releaseAnchor,
+  writeChangelogPages,
+  type ChangelogPackage,
+} from "./changelog.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -209,11 +217,8 @@ function cleanReadme(readme: string, name: string): string {
       )
       // remove badge lines (size/version/stage/lerna/tested-with-vitest etc.)
       .replace(/^\[!\[.+\]\(.+\)\]\(.+\)\n*/gm, "")
-      // point relative CHANGELOG links at GitHub
-      .replace(
-        /(\[CHANGELOG\.md\])(\(\.\/CHANGELOG\.md\))/i,
-        (_, p1) => `${p1}(${GITHUB_REPO}/blob/main/packages/${name}/CHANGELOG.md)`,
-      )
+      // point relative CHANGELOG links at the package's changelog page
+      .replace(/\[CHANGELOG\.md\]\(\.\/CHANGELOG\.md\)/i, `[changelog](/changelog/${name})`)
       // drop the Installation section — we render a consistent one ourselves
       .replace(/##\s+installation[\r\n]+```[^`]*```\n*/gi, "")
       .trim()
@@ -286,7 +291,8 @@ function buildMetaTable(
   storyId: string | null,
 ): string {
   const stage = module.primitive!.stage;
-  const version = PRERELEASE_TAG ? `${module.version} (${PRERELEASE_TAG})` : module.version;
+  const versionLink = `[${module.version}](/changelog/${module.name}#${releaseAnchor(module.version)})`;
+  const version = PRERELEASE_TAG ? `${versionLink} (${PRERELEASE_TAG})` : versionLink;
   const headers = ["Stage", "Category", "Version", "Last Updated"];
   const cells = [
     `<span class="stage-badge stage-${stage}">${stage}</span>`,
@@ -380,6 +386,10 @@ async function main() {
   // Packages that have never been released (version 0.0.0) can't come from esm.sh yet.
   const unreleased = new Set(modules.filter(m => m.version === "0.0.0").map(m => m.name));
 
+  ensureFullHistory(rootDir, GITHUB_REPO);
+  const releaseDates = getReleaseDates(rootDir);
+  const changelogs: ChangelogPackage[] = [];
+
   const byCategory = new Map<string, ModuleData[]>();
 
   for (const module of modules) {
@@ -396,11 +406,23 @@ async function main() {
 
     await fsp.writeFile(path.join(routesDir, `${module.name}.mdx`), page);
 
+    const changelogPath = path.join(packagesDir, module.name, "CHANGELOG.md");
+    changelogs.push({
+      name: module.name,
+      title: getDisplayName(module.name),
+      changelog: parseChangelog(
+        fs.existsSync(changelogPath) ? await fsp.readFile(changelogPath, "utf8") : "",
+        releaseDates.get(module.name) ?? new Map(),
+      ),
+    });
+
     const category = module.primitive!.category;
     const list = byCategory.get(category) ?? [];
     list.push(module);
     byCategory.set(category, list);
   }
+
+  const changelogPages = writeChangelogPages(changelogs, routesDir, GITHUB_REPO);
 
   const categories = [...byCategory.keys()].sort(categorySort);
 
@@ -470,7 +492,7 @@ async function main() {
 
   // oxlint-disable-next-line no-console
   console.log(
-    `\nGenerated ${modules.length} package pages across ${categories.length} categories.\n`,
+    `\nGenerated ${modules.length} package pages across ${categories.length} categories and ${changelogPages} changelog pages.\n`,
   );
 }
 
