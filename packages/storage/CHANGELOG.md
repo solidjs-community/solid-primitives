@@ -1,5 +1,18 @@
 # @solid-primitives/storage
 
+## 5.0.3
+
+### Patch Changes
+
+- d914e53: `cookieStorage.setItem` no longer throws `URIError` for emoji and other characters outside the basic
+  multilingual plane, and a `%` that is not part of a decodable escape sequence (as in `100%` or
+  `5%fee`) now reads back instead of throwing.
+- 97d2c66: On the server, `cookieStorage` now sends one `Set-Cookie` header per cookie instead of joining them
+  with commas, writes to the headers from the `getResponseHeaders` option, and reads back a newly written
+  value when the request carried a cookie of the same name.
+- Updated dependencies [b0f8e10]
+  - @solid-primitives/utils@7.1.2
+
 ## 5.0.2
 
 ### Patch Changes

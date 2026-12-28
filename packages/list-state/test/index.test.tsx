@@ -1,4 +1,5 @@
 import { describe, test, expect, vi } from "vitest";
+import { flush } from "solid-js";
 import { createListState, createMultiSelectListState } from "../src/index.js";
 
 describe("createListState", () => {
@@ -176,6 +177,20 @@ describe("createListState", () => {
       initialActive: "c",
     });
     expect(() => onKeyDownNoLoop(new KeyboardEvent("keydown", { key: "ArrowDown" }))).not.toThrow();
+  });
+
+  test("starts from the edge of the list when the active item is no longer in it", () => {
+    for (const [key, expected] of [
+      ["ArrowDown", "a"],
+      ["ArrowUp", "b"],
+    ] as const) {
+      let items = ["a", "b", "c"];
+      const { active, onKeyDown } = createListState({ items: () => items, initialActive: "c" });
+      items = ["a", "b"];
+      onKeyDown(new KeyboardEvent("keydown", { key }));
+      flush();
+      expect(active(), key).toBe(expected);
+    }
   });
 });
 
@@ -406,5 +421,28 @@ describe("createMultiSelectListState", () => {
     expect(() =>
       onKeyDown(new KeyboardEvent("keydown", { key: "Home", shiftKey: true })),
     ).not.toThrow();
+  });
+
+  test("starts from the edge of the list when the cursor item is no longer in it", () => {
+    for (const [key, shiftKey, expected] of [
+      ["ArrowDown", false, "a"],
+      ["ArrowUp", false, "b"],
+      ["ArrowDown", true, "a"],
+      ["ArrowUp", true, "b"],
+    ] as const) {
+      let items = ["a", "b", "c"];
+      const { cursor, active, selected, onKeyDown } = createMultiSelectListState({
+        items: () => items,
+        initialCursor: "c",
+        initialActive: ["c"],
+      });
+      items = ["a", "b"];
+      onKeyDown(new KeyboardEvent("keydown", { key, shiftKey }));
+      flush();
+      const name = shiftKey ? `Shift+${key}` : key;
+      expect(cursor(), name).toBe(expected);
+      expect(active(), name).toEqual([expected]);
+      expect(selected(), name).toEqual(shiftKey ? [expected] : []);
+    }
   });
 });

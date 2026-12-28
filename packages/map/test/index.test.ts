@@ -809,6 +809,16 @@ describe("createMap", () => {
     expect(map.get).toBe(map.get);
   });
 
+  it("returns the callable map from set", () => {
+    const map = createMap<string, number>();
+    const result = map.set("a", 1).set("b", 2);
+    expect(result).toBe(map);
+    expect(result()).toEqual([
+      ["a", 1],
+      ["b", 2],
+    ]);
+  });
+
   it("does not bind the constructor", () => {
     expect(createMap().constructor).toBe(ReactiveMap);
   });

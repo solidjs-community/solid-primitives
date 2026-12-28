@@ -1,5 +1,15 @@
 # @solid-primitives/map
 
+## 1.0.2
+
+### Patch Changes
+
+- 434cbb4: Bind the methods returned by the deprecated `createMap` proxy to the underlying map, so `get`, `set`, `has`, `delete`, `forEach` and iteration no longer throw on the value it returns.
+
+  The bound function is cached, so `map.get` is the same function object on every read, and a bound method ignores a later `.call`: `map.get.call(other, k)` reads the bound map, not `other`.
+
+- 8058dee: `set` on the value returned by the deprecated `createMap` now returns that callable map, as its type says, instead of the underlying `ReactiveMap`.
+
 ## 1.0.1
 
 ### Patch Changes

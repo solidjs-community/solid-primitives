@@ -203,7 +203,7 @@ export function createMap<K, V>(initial?: [K, V][]): SignalMap<K, V> {
   // Methods have to be bound to the map: called through the proxy, `this`
   // would be the proxy function, and every Map method rejects that receiver.
   const bound = new Map<PropertyKey, unknown>();
-  return new Proxy(() => [...map], {
+  const proxy = new Proxy(() => [...map], {
     get: (_, b) => {
       const value = map[b as keyof typeof map];
       if (typeof value !== "function" || b === "constructor") return value;
@@ -211,6 +211,12 @@ export function createMap<K, V>(initial?: [K, V][]): SignalMap<K, V> {
       return bound.get(b);
     },
   }) as SignalMap<K, V>;
+  // `set` returns the map it was called on, which here is the callable proxy.
+  bound.set("set", (key: K, value: V) => {
+    map.set(key, value);
+    return proxy;
+  });
+  return proxy;
 }
 
 /** @deprecated Use `new ReactiveWeakMap(initial)` instead. */

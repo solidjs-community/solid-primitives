@@ -145,7 +145,9 @@ export function createMultiSelectListState<T>(
     if (_items.length === 0) return;
     const _itemCount = _items.length;
     const _cursor = cursor();
-    const _cursorIndex = _cursor !== undefined ? _items.indexOf(_cursor) : undefined;
+    // a cursor item that is no longer in the list counts as none
+    const _cursorIndex =
+      _cursor !== undefined && _items.includes(_cursor) ? _items.indexOf(_cursor) : undefined;
     const _active = active();
 
     if (nextKeys().includes(eventKey)) {
