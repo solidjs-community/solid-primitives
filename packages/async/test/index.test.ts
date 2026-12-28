@@ -232,6 +232,13 @@ describe("makeAbortable", () => {
     await expect(Promise.reject("offline").catch(filterAbortError)).rejects.toBe("offline");
     await expect(Promise.reject(undefined).catch(filterAbortError)).rejects.toBeUndefined();
   });
+
+  test("re-throws the reason of an abort that had no signal to abort", async () => {
+    const [signal, abort, filterAbortError] = makeAbortable();
+    abort("offline");
+    signal();
+    await expect(Promise.reject("offline").catch(filterAbortError)).rejects.toBe("offline");
+  });
 });
 
 describe("createAbortable", () => {

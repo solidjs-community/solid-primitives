@@ -152,7 +152,7 @@ export function makeAbortable(options: AbortableOptions = {}): AbortableReturn {
   const reasons = new Set<unknown>();
   const abort = (reason?: string) => {
     timeout && clearTimeout(timeout);
-    if (reason !== undefined) reasons.add(reason);
+    if (reason !== undefined && controller?.signal.aborted === false) reasons.add(reason);
     controller?.abort(reason);
   };
   if (options.chainTo) {
