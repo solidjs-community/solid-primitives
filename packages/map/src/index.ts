@@ -200,8 +200,16 @@ export type SignalMap<K, V> = Accessor<[K, V][]> & ReactiveMap<K, V>;
 /** @deprecated Use `new ReactiveMap(initial)` instead. */
 export function createMap<K, V>(initial?: [K, V][]): SignalMap<K, V> {
   const map = new ReactiveMap(initial);
+  // Methods have to be bound to the map: called through the proxy, `this`
+  // would be the proxy function, and every Map method rejects that receiver.
+  const bound = new Map<PropertyKey, unknown>();
   return new Proxy(() => [...map], {
-    get: (_, b) => map[b as keyof typeof map],
+    get: (_, b) => {
+      const value = map[b as keyof typeof map];
+      if (typeof value !== "function") return value;
+      if (!bound.has(b)) bound.set(b, value.bind(map));
+      return bound.get(b);
+    },
   }) as SignalMap<K, V>;
 }
 
