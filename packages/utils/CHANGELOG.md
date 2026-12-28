@@ -1,5 +1,12 @@
 # @solid-primitives/utils
 
+## 7.1.3
+
+### Patch Changes
+
+- 89473df: Fix invalid hex strings for colors with fractional channels, such as `rgb(50% 50% 50%)`.
+- f4b29dc: Fix `sortBy` with multiple keys giving priority to the last key instead of the first.
+
 ## 7.1.2
 
 ### Patch Changes

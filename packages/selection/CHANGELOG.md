@@ -1,5 +1,15 @@
 # @solid-primitives/selection
 
+## 1.0.2
+
+### Patch Changes
+
+- b2b411c: Fix `createSelection` offsets when a contentEditable selection starts or ends on an element instead of a text node
+- e878f4d: Fix `getTextNodes` including the text after the given node, which let a selection end outside of its element.
+- Updated dependencies [89473df]
+- Updated dependencies [f4b29dc]
+  - @solid-primitives/utils@7.1.3
+
 ## 1.0.1
 
 ### Patch Changes

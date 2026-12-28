@@ -1,5 +1,12 @@
 # @solid-primitives/async
 
+## 0.0.103
+
+### Patch Changes
+
+- f7a3453: Fix `createAggregated` dropping `0`, `false` and empty strings from an aggregated array.
+- 7ae98f3: Fix `filterAbortError` re-throwing when a request was aborted by a refetch, a timeout, a chained signal or `abort(reason)`.
+
 ## 0.0.102
 
 ### Patch Changes

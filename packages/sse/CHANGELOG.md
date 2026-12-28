@@ -1,5 +1,19 @@
 # @solid-primitives/sse
 
+## 1.0.3
+
+### Patch Changes
+
+- 9d105de: Fix `createSSE` never reconnecting when `reconnect` is an object without `retries`, which defaults to `Infinity`.
+
+  The failed source is now also cleaned up before reconnecting, so sources from `makeSSEWorker` no longer leak a connection and a listener on every retry.
+
+  Disposing the owner or calling `close()` or `reconnect()` inside of `onError` no longer schedules another reconnect.
+
+- Updated dependencies [89473df]
+- Updated dependencies [f4b29dc]
+  - @solid-primitives/utils@7.1.3
+
 ## 1.0.2
 
 ### Patch Changes
