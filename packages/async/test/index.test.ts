@@ -395,6 +395,20 @@ describe("makeAggregated", () => {
         });
       }),
     ));
+  test("keeps falsy values", () => {
+    const [data, addData] = createSignal<number | boolean | string | null>(1);
+    const [aggregated, dispose] = createRoot(dispose => [
+      createAggregated(data, [] as any[]),
+      dispose,
+    ]);
+    for (const value of [0, null, false, "", 2]) {
+      flush();
+      addData(value);
+    }
+    flush();
+    expect(aggregated()).toEqual([1, 0, false, "", 2]);
+    dispose();
+  });
   test("an initial value [] allows to aggregate objects into arrays", () =>
     new Promise<void>(resolve =>
       createRoot(dispose => {
