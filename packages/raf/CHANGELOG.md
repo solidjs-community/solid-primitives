@@ -1,5 +1,13 @@
 # @solid-primitives/raf
 
+## 4.0.2
+
+### Patch Changes
+
+- e810d49: createMs: reset the counter once it passes `limit`. It only reset when a frame landed exactly on the limit, so with browser frame timestamps it usually kept counting.
+- Updated dependencies [b0f8e10]
+  - @solid-primitives/utils@7.1.2
+
 ## 4.0.1
 
 ### Patch Changes

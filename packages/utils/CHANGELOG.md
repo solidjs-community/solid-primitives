@@ -1,5 +1,11 @@
 # @solid-primitives/utils
 
+## 7.1.2
+
+### Patch Changes
+
+- b0f8e10: Fix `remove` dropping the last item when the array doesn't contain the item to remove.
+
 ## 7.1.1
 
 ### Patch Changes
