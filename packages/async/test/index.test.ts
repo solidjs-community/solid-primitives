@@ -229,6 +229,17 @@ describe("makeRetrying", () => {
     const result = wrapped()[Symbol.asyncIterator]().next();
     await expect(result).rejects.toThrow();
   });
+
+  test("starts every call with all its retries", async () => {
+    let calls = 0;
+    // every other request fails, so each call needs exactly one retry
+    const fetcher = () =>
+      calls++ % 2 === 0 ? Promise.reject(new Error("retry")) : Promise.resolve(calls);
+    const wrapped = makeRetrying(fetcher, { delay: 0, retries: 1 });
+    expect(await wrapped().next()).toEqual({ done: false, value: 2 });
+    expect(await wrapped().next()).toEqual({ done: false, value: 4 });
+    expect(await wrapped().next()).toEqual({ done: false, value: 6 });
+  });
 });
 
 describe("makeAggregated", () => {
