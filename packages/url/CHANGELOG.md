@@ -1,5 +1,13 @@
 # @solid-primitives/url
 
+## 0.2.3
+
+### Patch Changes
+
+- 97c9310: Fix `getSearchParamsRecord` and `createLocationSearchParams` throwing for search params such as `?constructor=1`.
+- Updated dependencies [b0f8e10]
+  - @solid-primitives/utils@7.1.2
+
 ## 0.2.2
 
 ### Patch Changes
