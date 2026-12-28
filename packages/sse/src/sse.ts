@@ -302,7 +302,8 @@ export const createSSE = <T = string>(
         ? { retries: 0, delay: 0 }
         : options.reconnect;
 
-  let retriesLeft = reconnectConfig.retries ?? 0;
+  const maxRetries = reconnectConfig.retries ?? Infinity;
+  let retriesLeft = maxRetries;
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
 
   const clearReconnectTimer = () => {
@@ -316,7 +317,7 @@ export const createSSE = <T = string>(
 
   /** Open a fresh connection, resetting the retry counter and terminal error. */
   const connect = (resolvedUrl: string) => {
-    retriesLeft = reconnectConfig.retries ?? 0;
+    retriesLeft = maxRetries;
     setTerminalError(undefined);
     _open(resolvedUrl);
   };
@@ -324,6 +325,9 @@ export const createSSE = <T = string>(
   /** Internal: open connection, decrement retries on terminal errors. */
   const _open = (resolvedUrl: string) => {
     clearReconnectTimer();
+    // release the source that failed, a worker keeps its connection until then
+    currentCleanup?.();
+    currentCleanup = undefined;
 
     const handleOpen = (e: Event) => {
       setReadyState(SSEReadyState.OPEN);
