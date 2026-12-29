@@ -104,19 +104,7 @@ export const createCameras = (): Accessor<MediaDeviceInfo[]> => {
  *
  * If the array does not contain a device of a certain kind, you cannot get permissions, as requesting permissions requires requesting a stream on any device of the kind.
  */
-export const useDevices: () => Accessor<MediaDeviceInfo[]> = createHydratableSingletonRoot(() => {
-  if (isServer) {
-    return () => [] as MediaDeviceInfo[];
-  }
-  const [devices, setDevices] = createSignal<MediaDeviceInfo[]>([]);
-  const enumerate = () => {
-    navigator.mediaDevices.enumerateDevices().then(d => setDevices(d as MediaDeviceInfo[]));
-  };
-  enumerate();
-  navigator.mediaDevices.addEventListener("devicechange", enumerate);
-  onCleanup(() => navigator.mediaDevices.removeEventListener("devicechange", enumerate));
-  return devices;
-});
+export const useDevices: () => Accessor<MediaDeviceInfo[]> = createHydratableSingletonRoot(() => createDevices());
 
 /**
  * Creates a hydratable singleton root list of all media devices that are microphones
