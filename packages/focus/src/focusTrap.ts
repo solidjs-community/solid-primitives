@@ -105,7 +105,8 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
       .filter(
         element =>
           !isInside(element.closest("[hidden], [inert]")) &&
-          !(element.matches(":disabled") && isInside(element.closest("[disabled]"))),
+          !(element.matches(":disabled") && isInside(element.closest("[disabled]"))) &&
+          !element.matches('input[type="hidden"]'),
       )
       .map((element, domIndex) => ({ element, domIndex, tabIndex: element.tabIndex }))
       .sort((a, b) =>
@@ -186,7 +187,19 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
         focusInitially(container, firstFocusElement());
       });
 
-      const observer = new MutationObserver(() => {
+      const observer = new MutationObserver(records => {
+        // Of the `type` changes, only those to or from "hidden" affect the list. Others, such as a
+        // show-password toggle, must not move focus.
+        if (
+          records.every(
+            ({ attributeName, oldValue, target }) =>
+              attributeName === "type" &&
+              oldValue?.toLowerCase() !== "hidden" &&
+              !(target as Element).matches('input[type="hidden"]'),
+          )
+        )
+          return;
+
         afterPaint(() => {
           if (!active) return;
           const elements = loadFocusableElements(container);
@@ -203,7 +216,8 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
           subtree: true,
           childList: true,
           attributes: true,
-          attributeFilter: ["tabindex", "disabled", "hidden", "inert"],
+          attributeFilter: ["tabindex", "disabled", "hidden", "inert", "type"],
+          attributeOldValue: true,
         });
       }
 
