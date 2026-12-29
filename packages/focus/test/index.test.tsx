@@ -444,6 +444,29 @@ describe("createFocusTrap", () => {
     }
   });
 
+  test("does not move focus when a password field is shown as text", async () => {
+    const container = document.createElement("form");
+    const first = document.createElement("button");
+    const password = document.createElement("input");
+    password.type = "password";
+    container.append(first, password);
+
+    const dispose = createRoot(dispose => {
+      createFocusTrap({ element: container, restoreFocus: false });
+      return dispose;
+    });
+
+    settle();
+    expect(focused).toBe(first);
+    focused = null;
+
+    password.type = "text";
+    await Promise.resolve();
+    vi.runAllTimers();
+    expect(focused).toBeNull();
+    dispose();
+  });
+
   test("leaves hidden inputs out of the first and last element", async () => {
     // A form often carries an id or a token in a hidden input, and focus() does nothing there.
     const container = document.createElement("form");

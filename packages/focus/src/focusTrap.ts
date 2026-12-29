@@ -187,7 +187,19 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
         focusInitially(container, firstFocusElement());
       });
 
-      const observer = new MutationObserver(() => {
+      const observer = new MutationObserver(records => {
+        // Of the `type` changes, only those to or from "hidden" affect the list. Others, such as a
+        // show-password toggle, must not move focus.
+        if (
+          records.every(
+            ({ attributeName, oldValue, target }) =>
+              attributeName === "type" &&
+              oldValue?.toLowerCase() !== "hidden" &&
+              !(target as Element).matches('input[type="hidden"]'),
+          )
+        )
+          return;
+
         afterPaint(() => {
           if (!active) return;
           const elements = loadFocusableElements(container);
@@ -205,6 +217,7 @@ export const createFocusTrap = (props: CreateFocusTrapProps): void => {
           childList: true,
           attributes: true,
           attributeFilter: ["tabindex", "disabled", "hidden", "inert", "type"],
+          attributeOldValue: true,
         });
       }
 
