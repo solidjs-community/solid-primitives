@@ -12,7 +12,8 @@ const YEAR = 365 * 24 * 60 * 60;
 */
 
 export function parseCookie(cookie: string, key: string): string | undefined {
-  return cookie.match(new RegExp(`(^| )${key}=([^;]+)`))?.[2];
+  const escapedKey = key.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  return cookie.match(new RegExp(`(^| )${escapedKey}=([^;]+)`))?.[2];
 }
 
 /**
