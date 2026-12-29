@@ -39,7 +39,7 @@
       "createFocusSignal"
     ],
     "category": "Inputs",
-    "gzip": 5280
+    "gzip": 5350
   },
   "keywords": [
     "solid",
