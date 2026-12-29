@@ -330,7 +330,7 @@ const [refs, setRefs] = createSignal<Element[]>([]);
 Type for the `ref` prop
 
 ```ts
-export type Ref<T> = T | ((el: T) => void) | undefined;
+export type Ref<T> = T | ((el: T) => void) | undefined | Ref<T>[];
 ```
 
 ### `RefProps`

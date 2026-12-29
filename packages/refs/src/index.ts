@@ -5,7 +5,7 @@ import { isServer, type JSX } from "@solidjs/web";
 /**
  * Type for the `ref` prop
  */
-export type Ref<T> = T | ((el: T) => void) | undefined;
+export type Ref<T> = JSX.Ref<T>;
 
 /**
  * Component properties with types for `ref` prop
@@ -41,7 +41,11 @@ export interface RefProps<T> {
  * ```
  */
 export function mergeRefs<T>(...refs: Ref<T>[]): (el: T) => void {
-  return chain(refs as ((el: T) => void)[]);
+  return chain(
+    (refs as unknown[])
+      .flat(Infinity)
+      .filter((ref): ref is (el: T) => void => typeof ref === "function"),
+  );
 }
 
 /**
@@ -219,7 +223,7 @@ export function Refs(props: { ref: Ref<Element[]>; children: JSX.Element }): JSX
   const resolved = children(() => props.children);
   if (isServer) return resolved as unknown as JSX.Element;
 
-  const cb = props.ref as (els: Element[]) => void;
+  const cb = mergeRefs(props.ref);
 
   let prev: Element[] = [];
 
@@ -255,7 +259,7 @@ export function Ref(props: { ref: Ref<Element | undefined>; children: JSX.Elemen
   const resolved = children(() => props.children);
   if (isServer) return resolved as unknown as JSX.Element;
 
-  const cb = props.ref as (el: Element | undefined) => void;
+  const cb = mergeRefs(props.ref);
 
   let prev: Element | undefined;
 
