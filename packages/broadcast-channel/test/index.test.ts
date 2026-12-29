@@ -195,6 +195,74 @@ describe("makeBroadcastChannel", () => {
   });
 });
 
+describe("makeBroadcastChannel shared by several users", () => {
+  const mount = (channelName: string) =>
+    createRoot(dispose => ({ ...makeBroadcastChannel<MsgType>(channelName), dispose }));
+
+  const listen = (user: ReturnType<typeof mount>) => {
+    const received: MsgType[] = [];
+    user.onMessage(e => received.push(e.data));
+    return received;
+  };
+
+  const postFromOtherTab = (channelName: string) =>
+    buildMockBroadcastChannel(channelName).postMessage("hi");
+
+  test("close() followed by the owner cleanup counts a user only once", () => {
+    const first = mount("close-then-cleanup");
+    const second = mount("close-then-cleanup");
+    const received = listen(second);
+
+    first.close();
+    first.dispose();
+    postFromOtherTab("close-then-cleanup");
+    expect(received).toEqual(["hi"]);
+
+    second.dispose();
+  });
+
+  test("a closed user leaves a channel opened after it alone", () => {
+    const first = mount("close-then-reopen");
+    first.close();
+    const second = mount("close-then-reopen");
+    const received = listen(second);
+
+    first.dispose();
+    postFromOtherTab("close-then-reopen");
+    expect(received).toEqual(["hi"]);
+
+    second.dispose();
+  });
+
+  test("a listener added after the others left gets each message once", () => {
+    const sender = mount("listen-again");
+    const first = mount("listen-again");
+    listen(first);
+    first.dispose();
+    const second = mount("listen-again");
+    const received = listen(second);
+
+    postFromOtherTab("listen-again");
+    expect(received).toEqual(["hi"]);
+
+    second.dispose();
+    sender.dispose();
+  });
+
+  test("the owner cleanup removes a listener added after close()", () => {
+    const sender = mount("listen-after-close");
+    const user = mount("listen-after-close");
+    user.close();
+    const received = listen(user);
+    user.dispose();
+
+    postFromOtherTab("listen-after-close");
+    expect(received).toEqual([]);
+
+    sender.dispose();
+  });
+});
+
 describe("createBroadcastChannel", () => {
   test("checking instances from BroadcastChannel constructor", () => {
     createRoot(dispose => {
