@@ -19,7 +19,11 @@
       "createDevices",
       "createMicrophones",
       "createSpeakers",
-      "createCameras"
+      "createCameras",
+      "useDevices",
+      "useMicrophones",
+      "useSpeakers",
+      "useCameras"
     ],
     "category": "Display & Media",
     "gzip": 379

@@ -55,6 +55,36 @@ const cameras = createCameras();
 // => Accessor<MediaDeviceInfo[]>  (kind === "videoinput")
 ```
 
+### `useDevices`
+
+Returns a [singleton root](https://github.com/solidjs-community/solid-primitives/tree/main/packages/rootless#createSingletonRoot) reactive accessor for the full list of [`MediaDeviceInfo`](https://developer.mozilla.org/en-US/docs/Web/API/MediaDeviceInfo) objects available to the browser. The list updates automatically whenever devices are added or removed.
+
+```ts
+import { useDevices } from "@solid-primitives/devices";
+
+const devices = useDevices();
+// => Accessor<MediaDeviceInfo[]>
+
+createEffect(() => console.log(devices()));
+```
+
+### `useMicrophones` / `useSpeakers` / `useCameras`
+
+Filtered convenience primitives that each return a [singleton root](https://github.com/solidjs-community/solid-primitives/tree/main/packages/rootless#createSingletonRoot) accessor for a specific device kind. Each one only re-runs downstream computations when a device of its own kind changes — devices of other kinds changing do not trigger updates.
+
+```ts
+import { useMicrophones, useSpeakers, useCameras } from "@solid-primitives/devices";
+
+const microphones = useMicrophones();
+// => Accessor<MediaDeviceInfo[]>  (kind === "audioinput")
+
+const speakers = useSpeakers();
+// => Accessor<MediaDeviceInfo[]>  (kind === "audiooutput")
+
+const cameras = useCameras();
+// => Accessor<MediaDeviceInfo[]>  (kind === "videoinput")
+```
+
 ## API
 
 ```ts
@@ -63,9 +93,15 @@ function createDevices(): Accessor<MediaDeviceInfo[]>;
 function createMicrophones(): Accessor<MediaDeviceInfo[]>;
 function createSpeakers(): Accessor<MediaDeviceInfo[]>;
 function createCameras(): Accessor<MediaDeviceInfo[]>;
+
+function useDevices(): Accessor<MediaDeviceInfo[]>;
+
+function useMicrophones(): Accessor<MediaDeviceInfo[]>;
+function useSpeakers(): Accessor<MediaDeviceInfo[]>;
+function useCameras(): Accessor<MediaDeviceInfo[]>;
 ```
 
-All four primitives:
+All eight primitives:
 
 - Are SSR-safe — return an empty array on the server.
 - Require no arguments.
