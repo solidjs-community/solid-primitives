@@ -187,9 +187,9 @@ export class ReactiveSearchParams extends URLSearchParams {
     super.append(name, value);
     this.#notify(name);
   }
-  override delete(name: string): void {
-    if (!super.has(name)) return;
-    super.delete(name);
+  override delete(name: string, value?: string): void {
+    if (!super.has(name, value)) return;
+    super.delete(name, value);
     this.#notify(name);
   }
   override set(name: string, value: string): void {
@@ -212,9 +212,9 @@ export class ReactiveSearchParams extends URLSearchParams {
     this.#track(name);
     return super.getAll(name);
   }
-  override has(name: string): boolean {
+  override has(name: string, value?: string): boolean {
     this.#track(name);
-    return super.has(name);
+    return super.has(name, value);
   }
   override toString(): string {
     this.#track(WHOLE);

@@ -94,6 +94,32 @@ describe("ReactiveSearchParams", () => {
     expect(params.has("foo")).toBe(false);
     expect(params.toString()).toBe("bar=2");
   });
+
+  test("delete() with a value removes only that value", () =>
+    createRoot(dispose => {
+      const params = new ReactiveSearchParams("tag=a&tag=b&page=1");
+      const updates = vi.fn();
+
+      createEffect(() => params.getAll("tag"), updates, { defer: true });
+
+      params.delete("tag", "c");
+      flush();
+      expect(params.toString()).toBe("tag=a&tag=b&page=1");
+      expect(updates).not.toHaveBeenCalled();
+
+      params.delete("tag", "a");
+      flush();
+      expect(params.toString()).toBe("tag=b&page=1");
+      expect(updates).toHaveBeenCalledTimes(1);
+
+      dispose();
+    }));
+
+  test("has() with a value checks the value too", () => {
+    const params = createSearchParams("tag=a&tag=b");
+    expect(params.has("tag", "b")).toBe(true);
+    expect(params.has("tag", "c")).toBe(false);
+  });
 });
 
 describe("createLocationSearchParams", () => {
