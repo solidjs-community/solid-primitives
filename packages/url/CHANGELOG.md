@@ -1,5 +1,13 @@
 # @solid-primitives/url
 
+## 0.2.4
+
+### Patch Changes
+
+- 4c3b976: Fix `ReactiveSearchParams` ignoring the `value` argument of `delete(name, value)` and `has(name, value)`. `delete("tag", "a")` used to remove every `tag`.
+- Updated dependencies [8b31485]
+  - @solid-primitives/event-listener@3.0.3
+
 ## 0.2.3
 
 ### Patch Changes

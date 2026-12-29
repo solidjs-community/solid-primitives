@@ -1,5 +1,11 @@
 # @solid-primitives/refs
 
+## 3.0.2
+
+### Patch Changes
+
+- fe04a4b: Accept Solid 2 array refs (`JSX.Ref<T>`, including nested arrays) in `mergeRefs`, `<Ref>` and `<Refs>`.
+
 ## 3.0.1
 
 ### Patch Changes
