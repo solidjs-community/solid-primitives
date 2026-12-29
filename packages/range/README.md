@@ -490,7 +490,6 @@ function IndexRange<T>(
 
 ###### (PRs Welcome)
 
-- [ ] Currently the `mapRange` is handling decremanting ranges by swapping `start` and `to` with each other, and then cloning and reversing the mapped array. Doing this during the range mapping could possibly be more performant.
 - [ ] For Ranges, because of how numbers are calculated, fractions might sometimes loose precision. E.g. a range from `1.64` to `2` by `0.2` step would generate numbers: `[1.64, 1.8399999999999999]` instead of `[1.64, 1.84]`.
 - [ ] Both `mapRange` and `indexRange` are missing index arguments in the mapping function.
 

@@ -54,6 +54,18 @@ describe("indexRange", () => {
       dispose();
     }));
 
+  it("does not add an item past the end of a fractional range", () =>
+    createRoot(dispose => {
+      const mapped = indexRange(
+        () => 0.1,
+        () => 0.4,
+        () => 0.1,
+        n => n(),
+      )();
+      expect(mapped).toHaveLength(3);
+      dispose();
+    }));
+
   it("updates to correct array", () => {
     const [start, setStart] = createSignal(-3.5);
     const [to, setTo] = createSignal(0.2);

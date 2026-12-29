@@ -34,6 +34,22 @@ describe("createNumericRange", () => {
       dispose();
     }));
 
+  it("fractional step does not add an item past the end", () =>
+    createRoot(dispose => {
+      const ascending = createNumericRange(0, 1, 0.1)();
+      expect(ascending).toHaveLength(10);
+      expect(ascending[9]).toBeCloseTo(0.9);
+
+      const descending = createNumericRange(1, 0, 0.1)();
+      expect(descending).toHaveLength(10);
+      expect(descending[0]).toBe(1);
+      expect(descending[9]).toBeCloseTo(0.1);
+
+      expect(createNumericRange(0.1, 0.4, 0.1)()).toHaveLength(3);
+      expect(createNumericRange(0, 1.01, 0.5)()).toEqual([0, 0.5, 1]);
+      dispose();
+    }));
+
   it("reactive single argument", () => {
     const [to, setTo] = createSignal(3);
     const [dispose, nums] = createRoot(dispose => [dispose, createNumericRange(to)] as const);
