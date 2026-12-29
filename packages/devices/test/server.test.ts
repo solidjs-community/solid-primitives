@@ -30,4 +30,24 @@ describe.each(builds)("API doesn't break in SSR (%s)", (_, load) => {
     const { createCameras } = await load();
     expect(createCameras()()).toEqual([]);
   });
+
+  test("useDevices() - SSR", async () => {
+    const { useDevices } = await load();
+    expect(useDevices()()).toEqual([]);
+  });
+
+  test("useMicrophones() - SSR", async () => {
+    const { useMicrophones } = await load();
+    expect(useMicrophones()()).toEqual([]);
+  });
+
+  test("useSpeakers() - SSR", async () => {
+    const { useSpeakers } = await load();
+    expect(useSpeakers()()).toEqual([]);
+  });
+
+  test("useCameras() - SSR", async () => {
+    const { useCameras } = await load();
+    expect(useCameras()()).toEqual([]);
+  });
 });

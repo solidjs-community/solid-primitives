@@ -1,12 +1,20 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { affects, createRoot, flush, refresh } from "solid-js";
-import { createDevices, createMicrophones } from "../src/index.ts";
+import { affects, createRoot, flush, refresh, type Refreshable } from "solid-js";
+import { createDevices, createMicrophones, useDevices, useMicrophones } from "../src/index.ts";
 import {
   expectInvariant,
   runReaderScenario,
   type ReaderReport,
 } from "../../../scripts/test-utils/reader-scenario.ts";
 import { renderStagedStream } from "../../../scripts/test-utils/staged-stream-harness.ts";
+import { devicePrefixes, devicePrimitives } from "./constants.ts";
+
+const testedPrimitives = devicePrimitives.filter(
+  primitive => primitive === "Devices" || primitive === "Microphones",
+);
+
+type TestedPrimitive = (typeof testedPrimitives)[number];
+type TestedPrefixedPrimitive = `${typeof devicePrefixes[number]}${TestedPrimitive}`;
 
 // jsdom has no navigator.mediaDevices. The stub reports one device, then three after a
 // `devicechange`; vitest runs files in one worker (isolate: false), so restore it after.
@@ -59,72 +67,82 @@ const pinSetupRead = (report: ReaderReport, live: string) => {
   expect(report.final).toEqual({ shell: live, a: live, b: live, click: live });
 };
 
-const shared = (create: string) => `const list = ${create}();
+const shared = (createOrUse: string) => `const list = ${createOrUse}();
   const read = () => list().length;
   const makeLateRead = () => read;`;
 
-describe("devices hydration value invariant (staged stream)", () => {
+const createAndUseTestScenarios = (
+  primitive: TestedPrimitive,
+  callback: (primitive: TestedPrefixedPrimitive) => void,
+) => devicePrefixes.forEach(prefix => callback(`${prefix}${primitive}`));
+
+describe("devices hydration value invariant (staged stream)", async () => {
   for (const setupRead of [true, false]) {
-    it(`createDevices read by the shell and both boundaries (setup read: ${setupRead})`, async () => {
-      const report = await runReaderScenario(
-        {
-          module: `import { createDevices } from "@solid-primitives/devices";`,
-          setup: shared("createDevices"),
-          setupRead,
-          makeLive,
-        },
-        import.meta.dirname,
-      );
-      if (setupRead) pinSetupRead(report, "3");
-      else await expectInvariant(report, { server: "0", live: "3" });
+    createAndUseTestScenarios("Devices", primitive => {
+      it(`${primitive} read by the shell and both boundaries (setup read: ${setupRead})`, async () => {
+        const report = await runReaderScenario(
+          {
+            module: `import { ${primitive} } from "@solid-primitives/devices";`,
+            setup: shared(primitive),
+            setupRead,
+            makeLive,
+          },
+          import.meta.dirname,
+        );
+        if (setupRead) pinSetupRead(report, "3");
+        else await expectInvariant(report, { server: "0", live: "3" });
+      });
     });
 
     // The microphone list is already live once enumerateDevices() resolves during hydration; no
     // later change is needed for the shell to pick it up.
-    it(`createMicrophones read by the shell and both boundaries (setup read: ${setupRead})`, async () => {
-      const report = await runReaderScenario(
-        {
-          module: `import { createMicrophones } from "@solid-primitives/devices";`,
-          setup: shared("createMicrophones"),
-          setupRead,
-        },
-        import.meta.dirname,
-      );
-      if (setupRead) pinSetupRead(report, "1");
-      else await expectInvariant(report, { server: "0", live: "1" });
+    createAndUseTestScenarios("Microphones", primitive => {
+      it(`${primitive} read by the shell and both boundaries (setup read: ${setupRead})`, async () => {
+        const report = await runReaderScenario(
+          {
+            module: `import { ${primitive} } from "@solid-primitives/devices";`,
+            setup: shared(primitive),
+            setupRead,
+          },
+          import.meta.dirname,
+        );
+        if (setupRead) pinSetupRead(report, "1");
+        else await expectInvariant(report, { server: "0", live: "1" });
+      });
     });
 
     // A list created inside each boundary, whose enumeration starts during that boundary's claim.
-    it(`createDevices created in each boundary (setup read: ${setupRead})`, async () => {
-      const report = await runReaderScenario(
-        {
-          module: `import { createDevices } from "@solid-primitives/devices";`,
-          setup: `const list = createDevices();
+    createAndUseTestScenarios("Devices", primitive => {
+      it(`${primitive} created in each boundary (setup read: ${setupRead})`, async () => {
+        const report = await runReaderScenario(
+          {
+            module: `import { ${primitive} } from "@solid-primitives/devices";`,
+            setup: `const list = ${primitive}();
   const read = () => list().length;
   const makeLateRead = () => {
-    const own = createDevices();
+    const own = ${primitive}();
     return () => own().length;
   };`,
-          setupRead,
-          makeLive,
-        },
-        import.meta.dirname,
-      );
-      if (setupRead) pinSetupRead(report, "3");
-      else await expectInvariant(report, { server: "0", live: "3" });
+            setupRead,
+            makeLive,
+          },
+          import.meta.dirname,
+        );
+        await expectInvariant(report, { server: "0", live: "3" });
+      });
     });
-  }
 
-  // Structural branching: <For each={devices()}> transitions from server fallback to live items
-  // in both the shell and streamed boundaries without breaking sibling hydration.
-  it("<For each={createDevices()}> hydrates cleanly across shell and streamed boundaries", async () => {
-    const stream = await renderStagedStream(
-      `import { createMemo, For, Loading } from "solid-js";
-import { createDevices } from "@solid-primitives/devices";
+    // Structural branching: <For each={devices()}> transitions from server fallback to live items
+    // in both the shell and streamed boundaries without breaking sibling hydration.
+    createAndUseTestScenarios("Devices", primitive => {
+      it(`<For each={${primitive}()}> hydrates cleanly across shell and streamed boundaries`, async () => {
+        const stream = await renderStagedStream(
+          `import { createMemo, For, Loading } from "solid-js";
+import { ${primitive} } from "@solid-primitives/devices";
 const wait = (ms: number, v: string) => new Promise<string>(r => setTimeout(() => r(v), ms));
 const g = globalThis as any;
 g.__sibs = {};
-function List(props: { id: string; devices: ReturnType<typeof createDevices> }) {
+function List(props: { id: string; devices: ReturnType<typeof ${primitive}> }) {
   return (
     <section id={props.id}>
       <ul>
@@ -137,7 +155,7 @@ function List(props: { id: string; devices: ReturnType<typeof createDevices> }) 
   );
 }
 export default function App() {
-  const devices = createDevices();
+  const devices = ${primitive}();
   const a = createMemo(async () => wait(30, "A"));
   const b = createMemo(async () => wait(300, "B"));
   return (
@@ -148,49 +166,55 @@ export default function App() {
     </div>
   );
 }`,
-      import.meta.dirname,
-    );
-    const g = globalThis as any;
-    expect(stream.chunks.length).toBe(4);
-    await stream.hydrateShell();
-    try {
-      const shellSib = document.getElementById("sib-shell");
-      expect(g.__sibs.shell).toBe(shellSib);
-      await makeLive();
-      flush();
-      expect([...stream.container.querySelectorAll("#shell .dev")].map(n => n.textContent)).toEqual(
-        ["audioinput", "audiooutput", "videoinput"],
-      );
+          import.meta.dirname,
+        );
+        const g = globalThis as any;
+        expect(stream.chunks.length).toBe(4);
+        await stream.hydrateShell();
+        try {
+          const shellSib = document.getElementById("sib-shell");
+          expect(g.__sibs.shell).toBe(shellSib);
+          await makeLive();
+          flush();
+          expect(
+            [...stream.container.querySelectorAll("#shell .dev")].map(n => n.textContent),
+          ).toEqual(["audioinput", "audiooutput", "videoinput"]);
 
-      for (const name of ["a", "b"] as const) {
-        let serverSib: Element | null = null;
-        await stream.deliver(() => (serverSib = document.getElementById(`sib-${name}`)));
-        flush();
-        expect(g.__sibs[name]).toBe(serverSib);
-        expect(
-          [...stream.container.querySelectorAll(`#${name} .dev`)].map(n => n.textContent),
-        ).toEqual(["audioinput", "audiooutput", "videoinput"]);
-      }
-      expect(stream.consoleMessages).toEqual([]);
-    } finally {
-      delete g.__sibs;
-      stream.cleanup();
-    }
-  });
-
-  it("createDevices and createMicrophones return real Solid sources accepted by affects() and refresh()", async () => {
-    let dispose!: () => void;
-    const [devices, mics] = createRoot(d => {
-      dispose = d;
-      return [createDevices(), createMicrophones()] as const;
+          for (const name of ["a", "b"] as const) {
+            let serverSib: Element | null = null;
+            await stream.deliver(() => (serverSib = document.getElementById(`sib-${name}`)));
+            flush();
+            expect(g.__sibs[name]).toBe(serverSib);
+            expect(
+              [...stream.container.querySelectorAll(`#${name} .dev`)].map(n => n.textContent),
+            ).toEqual(["audioinput", "audiooutput", "videoinput"]);
+          }
+          expect(stream.consoleMessages).toEqual([]);
+        } finally {
+          delete g.__sibs;
+          stream.cleanup();
+        }
+      });
     });
-    try {
-      expect(() => affects(devices)).not.toThrow();
-      expect(() => affects(mics)).not.toThrow();
-      await expect(refresh(devices)).resolves.toBeDefined();
-      await expect(refresh(mics)).resolves.toBeDefined();
-    } finally {
-      dispose();
-    }
-  });
+
+    it("all device related primitives return real Solid sources accepted by affects() and refresh()", async () => {
+      let dispose!: () => void;
+      const primitives = createRoot(d => {
+        dispose = d;
+        return [createDevices(), useDevices(), createMicrophones(), useMicrophones()] as const;
+      });
+      try {
+        await Promise.all(
+          primitives.map(primitive => {
+            expect(() => affects(primitive)).not.toThrow();
+            return expect(
+              refresh(primitive as Refreshable<typeof primitive>),
+            ).resolves.toBeDefined();
+          }),
+        );
+      } finally {
+        dispose();
+      }
+    });
+  }
 });
