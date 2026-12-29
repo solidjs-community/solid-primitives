@@ -3,7 +3,8 @@ import { expectPrimitiveHydrates } from "../../../scripts/test-utils/hydration-h
 
 // createEventListener creates nothing on the server and a transparent effect on the client, so
 // it takes no hydration id on either side (#1181).
-const imports = `import {
+const imports = `import { createSignal } from "solid-js";
+import {
   createEventListener,
   createEventListenerMap,
   createEventSignal,
@@ -44,6 +45,11 @@ const cases: [string, string, string?][] = [
     "WindowEventListener and DocumentEventListener",
     ``,
     `<WindowEventListener onClick={() => {}} /><DocumentEventListener onKeyDown={() => {}} />`,
+  ],
+  [
+    "WindowEventListener with a reactive handler",
+    `const [handler] = createSignal<() => void>(() => () => {});`,
+    `<WindowEventListener onClick={handler()} />`,
   ],
 ];
 
