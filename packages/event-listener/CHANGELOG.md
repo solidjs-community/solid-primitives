@@ -1,5 +1,11 @@
 # @solid-primitives/event-listener
 
+## 3.0.3
+
+### Patch Changes
+
+- 8b31485: WindowEventListener, DocumentEventListener: follow a handler prop that changes, as the README says. The prop was read once on mount, so a new handler was ignored and a handler that started as `undefined` was never attached.
+
 ## 3.0.2
 
 ### Patch Changes

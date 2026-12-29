@@ -1,5 +1,13 @@
 # @solid-primitives/focus
 
+## 1.1.7
+
+### Patch Changes
+
+- 536650f: `createFocusTrap` leaves `<input type="hidden">` out of its first and last element, so a trap that starts or ends with a hidden input gets the initial focus and Tab stays inside.
+- Updated dependencies [8b31485]
+  - @solid-primitives/event-listener@3.0.3
+
 ## 1.1.6
 
 ### Patch Changes
