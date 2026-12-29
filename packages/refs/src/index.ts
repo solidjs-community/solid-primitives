@@ -11,7 +11,7 @@ export type Ref<T> = JSX.Ref<T>;
  * Component properties with types for `ref` prop
  * ```ts
  * {
- *    ref?: T | ((el: T) => void);
+ *    ref?: Ref<T>;
  * }
  * ```
  */
