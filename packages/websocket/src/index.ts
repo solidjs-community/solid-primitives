@@ -135,18 +135,20 @@ export const makeReconnectingWS = (
   protocols?: string | string[],
   options: WSReconnectOptions = {},
 ): ReconnectingWebSocket => {
+  // 0 counts, here and for delay below. NaN, like an unset number, still means the default.
   // oxlint-disable-next-line no-unused-vars
-  let retries = options.retries || Infinity;
+  let retries = options.retries === 0 ? 0 : options.retries || Infinity;
   let ws: ReconnectingWebSocket;
   const queue: WSMessage[] = [];
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   const onClose = () => {
     if (retries > 0) {
       clearTimeout(reconnectTimer);
+      const delay = options.delay === 0 ? 0 : options.delay || 3000;
       reconnectTimer = setTimeout(() => {
         retries--;
         openSocket(true);
-      }, options.delay || 3000);
+      }, delay);
     }
   };
   let events: Parameters<WebSocket["addEventListener"]>[] = [["close", onClose]];
