@@ -99,12 +99,16 @@ export const createCameras = (): Accessor<MediaDeviceInfo[]> => {
  * Creates a hydratable singleton root list of all media devices
  *
  * @returns () => MediaDeviceInfo[]
- *
- * If the permissions to use the media devices are not granted, you'll get a single device of that kind with empty ids and label to show that devices are available at all.
+ * If the permissions to use the media devices are not granted, you'll get a single device of that kind with
+ * empty ids and label to show that devices are available at all. This won't re-trigger once a permission is
+ * granted, as the connected devices haven't changed, so this should be rendered once you know the permission
+ * for the device you are going to request is available.
  *
  * If the array does not contain a device of a certain kind, you cannot get permissions, as requesting permissions requires requesting a stream on any device of the kind.
  */
-export const useDevices: () => Accessor<MediaDeviceInfo[]> = createHydratableSingletonRoot(() => createDevices());
+export const useDevices: () => Accessor<MediaDeviceInfo[]> = createHydratableSingletonRoot(() =>
+  createDevices(),
+);
 
 /**
  * Creates a hydratable singleton root list of all media devices that are microphones
@@ -163,7 +167,7 @@ export const useCameras: () => Accessor<MediaDeviceInfo[]> = createHydratableSin
   if (isServer) {
     return () => [] as MediaDeviceInfo[];
   }
-  const devices = createDevices();
+  const devices = useDevices();
   return createMemo(() => devices().filter(device => device.kind === "videoinput"), {
     name: "cameras",
     equals: equalDeviceLists,

@@ -155,7 +155,7 @@ describe("devices", () => {
     ));
 
   it("`create` primitives have a different identity and signal, `use` primitives return the same identity", () =>
-    createRoot(() => {
+    createRoot(dispose => {
       (
         [
           [createDevices, useDevices],
@@ -167,5 +167,6 @@ describe("devices", () => {
         expect(create()() === create()()).toBe(false);
         expect(use()() === use()()).toBe(true);
       });
+      dispose();
     }));
 });

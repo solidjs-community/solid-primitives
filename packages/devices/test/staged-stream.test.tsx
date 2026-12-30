@@ -14,7 +14,7 @@ const testedPrimitives = devicePrimitives.filter(
 );
 
 type TestedPrimitive = (typeof testedPrimitives)[number];
-type TestedPrefixedPrimitive = `${typeof devicePrefixes[number]}${TestedPrimitive}`;
+type TestedPrefixedPrimitive = `${(typeof devicePrefixes)[number]}${TestedPrimitive}`;
 
 // jsdom has no navigator.mediaDevices. The stub reports one device, then three after a
 // `devicechange`; vitest runs files in one worker (isolate: false), so restore it after.
@@ -131,13 +131,14 @@ describe("devices hydration value invariant (staged stream)", async () => {
         await expectInvariant(report, { server: "0", live: "3" });
       });
     });
+  }
 
-    // Structural branching: <For each={devices()}> transitions from server fallback to live items
-    // in both the shell and streamed boundaries without breaking sibling hydration.
-    createAndUseTestScenarios("Devices", primitive => {
-      it(`<For each={${primitive}()}> hydrates cleanly across shell and streamed boundaries`, async () => {
-        const stream = await renderStagedStream(
-          `import { createMemo, For, Loading } from "solid-js";
+  // Structural branching: <For each={devices()}> transitions from server fallback to live items
+  // in both the shell and streamed boundaries without breaking sibling hydration.
+  createAndUseTestScenarios("Devices", primitive => {
+    it(`<For each={${primitive}()}> hydrates cleanly across shell and streamed boundaries`, async () => {
+      const stream = await renderStagedStream(
+        `import { createMemo, For, Loading } from "solid-js";
 import { ${primitive} } from "@solid-primitives/devices";
 const wait = (ms: number, v: string) => new Promise<string>(r => setTimeout(() => r(v), ms));
 const g = globalThis as any;
@@ -166,55 +167,52 @@ export default function App() {
     </div>
   );
 }`,
-          import.meta.dirname,
-        );
-        const g = globalThis as any;
-        expect(stream.chunks.length).toBe(4);
-        await stream.hydrateShell();
-        try {
-          const shellSib = document.getElementById("sib-shell");
-          expect(g.__sibs.shell).toBe(shellSib);
-          await makeLive();
-          flush();
-          expect(
-            [...stream.container.querySelectorAll("#shell .dev")].map(n => n.textContent),
-          ).toEqual(["audioinput", "audiooutput", "videoinput"]);
-
-          for (const name of ["a", "b"] as const) {
-            let serverSib: Element | null = null;
-            await stream.deliver(() => (serverSib = document.getElementById(`sib-${name}`)));
-            flush();
-            expect(g.__sibs[name]).toBe(serverSib);
-            expect(
-              [...stream.container.querySelectorAll(`#${name} .dev`)].map(n => n.textContent),
-            ).toEqual(["audioinput", "audiooutput", "videoinput"]);
-          }
-          expect(stream.consoleMessages).toEqual([]);
-        } finally {
-          delete g.__sibs;
-          stream.cleanup();
-        }
-      });
-    });
-
-    it("all device related primitives return real Solid sources accepted by affects() and refresh()", async () => {
-      let dispose!: () => void;
-      const primitives = createRoot(d => {
-        dispose = d;
-        return [createDevices(), useDevices(), createMicrophones(), useMicrophones()] as const;
-      });
+        import.meta.dirname,
+      );
+      const g = globalThis as any;
+      expect(stream.chunks.length).toBe(4);
       try {
-        await Promise.all(
-          primitives.map(primitive => {
-            expect(() => affects(primitive)).not.toThrow();
-            return expect(
-              refresh(primitive as Refreshable<typeof primitive>),
-            ).resolves.toBeDefined();
-          }),
-        );
+        await stream.hydrateShell();
+        const shellSib = document.getElementById("sib-shell");
+        expect(g.__sibs.shell).toBe(shellSib);
+        await makeLive();
+        flush();
+        expect(
+          [...stream.container.querySelectorAll("#shell .dev")].map(n => n.textContent),
+        ).toEqual(["audioinput", "audiooutput", "videoinput"]);
+
+        for (const name of ["a", "b"] as const) {
+          let serverSib: Element | null = null;
+          await stream.deliver(() => (serverSib = document.getElementById(`sib-${name}`)));
+          flush();
+          expect(g.__sibs[name]).toBe(serverSib);
+          expect(
+            [...stream.container.querySelectorAll(`#${name} .dev`)].map(n => n.textContent),
+          ).toEqual(["audioinput", "audiooutput", "videoinput"]);
+        }
+        expect(stream.consoleMessages).toEqual([]);
       } finally {
-        dispose();
+        delete g.__sibs;
+        stream.cleanup();
       }
     });
-  }
+  });
+
+  it("all device related primitives return real Solid sources accepted by affects() and refresh()", async () => {
+    let dispose!: () => void;
+    const primitives = createRoot(d => {
+      dispose = d;
+      return [createDevices(), useDevices(), createMicrophones(), useMicrophones()] as const;
+    });
+    try {
+      await Promise.all(
+        primitives.map(primitive => {
+          expect(() => affects(primitive)).not.toThrow();
+          return expect(refresh(primitive as Refreshable<typeof primitive>)).resolves.toBeDefined();
+        }),
+      );
+    } finally {
+      dispose();
+    }
+  });
 });

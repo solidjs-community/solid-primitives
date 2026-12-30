@@ -70,7 +70,7 @@ createEffect(() => console.log(devices()));
 
 ### `useMicrophones` / `useSpeakers` / `useCameras`
 
-Filtered convenience primitives that each return a [singleton root](https://github.com/solidjs-community/solid-primitives/tree/main/packages/rootless#createSingletonRoot) accessor for a specific device kind. Each one only re-runs downstream computations when a device of its own kind changes — devices of other kinds changing do not trigger updates.
+Filtered convenience primitives that each return a [singleton root](https://github.com/solidjs-community/solid-primitives/tree/main/packages/rootless#createSingletonRoot) accessor for a specific device kind. Each one re-runs downstream computations when a device changes.
 
 ```ts
 import { useMicrophones, useSpeakers, useCameras } from "@solid-primitives/devices";
