@@ -51,7 +51,7 @@ Complete breakdown of packages in `@solid-primitives/*` organized by purpose. Im
 
 - **`audio`** — Audio playback and player controls (`makeAudio`, `makeAudioPlayer`, `createAudio`).
 - **`bounds`** — Reactive element bounding box (`x`, `y`, `width`, `height`, `top`, `left`, …) (`createElementBounds`).
-- **`devices`** — Enumerate and filter media input/output devices (`createDevices`, `createMicrophones`, `createSpeakers`, `createCameras`).
+- **`devices`** — Enumerate and filter media input/output devices (`createDevices`, `createMicrophones`, `createSpeakers`, `createCameras`, `useDevices`, `useMicrophones`, `useSpeakers`, `useCameras`).
 - **`filesystem`** — Sync, async, and virtual file system abstractions (`createFileSystem`, `createSyncFileSystem`, `createAsyncFileSystem`, `makeVirtualFileSystem`).
 - **`idle`** — Detect user inactivity and idle timeouts (`createIdleTimer`).
 - **`intersection-observer`** — Element viewport intersection and visibility tracking (`createIntersectionObserver`, `createViewportObserver`, `createVisibilityObserver`).

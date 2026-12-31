@@ -55,6 +55,36 @@ const cameras = createCameras();
 // => Accessor<MediaDeviceInfo[]>  (kind === "videoinput")
 ```
 
+### `useDevices`
+
+Returns a [singleton root](https://github.com/solidjs-community/solid-primitives/tree/main/packages/rootless#createhydratablesingletonroot) reactive accessor for the full list of [`MediaDeviceInfo`](https://developer.mozilla.org/en-US/docs/Web/API/MediaDeviceInfo) objects available to the browser. The list updates automatically whenever devices are added or removed.
+
+```ts
+import { useDevices } from "@solid-primitives/devices";
+
+const devices = useDevices();
+// => Accessor<MediaDeviceInfo[]>
+
+createEffect(() => console.log(devices()));
+```
+
+### `useMicrophones` / `useSpeakers` / `useCameras`
+
+Filtered convenience primitives that each return a [singleton root](https://github.com/solidjs-community/solid-primitives/tree/main/packages/rootless#createhydratablesingletonroot) accessor for a specific device kind. Each one re-runs downstream computations when a device changes.
+
+```ts
+import { useMicrophones, useSpeakers, useCameras } from "@solid-primitives/devices";
+
+const microphones = useMicrophones();
+// => Accessor<MediaDeviceInfo[]>  (kind === "audioinput")
+
+const speakers = useSpeakers();
+// => Accessor<MediaDeviceInfo[]>  (kind === "audiooutput")
+
+const cameras = useCameras();
+// => Accessor<MediaDeviceInfo[]>  (kind === "videoinput")
+```
+
 ## API
 
 ```ts
@@ -63,13 +93,21 @@ function createDevices(): Accessor<MediaDeviceInfo[]>;
 function createMicrophones(): Accessor<MediaDeviceInfo[]>;
 function createSpeakers(): Accessor<MediaDeviceInfo[]>;
 function createCameras(): Accessor<MediaDeviceInfo[]>;
+
+function useDevices(): Accessor<MediaDeviceInfo[]>;
+
+function useMicrophones(): Accessor<MediaDeviceInfo[]>;
+function useSpeakers(): Accessor<MediaDeviceInfo[]>;
+function useCameras(): Accessor<MediaDeviceInfo[]>;
 ```
 
-All four primitives:
+All eight primitives:
 
 - Are SSR-safe — return an empty array on the server.
 - Require no arguments.
 - Subscribe to [`devicechange`](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/devicechange_event) events and clean up automatically via `onCleanup`.
+
+> **Note on media permissions:** Until media permissions are granted (e.g. via `getUserMedia()`), browsers return redacted `MediaDeviceInfo` entries with empty `deviceId` and `label` fields, and granting permission does not fire a `devicechange` event. When using the `use*` singletons, request permissions before first mounting them (or use `create*` in a newly mounted component after permissions are granted) so the shared list is populated with full device details.
 
 ## Changelog
 

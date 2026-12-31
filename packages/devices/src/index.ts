@@ -1,14 +1,17 @@
 import { createMemo, createSignal, onCleanup, type Accessor } from "solid-js";
 import { isServer } from "@solidjs/web";
+import { createHydratableSingletonRoot } from "@solid-primitives/rootless";
 
 /**
- * Creates a list of all media devices
+ * Creates a list of all media devices.
  *
  * @returns () => MediaDeviceInfo[]
  *
  * If the permissions to use the media devices are not granted, you'll get a single device of that kind with empty ids and label to show that devices are available at all.
  *
  * If the array does not contain a device of a certain kind, you cannot get permissions, as requesting permissions requires requesting a stream on any device of the kind.
+ *
+ * Due to media device event listeners not firing until permissions are granted, you should request permissions before mounting / accessing this signal.
  */
 export const createDevices = (): Accessor<MediaDeviceInfo[]> => {
   if (isServer) {
@@ -91,3 +94,83 @@ export const createCameras = (): Accessor<MediaDeviceInfo[]> => {
     transparent: true,
   });
 };
+
+/**
+ * Creates a hydratable singleton root list of all media devices
+ *
+ * @returns () => MediaDeviceInfo[]
+ * If the permissions to use the media devices are not granted, you'll get a single device of that kind with
+ * empty ids and label to show that devices are available at all. This won't re-trigger once a permission is
+ * granted, as the connected devices haven't changed, so this should be rendered once you know the permission
+ * for the device you are going to request is available.
+ *
+ * If the array does not contain a device of a certain kind, you cannot get permissions, as requesting permissions requires requesting a stream on any device of the kind.
+ */
+export const useDevices: () => Accessor<MediaDeviceInfo[]> =
+  /*#__PURE__*/ createHydratableSingletonRoot(() => createDevices());
+
+/**
+ * Creates a hydratable singleton root list of all media devices that are microphones
+ *
+ * @returns () => MediaDeviceInfo[]
+ *
+ * If the microphone permissions are not granted, you'll get a single device with empty ids and label to show that devices are available at all.
+ *
+ * Without a device, you cannot get permissions, as requesting permissions requires requesting a stream on any device of the kind.
+ */
+export const useMicrophones: () => Accessor<MediaDeviceInfo[]> =
+  /*#__PURE__*/ createHydratableSingletonRoot(() => {
+    if (isServer) {
+      return () => [] as MediaDeviceInfo[];
+    }
+    const devices = useDevices();
+    return createMemo(() => devices().filter(device => device.kind === "audioinput"), {
+      name: "microphones",
+      equals: equalDeviceLists,
+      transparent: true,
+    });
+  });
+
+/**
+ * Creates a hydratable singleton root list of all media devices that are speakers
+ *
+ * @returns () => MediaDeviceInfo[]
+ *
+ * If the speaker permissions are not granted, you'll get a single device with empty ids and label to show that devices are available at all.
+ *
+ * Microphone permissions automatically include speaker permissions. You can use the device id of the speaker to use the setSinkId-API of any audio tag.
+ */
+export const useSpeakers: () => Accessor<MediaDeviceInfo[]> =
+  /*#__PURE__*/ createHydratableSingletonRoot(() => {
+    if (isServer) {
+      return () => [] as MediaDeviceInfo[];
+    }
+    const devices = useDevices();
+    return createMemo(() => devices().filter(device => device.kind === "audiooutput"), {
+      name: "speakers",
+      equals: equalDeviceLists,
+      transparent: true,
+    });
+  });
+
+/**
+ * Creates a hydratable singleton root list of all media devices that are cameras
+ *
+ * @returns () => MediaDeviceInfo[]
+ *
+ * If the camera permissions are not granted, you'll get a single device with empty ids and label to show that devices are available at all.
+ *
+ * Without a device, you cannot get permissions, as requesting permissions requires requesting a stream on any device of the kind.
+ */
+export const useCameras: () => Accessor<MediaDeviceInfo[]> =
+  /*#__PURE__*/ createHydratableSingletonRoot(() => {
+    if (isServer) {
+      return () => [] as MediaDeviceInfo[];
+    }
+    const devices = useDevices();
+    return createMemo(() => devices().filter(device => device.kind === "videoinput"), {
+      name: "cameras",
+      equals: equalDeviceLists,
+      transparent: true,
+    });
+  });

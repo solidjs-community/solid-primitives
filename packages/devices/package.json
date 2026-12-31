@@ -19,7 +19,11 @@
       "createDevices",
       "createMicrophones",
       "createSpeakers",
-      "createCameras"
+      "createCameras",
+      "useDevices",
+      "useMicrophones",
+      "useSpeakers",
+      "useCameras"
     ],
     "category": "Display & Media",
     "gzip": 379
@@ -57,6 +61,9 @@
     "primitives"
   ],
   "browser": {},
+  "dependencies": {
+    "@solid-primitives/rootless": "workspace:^"
+  },
   "peerDependencies": {
     "@solidjs/web": "catalog:peer",
     "solid-js": "catalog:peer"

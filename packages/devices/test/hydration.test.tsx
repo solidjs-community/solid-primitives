@@ -4,6 +4,10 @@ import {
   expectPrimitiveHydrates,
   renderHydrationRoundTrip,
 } from "../../../scripts/test-utils/hydration-harness.ts";
+import {
+  allDevicePrimitives,
+  type DevicePrefixedPrimitive,
+} from "./constants.ts";
 
 // jsdom has no navigator.mediaDevices. Install a stub that reports one device of each kind;
 // vitest runs files in one worker (isolate: false), so restore the previous value after.
@@ -26,18 +30,24 @@ afterAll(() => {
   else delete (navigator as any).mediaDevices;
 });
 
-const imports = `import { createDevices, createMicrophones, createSpeakers, createCameras } from "@solid-primitives/devices";`;
+const counts = [
+  ["createDevices", 3],
+  ["createMicrophones", 1],
+  ["createSpeakers", 1],
+  ["createCameras", 1],
+  ["useDevices", 3],
+  ["useMicrophones", 1],
+  ["useSpeakers", 1],
+  ["useCameras", 1],
+] as const satisfies [DevicePrefixedPrimitive, number][];
+
+const imports = `import { ${allDevicePrimitives.join(", ")} } from "@solid-primitives/devices";`;
 
 // The server returns an empty list and creates no reactive nodes; the client's filtering memos
 // must be transparent, or every later sibling misses its hydration id (#1181). Every list reads
 // empty while hydrating, as on the server, and fills in once the devices are enumerated.
 describe("devices hydration", () => {
-  it.each([
-    ["createDevices", 3],
-    ["createMicrophones", 1],
-    ["createSpeakers", 1],
-    ["createCameras", 1],
-  ] as const)("%s keeps later siblings hydrating", (name, count) =>
+  it.each(counts)("%s keeps later siblings hydrating", (name, count) =>
     expectPrimitiveHydrates(
       {
         imports,
@@ -52,13 +62,6 @@ describe("devices hydration", () => {
     ),
   );
 });
-
-const counts = [
-  ["createDevices", 3],
-  ["createMicrophones", 1],
-  ["createSpeakers", 1],
-  ["createCameras", 1],
-] as const;
 
 // `holdHydration` keeps the page's hydration in progress, as a pending streamed boundary does.
 // The reader claims the server DOM with the server's empty list, but once its own claim is over

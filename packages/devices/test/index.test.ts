@@ -1,7 +1,16 @@
 import "./setup";
 import { describe, it, expect } from "vitest";
 import { createEffect, createRoot } from "solid-js";
-import { createDevices, createMicrophones, createSpeakers, createCameras } from "../src/index.js";
+import {
+  createDevices,
+  createMicrophones,
+  createSpeakers,
+  createCameras,
+  useDevices,
+  useMicrophones,
+  useSpeakers,
+  useCameras,
+} from "../src/index.js";
 
 let fakeDeviceCount = 0;
 const fakeDeviceInfo = (overrides: Partial<MediaDeviceInfo> = {}): MediaDeviceInfo => ({
@@ -144,4 +153,30 @@ describe("devices", () => {
           );
         }),
     ));
+
+  it("`create` primitives have a different identity and signal, `use` primitives return the same identity", () =>
+    createRoot(dispose => {
+      try {
+        (
+          [
+            [createDevices, useDevices],
+            [createMicrophones, useMicrophones],
+            [createSpeakers, useSpeakers],
+            [createCameras, useCameras],
+          ] as const
+        ).forEach(([create, use]) => {
+          const c1 = create();
+          const c2 = create();
+          expect(c1).not.toBe(c2);
+          expect(c1()).not.toBe(c2());
+
+          const u1 = use();
+          const u2 = use();
+          expect(u1).toBe(u2);
+          expect(u1()).toBe(u2());
+        });
+      } finally {
+        dispose();
+      }
+    }));
 });
