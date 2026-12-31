@@ -1,5 +1,5 @@
 import { describe, test, expect } from "vitest";
-import { createRoot, createSignal, flush } from "solid-js";
+import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import { makeSorted, createSorted, ascending, descending, by } from "../src/index.ts";
 
 describe("makeSorted", () => {
@@ -48,6 +48,29 @@ describe("createSorted", () => {
     flush();
     expect(sorted()).toBe(original);
     expect(original).toEqual([1, 2, 3]);
+    dispose();
+  });
+
+  test("dirty mode notifies when the comparator changes", () => {
+    const original = [3, 1, 2];
+    const [descends, setDescends] = createSignal(false);
+    const comparator = () => (descends() ? descending : ascending);
+    const seen: string[] = [];
+    const dispose = createRoot(dispose => {
+      const sorted = createSorted(original, comparator, { dirty: true });
+      createEffect(
+        () => sorted().join(),
+        order => {
+          seen.push(order);
+        },
+      );
+      return dispose;
+    });
+    flush();
+    setDescends(true);
+    flush();
+    expect(original).toEqual([3, 2, 1]);
+    expect(seen).toEqual(["1,2,3", "3,2,1"]);
     dispose();
   });
 

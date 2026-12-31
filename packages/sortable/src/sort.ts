@@ -39,11 +39,15 @@ export function createSorted<T>(
   options?: CreateSortedOptions,
 ): Accessor<T[]> {
   if (options?.dirty) {
-    return createMemo(() => {
-      const arr = access(list);
-      arr.sort(access(comparator) ?? ascending);
-      return arr;
-    });
+    // it's the same array after each sort, so comparing the reference would hide the change
+    return createMemo(
+      () => {
+        const arr = access(list);
+        arr.sort(access(comparator) ?? ascending);
+        return arr;
+      },
+      { equals: false },
+    );
   }
 
   // `access()` only invokes zero-arg functions — a real comparator has arity 2, so this branch
