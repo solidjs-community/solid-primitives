@@ -1,5 +1,13 @@
 # @solid-primitives/clipboard
 
+## 2.2.2
+
+### Patch Changes
+
+- 5e2d7a8: `copyToClipboard` with `value: ""` now copies the empty string. It used to copy the `innerHTML` of the element.
+- Updated dependencies [b7b08e1]
+  - @solid-primitives/utils@7.1.4
+
 ## 2.2.1
 
 ### Patch Changes

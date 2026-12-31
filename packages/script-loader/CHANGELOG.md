@@ -1,5 +1,11 @@
 # @solid-primitives/script-loader
 
+## 3.0.2
+
+### Patch Changes
+
+- 8974288: `src` values like `./script.js`, `../js/script.js`, `blob:…` and `data:…` are now loaded as URLs. Code that starts with a `/* */` comment or has more than one line is no longer loaded as a URL.
+
 ## 3.0.1
 
 ### Patch Changes

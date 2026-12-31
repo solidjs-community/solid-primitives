@@ -1,5 +1,11 @@
 # @solid-primitives/i18n
 
+## 3.0.3
+
+### Patch Changes
+
+- cc24000: `translator` now finds keys that start with a dot, like `".NET developer"`, and passes them unchanged to `onMissingKey`.
+
 ## 3.0.2
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @solid-primitives/utils
 
+## 7.1.4
+
+### Patch Changes
+
+- b7b08e1: `add` no longer prefixes concatenated strings with `"0"`: `add("a", "b")` now returns `"ab"`.
+
 ## 7.1.3
 
 ### Patch Changes
