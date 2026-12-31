@@ -156,6 +156,7 @@ export function createMultiSelectListState<T>(
         if (_cursorIndex === undefined) {
           setCursorActive(_items[0]);
           updateSelected([_items[0]!]);
+          direction = "next";
         } else if (
           _cursorIndex !== _itemCount - 1 ||
           (_active.length === 1 && direction === "previous")
@@ -190,6 +191,7 @@ export function createMultiSelectListState<T>(
         if (_cursorIndex === undefined) {
           setCursorActive(_items[_itemCount - 1]);
           updateSelected([_items[_itemCount - 1]!]);
+          direction = "previous";
         } else if (_cursorIndex !== 0 || (_active.length === 1 && direction === "next")) {
           if (_active.length === 1 && direction !== "previous") {
             toggleSelected(_cursor!);
