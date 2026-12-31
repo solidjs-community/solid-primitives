@@ -1,5 +1,11 @@
 # @solid-primitives/storage
 
+## 5.0.5
+
+### Patch Changes
+
+- 69b11a5: `makeObjectStorage` now returns `""` for a stored empty string. Missing and inherited keys still return `null`.
+
 ## 5.0.4
 
 ### Patch Changes
