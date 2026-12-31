@@ -106,9 +106,8 @@ export const createCameras = (): Accessor<MediaDeviceInfo[]> => {
  *
  * If the array does not contain a device of a certain kind, you cannot get permissions, as requesting permissions requires requesting a stream on any device of the kind.
  */
-export const useDevices: () => Accessor<MediaDeviceInfo[]> = createHydratableSingletonRoot(() =>
-  createDevices(),
-);
+export const useDevices: () => Accessor<MediaDeviceInfo[]> =
+  /*#__PURE__*/ createHydratableSingletonRoot(() => createDevices());
 
 /**
  * Creates a hydratable singleton root list of all media devices that are microphones
@@ -119,8 +118,8 @@ export const useDevices: () => Accessor<MediaDeviceInfo[]> = createHydratableSin
  *
  * Without a device, you cannot get permissions, as requesting permissions requires requesting a stream on any device of the kind.
  */
-export const useMicrophones: () => Accessor<MediaDeviceInfo[]> = createHydratableSingletonRoot(
-  () => {
+export const useMicrophones: () => Accessor<MediaDeviceInfo[]> =
+  /*#__PURE__*/ createHydratableSingletonRoot(() => {
     if (isServer) {
       return () => [] as MediaDeviceInfo[];
     }
@@ -130,8 +129,7 @@ export const useMicrophones: () => Accessor<MediaDeviceInfo[]> = createHydratabl
       equals: equalDeviceLists,
       transparent: true,
     });
-  },
-);
+  });
 
 /**
  * Creates a hydratable singleton root list of all media devices that are speakers
@@ -142,17 +140,18 @@ export const useMicrophones: () => Accessor<MediaDeviceInfo[]> = createHydratabl
  *
  * Microphone permissions automatically include speaker permissions. You can use the device id of the speaker to use the setSinkId-API of any audio tag.
  */
-export const useSpeakers: () => Accessor<MediaDeviceInfo[]> = createHydratableSingletonRoot(() => {
-  if (isServer) {
-    return () => [] as MediaDeviceInfo[];
-  }
-  const devices = useDevices();
-  return createMemo(() => devices().filter(device => device.kind === "audiooutput"), {
-    name: "speakers",
-    equals: equalDeviceLists,
-    transparent: true,
+export const useSpeakers: () => Accessor<MediaDeviceInfo[]> =
+  /*#__PURE__*/ createHydratableSingletonRoot(() => {
+    if (isServer) {
+      return () => [] as MediaDeviceInfo[];
+    }
+    const devices = useDevices();
+    return createMemo(() => devices().filter(device => device.kind === "audiooutput"), {
+      name: "speakers",
+      equals: equalDeviceLists,
+      transparent: true,
+    });
   });
-});
 
 /**
  * Creates a hydratable singleton root list of all media devices that are cameras
@@ -163,14 +162,15 @@ export const useSpeakers: () => Accessor<MediaDeviceInfo[]> = createHydratableSi
  *
  * Without a device, you cannot get permissions, as requesting permissions requires requesting a stream on any device of the kind.
  */
-export const useCameras: () => Accessor<MediaDeviceInfo[]> = createHydratableSingletonRoot(() => {
-  if (isServer) {
-    return () => [] as MediaDeviceInfo[];
-  }
-  const devices = useDevices();
-  return createMemo(() => devices().filter(device => device.kind === "videoinput"), {
-    name: "cameras",
-    equals: equalDeviceLists,
-    transparent: true,
+export const useCameras: () => Accessor<MediaDeviceInfo[]> =
+  /*#__PURE__*/ createHydratableSingletonRoot(() => {
+    if (isServer) {
+      return () => [] as MediaDeviceInfo[];
+    }
+    const devices = useDevices();
+    return createMemo(() => devices().filter(device => device.kind === "videoinput"), {
+      name: "cameras",
+      equals: equalDeviceLists,
+      transparent: true,
+    });
   });
-});

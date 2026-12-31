@@ -156,17 +156,27 @@ describe("devices", () => {
 
   it("`create` primitives have a different identity and signal, `use` primitives return the same identity", () =>
     createRoot(dispose => {
-      (
-        [
-          [createDevices, useDevices],
-          [createMicrophones, useMicrophones],
-          [createSpeakers, useSpeakers],
-          [createCameras, useCameras],
-        ] as const
-      ).forEach(([create, use]) => {
-        expect(create()() === create()()).toBe(false);
-        expect(use()() === use()()).toBe(true);
-      });
-      dispose();
+      try {
+        (
+          [
+            [createDevices, useDevices],
+            [createMicrophones, useMicrophones],
+            [createSpeakers, useSpeakers],
+            [createCameras, useCameras],
+          ] as const
+        ).forEach(([create, use]) => {
+          const c1 = create();
+          const c2 = create();
+          expect(c1).not.toBe(c2);
+          expect(c1()).not.toBe(c2());
+
+          const u1 = use();
+          const u2 = use();
+          expect(u1).toBe(u2);
+          expect(u1()).toBe(u2());
+        });
+      } finally {
+        dispose();
+      }
     }));
 });

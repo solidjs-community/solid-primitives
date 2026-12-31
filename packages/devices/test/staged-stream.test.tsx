@@ -76,7 +76,7 @@ const createAndUseTestScenarios = (
   callback: (primitive: TestedPrefixedPrimitive) => void,
 ) => devicePrefixes.forEach(prefix => callback(`${prefix}${primitive}`));
 
-describe("devices hydration value invariant (staged stream)", async () => {
+describe("devices hydration value invariant (staged stream)", () => {
   for (const setupRead of [true, false]) {
     createAndUseTestScenarios("Devices", primitive => {
       it(`${primitive} read by the shell and both boundaries (setup read: ${setupRead})`, async () => {
