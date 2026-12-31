@@ -1,5 +1,11 @@
 # @solid-primitives/devices
 
+## 3.1.0
+
+### Minor Changes
+
+- 757cd51: Add shared singleton-root primitives `useDevices`, `useMicrophones`, `useSpeakers`, and `useCameras` so multiple consumers share a single `devicechange` listener and device enumeration.
+
 ## 3.0.1
 
 ### Patch Changes

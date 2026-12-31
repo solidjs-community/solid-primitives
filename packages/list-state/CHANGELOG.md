@@ -1,5 +1,13 @@
 # @solid-primitives/list-state
 
+## 1.0.2
+
+### Patch Changes
+
+- 6cad0df: In `createMultiSelectListState`, pressing Shift+Arrow twice without a cursor now selects two items. The second one used to deselect the first item.
+- Updated dependencies [b7b08e1]
+  - @solid-primitives/utils@7.1.4
+
 ## 1.0.1
 
 ### Patch Changes

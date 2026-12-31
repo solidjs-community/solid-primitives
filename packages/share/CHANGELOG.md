@@ -1,5 +1,13 @@
 # @solid-primitives/share
 
+## 4.0.2
+
+### Patch Changes
+
+- 0ae34cd: `createSocialShare` now uses `popupLeft` and `popupTop`, and reads the `popup` options each time a popup opens.
+- Updated dependencies [b7b08e1]
+  - @solid-primitives/utils@7.1.4
+
 ## 4.0.1
 
 ### Patch Changes

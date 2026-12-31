@@ -1,5 +1,13 @@
 # @solid-primitives/sortable
 
+## 1.0.1
+
+### Patch Changes
+
+- 0817380: `createSorted` with `dirty: true` now updates what reads it when the comparator changes.
+- Updated dependencies [b7b08e1]
+  - @solid-primitives/utils@7.1.4
+
 ## 1.0.0
 
 ### Major Changes

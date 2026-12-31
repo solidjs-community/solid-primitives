@@ -1,5 +1,13 @@
 # @solid-primitives/masonry
 
+## 2.0.1
+
+### Patch Changes
+
+- 4faf52c: The `order`, `margin` and `column` read in `mapElement` are now those of the layout, and they update with it. They used to stay at 0.
+- Updated dependencies [b7b08e1]
+  - @solid-primitives/utils@7.1.4
+
 ## 2.0.0
 
 ### Major Changes
