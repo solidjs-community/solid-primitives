@@ -155,4 +155,42 @@ describe("createScriptLoader", () => {
         });
       });
     }));
+
+  it.each([
+    "https://example.com/script.js",
+    "HTTPS://example.com/script.js",
+    "//example.com/script.js",
+    "/script.js",
+    "./script.js",
+    "../js/script.js",
+    "js/script.js",
+    "blob:http://localhost/0b4b1a4e",
+    "data:text/javascript,void 0",
+  ])("takes %j as a URL", src => {
+    const [script, dispose] = createRoot(dispose => [
+      createScriptLoader({ src, type: "text/x-inert" }),
+      dispose,
+    ]);
+    flush();
+    expect(script?.getAttribute("src")).toBe(src);
+    expect(script?.textContent).toBe("");
+    dispose();
+  });
+
+  it.each([
+    "void 0",
+    "!(function(){ window.test = true; })();",
+    "/* analytics */ window.test = true;",
+    "/*! license */window.test=true",
+    "// analytics\nwindow.test = true;",
+  ])("takes %j as code", src => {
+    const [script, dispose] = createRoot(dispose => [
+      createScriptLoader({ src, type: "text/x-inert" }),
+      dispose,
+    ]);
+    flush();
+    expect(script?.hasAttribute("src")).toBe(false);
+    expect(script?.textContent).toBe(src);
+    dispose();
+  });
 });
