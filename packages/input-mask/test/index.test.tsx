@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createInputMask, createMaskPattern } from "../src/index.js";
+import { createInputMask, createMaskPattern, type InputMask } from "../src/index.js";
 
 const dispatchInputEvent = (node: HTMLElement) => {
   node.dispatchEvent(new Event("input", { bubbles: true, cancelable: false }));
@@ -95,6 +95,49 @@ describe("createInputMask", () => {
     input.value = "https://meet.goto.com/test";
     dispatchInputEvent(input);
     expect(input.value).toBe("test");
+
+    input.remove();
+  });
+
+  it("keeps the caret in place with a regex mask", () => {
+    const input = document.createElement("input");
+    document.body.appendChild(input);
+    const apply = (mask: InputMask, value: string, start: number, end = start) => {
+      input.value = value;
+      input.setSelectionRange(start, end);
+      input.addEventListener("input", createInputMask(mask) as EventListener, { once: true });
+      dispatchInputEvent(input);
+      return [input.value, input.selectionStart, input.selectionEnd];
+    };
+
+    const groups: InputMask = [/\d{4}(?=\d)/g, s => s + " "];
+    // typing at the end
+    expect(apply(groups, "12345", 5)).toEqual(["1234 5", 6, 6]);
+    // pasting: every match in front of the caret counts
+    expect(apply(groups, "123456789", 9)).toEqual(["1234 5678 9", 11, 11]);
+    // removing the space: the caret stays in front of the new one
+    expect(apply(groups, "12345", 4)).toEqual(["1234 5", 4, 4]);
+    // start and end of the selection move on their own
+    expect(apply(groups, "123456789", 2, 6)).toEqual(["1234 5678 9", 2, 7]);
+
+    // removed characters in front of the caret, inside of a match and behind the caret
+    expect(apply([/\D/g, () => ""], "12a34b", 3)).toEqual(["1234", 2, 2]);
+    expect(apply([/\D+/g, () => ""], "12abc34", 4)).toEqual(["1234", 2, 2]);
+    expect(apply([/\D+/g, () => ""], "1abc2", 0)).toEqual(["12", 0, 0]);
+    expect(apply([/\D+/g, () => ""], "aaa1b2", 5)).toEqual(["12", 1, 1]);
+    expect(apply([/\D+/g, () => ""], "aaa1b2", 5, 6)).toEqual(["12", 1, 2]);
+    // inside of a match that gets shorter
+    expect(apply([/\D+/g, () => "-"], "12abc34", 4)).toEqual(["12-34", 3, 3]);
+    // empty matches
+    expect(apply([/\B(?=(\d{3})+(?!\d))/g, () => ","], "1234567", 7)).toEqual(["1,234,567", 9, 9]);
+    expect(apply([/\B(?=(\d{3})+(?!\d))/g, () => ","], "1234", 1)).toEqual(["1,234", 1, 1]);
+    expect(apply([/$/, () => "%"], "", 0)).toEqual(["%", 0, 0]);
+    // added prefix
+    expect(apply([/^\d/, s => "+" + s], "1", 1)).toEqual(["+1", 2, 2]);
+    expect(apply([/^\d/, s => "+" + s], "123", 0)).toEqual(["+123", 1, 1]);
+    expect(apply([/\d{2}$/, s => "." + s], "1234", 0)).toEqual(["12.34", 0, 0]);
+    // named groups
+    expect(apply([/(?<four>\d{4})(?=\d)/g, s => s + " "], "12345", 5)).toEqual(["1234 5", 6, 6]);
 
     input.remove();
   });

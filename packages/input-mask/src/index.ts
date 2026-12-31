@@ -28,27 +28,34 @@ export const stringMaskToArray = (
   regexps: typeof stringMaskRegExp = stringMaskRegExp,
 ): (RegExp | string)[] => [...mask].map(c => regexps[c] || c);
 
+/** Get how far a caret moves when the match at the index is replaced */
+const getCaretShift = (caret: number, index: number, match: string, replacement: string) => {
+  const diff = replacement.length - match.length;
+  if (caret > index + match.length) return diff;
+  // a prefix added at the start of the input goes in front of the caret
+  if (caret === 0 && index === 0 && match && replacement.endsWith(match)) return diff;
+  const before = match.slice(0, Math.max(caret - index, 0));
+  // added text stays behind the caret if the text in front of the caret is unchanged
+  return replacement.startsWith(before) ? 0 : Math.round((diff * before.length) / match.length);
+};
+
 /** Convert a regex mask to a mask function */
 export const regexMaskToFn =
   (regex: RegExp, replacer: (...args: ReplaceArgs) => string): InputMaskFn =>
-  (value: string, selection: Selection) => [
-    value.replace(regex, (...args) => {
-      const replacement = replacer(...args);
-      const index = args[args.length - 2];
-      selection[0] +=
-        index < selection[0]
-          ? 0
-          : ((replacement.length - args[0].length) / args[0].length) *
-            Math.max(selection[0] - index, args[0].length);
-      selection[1] +=
-        index < selection[1]
-          ? 0
-          : ((replacement.length - args[0].length) / args[0].length) *
-            Math.max(selection[1] - index, args[0].length);
-      return replacement;
-    }),
-    selection,
-  ];
+  (value: string, selection: Selection) => {
+    const [start, end] = selection;
+    return [
+      value.replace(regex, (...args) => {
+        const replacement = replacer(...args);
+        // with named groups, the index is not the second last argument
+        const index = args.find(arg => typeof arg === "number")!;
+        selection[0] += getCaretShift(start, index, args[0], replacement);
+        selection[1] += getCaretShift(end, index, args[0], replacement);
+        return replacement;
+      }),
+      selection,
+    ];
+  };
 
 /** Convert an array mask to a mask function */
 export const maskArrayToFn =
