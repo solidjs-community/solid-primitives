@@ -244,7 +244,7 @@ export const copyToClipboard = (
     if (!_el) return;
     const opts = access(options ?? ({} as CopyToClipboardOptions));
     let data = opts.value;
-    if (!data) {
+    if (!data && data !== "") {
       // @ts-expect-error — indexing with a computed key
       data = _el[["input", "textarea"].includes(_el.tagName.toLowerCase()) ? "value" : "innerHTML"];
     }

@@ -1,11 +1,30 @@
 import "./setup";
 import { createRoot, flush, resolve } from "solid-js";
-import { createClipboard, type ClipboardResourceItem } from "../src/index.js";
-import { describe, expect, it } from "vitest";
+import { copyToClipboard, createClipboard, type ClipboardResourceItem } from "../src/index.js";
+import { describe, expect, it, vi } from "vitest";
 
 // flush/resolve are Solid 2.0 APIs; they don't exist in 1.x.
 // Skip tests that require them when running from the monorepo root against 1.x.
 const it2 = it.skipIf(typeof flush !== "function");
+
+describe("copyToClipboard", () => {
+  it("copies an empty value, not the content of the element", () =>
+    createRoot(dispose => {
+      const setter = vi.fn(() => Promise.resolve());
+      const button = document.createElement("button");
+      button.innerHTML = "<b>Copy</b>";
+      let value: string | undefined = "";
+      copyToClipboard(() => ({ value, setter }))(button);
+
+      button.click();
+      expect(setter).toHaveBeenLastCalledWith("");
+
+      value = undefined;
+      button.click();
+      expect(setter).toHaveBeenLastCalledWith("<b>Copy</b>");
+      dispose();
+    }));
+});
 
 describe("createClipboard", () => {
   it("starts with an empty array synchronously", () => {
