@@ -61,6 +61,9 @@ export type Flatten<T extends BaseDict, P = {}> = number extends T
         { [K in keyof T]: T[K] extends BaseDict ? Flatten<T[K], JoinPath<P, K>> : never }[keyof T]
       > & { readonly [K in keyof T as JoinPath<P, K>]: T[K] };
 
+const joinPath = <K extends string>(path: string, key: K) =>
+  (path ? `${path}.${key}` : key) as `${string}.${K}`;
+
 function visitDict(flatDict: Record<string, unknown>, dict: BaseDict, path: string): void {
   for (const [key, value] of Object.entries(dict)) {
     const keyPath = `${path}.${key}`;
@@ -450,8 +453,6 @@ export function translator<T extends BaseRecordDict>(
   onMissingKey?: MissingKeyHandler,
 ): any {
   return (path: string, ...args: any[]) => {
-    if (path[0] === ".") path = path.slice(1);
-
     const currentDict = dict();
     // Only own keys count: inherited names like "toString" or "constructor" are treated as
     // missing, since keys (especially source-text keys) can be arbitrary strings.
@@ -514,7 +515,7 @@ export function scopedTranslator<O>(
   translator: Translator<BaseRecordDict, O>,
   scope: string,
 ): Translator<Scoped<BaseRecordDict, never>, O> {
-  return (path, ...args) => translator(`${scope}.${path}`, ...args);
+  return (path, ...args) => translator(joinPath(scope, path), ...args);
 }
 
 export type ChainedTranslator<T extends BaseRecordDict, O = string> = {
@@ -573,7 +574,7 @@ export function chainedTranslator<T extends BaseRecordDict, O>(
   const result: any = { ...initDict };
 
   for (const [key, value] of Object.entries(initDict)) {
-    const keyPath = `${path}.${key}`;
+    const keyPath = joinPath(path, key);
 
     result[key] = isRecordDict(value)
       ? chainedTranslator(value, translate, keyPath)
@@ -636,19 +637,19 @@ class Traps<O> {
 
   get(target: any, prop: PropertyKey): any {
     if (typeof prop !== "string") return Reflect.get(target, prop);
-    return (proxyTranslator as any)(this.translate, `${this.path}.${prop}`);
+    return (proxyTranslator as any)(this.translate, joinPath(this.path, prop));
   }
 
   has(target: any, prop: PropertyKey): boolean {
     if (typeof prop !== "string") return Reflect.has(target, prop);
-    return (proxyTranslator as any)(this.translate, `${this.path}.${prop}`) !== undefined;
+    return (proxyTranslator as any)(this.translate, joinPath(this.path, prop)) !== undefined;
   }
 
   getOwnPropertyDescriptor(target: any, prop: PropertyKey): PropertyDescriptor | undefined {
     if (typeof prop !== "string") return Reflect.getOwnPropertyDescriptor(target, prop);
     return {
       enumerable: true,
-      get: () => (proxyTranslator as any)(this.translate, `${this.path}.${prop}`),
+      get: () => (proxyTranslator as any)(this.translate, joinPath(this.path, prop)),
     };
   }
 }
