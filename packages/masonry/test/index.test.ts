@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { createRoot, createSignal, flush } from "solid-js";
+import { createEffect, createRoot, createSignal, flush } from "solid-js";
 import { createMasonry } from "../src/index.js";
 
 describe("createMasonry", () => {
@@ -160,7 +160,48 @@ describe("createMasonry", () => {
     flush();
 
     expect(masonry().map(e => e.height)).toEqual([10, 20, 30, 40]);
+    expect(masonry().map(e => e.margin)).toEqual([0, 0, 20, 0]);
+    expect(masonry().map(e => e.order)).toEqual([0, 2, 1, 3]);
     expect(masonry.height()).toBe(60);
+
+    dispose();
+  });
+
+  test("effects created in mapElement follow the layout", () => {
+    const orders: Record<string, number[]> = { a: [], b: [], c: [] };
+    const heights: number[] = [];
+    const [source, setSource] = createSignal(["a", "b", "c"]);
+    const dispose = createRoot(dispose => {
+      const masonry = createMasonry({
+        source,
+        columns: 1,
+        mapHeight: () => 1,
+        mapElement: data => {
+          createEffect(
+            () => data.order(),
+            order => {
+              orders[data.source]!.push(order);
+            },
+          );
+          return data.source;
+        },
+      });
+      createEffect(
+        () => masonry.height(),
+        height => {
+          heights.push(height);
+        },
+      );
+      return dispose;
+    });
+    flush();
+    expect(orders).toEqual({ a: [0], b: [1], c: [2] });
+
+    // the items move, the height stays the same
+    setSource(["c", "b", "a"]);
+    flush();
+    expect([orders.a!.at(-1), orders.b!.at(-1), orders.c!.at(-1)]).toEqual([2, 1, 0]);
+    expect(heights).toEqual([3]);
 
     dispose();
   });
