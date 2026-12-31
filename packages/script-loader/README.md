@@ -54,7 +54,7 @@ render(() => <Demo />, document.getElementById("app")!);
 
 createScriptLoader expects a props object with a `src` property. All the other props will be spread to the script element.
 
-The `src` prop is required and will be used to set the `src` or `textContent` attribute. It can be a string or an accessor.
+The `src` prop is required and will be used to set the `src` or `textContent` attribute. It can be a string or an accessor. Start the URL of a file in the same folder with `./`: a bare `script.js` is taken as code.
 
 ```ts
 import { createScriptLoader } from "@solid-primitives/script-loader";

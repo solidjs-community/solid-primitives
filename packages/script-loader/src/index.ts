@@ -8,6 +8,10 @@ export type ScriptProps = Omit<ComponentProps<"script">, "src" | "textContent"> 
   [dataAttribute: `data-${string}`]: any;
 };
 
+/** Tells a URL from the source of a script. Code can start with a comment, a URL has no line breaks. */
+const isURL = (src: string): boolean =>
+  !/^\/\*|[\r\n]/.test(src) && /^((https?|blob|data):|\.{0,2}\/|\w[\.\w-_%]+\/)/i.test(src);
+
 /**
  * Creates a convenient script loader utility
  *
@@ -65,7 +69,7 @@ export function createScriptLoader(props: ScriptProps): HTMLScriptElement | unde
   createRenderEffect(
     () => (typeof srcProp === "string" ? srcProp : srcProp()),
     (src: string) => {
-      const prop = /^(https?:|\w[\.\w-_%]+|)\//.test(src) ? "src" : "textContent";
+      const prop = isURL(src) ? "src" : "textContent";
       if (script[prop] !== src) {
         script[prop] = src;
         document.head.appendChild(script);
