@@ -28,7 +28,7 @@
       "createWSStore"
     ],
     "category": "Network",
-    "gzip": 1348
+    "gzip": 1363
   },
   "private": false,
   "type": "module",
