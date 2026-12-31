@@ -1,5 +1,11 @@
 # @solid-primitives/cookies
 
+## 2.0.1
+
+### Patch Changes
+
+- 5eadc19: Fix cookies with special regex characters in their name, like `app.theme` or `$theme`, not being found or returning the value of another cookie.
+
 ## 2.0.0
 
 ### Major Changes
