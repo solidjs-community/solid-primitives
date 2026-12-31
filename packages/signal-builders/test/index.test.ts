@@ -326,9 +326,20 @@ describe("add()", () => {
       dispose();
     }));
 
-  it("coerces to string when a string arg is present (starts from 0)", () =>
+  it("concatenates strings", () =>
     createRoot(dispose => {
-      // add() starts accumulating from 0, so number args sum first, then string coercion kicks in
+      expect(
+        add(
+          () => "a",
+          () => "b",
+        )(),
+      ).toBe("ab");
+      dispose();
+    }));
+
+  it("coerces to string when a string arg is present", () =>
+    createRoot(dispose => {
+      // args accumulate left to right, so string coercion starts at the first string
       expect(
         add(
           () => 5,

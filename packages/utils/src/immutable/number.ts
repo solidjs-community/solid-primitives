@@ -2,11 +2,8 @@
 export function add(...a: number[]): number;
 export function add(...a: string[]): string;
 export function add(...a: any[]): string | number {
-  let r = 0;
-  for (const n of a) {
-    r += n;
-  }
-  return r;
+  // no initial value: starting from 0 would prefix strings with "0"
+  return a.length ? a.reduce((x, y) => x + y) : 0;
 }
 
 /** `a - b - c - ...` */

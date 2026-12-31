@@ -10,6 +10,7 @@ import {
   removeItems,
   filterInstance,
   filterOutInstance,
+  add,
 } from "../src/immutable/index.js";
 
 const cloneDeep = <T>(obj: T): T => JSON.parse(JSON.stringify(obj));
@@ -206,5 +207,15 @@ describe("filterInstance()", () => {
     const b = filterOutInstance(list, Element, Number);
     expect(b).toEqual([string, string]);
     expect(list, "nonmutable").toEqual(copy);
+  });
+});
+
+describe("add", () => {
+  test("concatenates strings without a leading 0", () => {
+    expect(add("a", "b")).toBe("ab");
+  });
+
+  test("returns 0 without arguments", () => {
+    expect(add()).toBe(0);
   });
 });
