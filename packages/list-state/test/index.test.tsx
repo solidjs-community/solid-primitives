@@ -445,4 +445,29 @@ describe("createMultiSelectListState", () => {
       expect(selected(), name).toEqual(shiftKey ? [expected] : []);
     }
   });
+
+  test("Shift+Arrow without a cursor starts a selection that the next ones extend", () => {
+    for (const [key, back, expected] of [
+      ["ArrowDown", "ArrowUp", ["a", "b", "c"]],
+      ["ArrowUp", "ArrowDown", ["c", "b", "a"]],
+    ] as const) {
+      const { cursor, active, selected, onKeyDown } = createMultiSelectListState({
+        items: ["a", "b", "c"],
+      });
+      const press = (key: string) => {
+        onKeyDown(new KeyboardEvent("keydown", { key, shiftKey: true }));
+        flush();
+      };
+      for (let count = 1; count <= 3; count++) {
+        press(key);
+        expect(cursor(), `${key} ${count}`).toBe(expected[count - 1]);
+        expect(active(), `${key} ${count}`).toEqual(expected.slice(0, count));
+        expect(selected(), `${key} ${count}`).toEqual(expected.slice(0, count));
+      }
+      for (let count = 2; count >= 0; count--) {
+        press(back);
+        expect(selected(), `${back} ${count}`).toEqual(expected.slice(0, count));
+      }
+    }
+  });
 });
