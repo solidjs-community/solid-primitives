@@ -6,6 +6,7 @@ export type OnMessageCB<T> = (e: MessageEvent<T>) => void;
 export type TBroadcastChannelInstance<T> = {
   onMessageCBList: { id: Symbol; cb: OnMessageCB<any> }[];
   instanceCount: number;
+  removeListener?: () => void;
   instance: {
     onMessage: (cb: OnMessageCB<T>, options?: boolean | AddEventListenerOptions) => void;
     postMessage: (props: T) => void;
@@ -45,7 +46,7 @@ export function makeBroadcastChannel<T>(name: string): TBroadcastChannelInstance
 
   const id = Symbol();
   const foundInstance = map[name];
-  let cbRef: any;
+  let closed = false;
 
   const onMessage = (
     cb: (e: MessageEvent<T>) => void,
@@ -59,33 +60,35 @@ export function makeBroadcastChannel<T>(name: string): TBroadcastChannelInstance
       return;
     }
 
-    cbRef = (e: MessageEvent<T>) => {
+    const listener = (e: MessageEvent<T>) => {
       const { onMessageCBList } = map[name]!;
       onMessageCBList.forEach(item => {
         item.cb(e);
       });
     };
 
-    bcObjectInstance.addEventListener("message", cbRef, options);
+    bcObjectInstance.addEventListener("message", listener, options);
+    map[name]!.removeListener = () =>
+      bcObjectInstance.removeEventListener("message", listener, options);
   };
 
   const close = () => {
     const currentInstance = map[name];
     if (!currentInstance) return;
 
-    const willClose = currentInstance.instanceCount <= 1;
+    currentInstance.onMessageCBList = currentInstance.onMessageCBList.filter(
+      item => item.id !== id,
+    );
+    // the next callback to be added attaches a new listener, so this one must not stay behind
+    if (!currentInstance.onMessageCBList.length) currentInstance.removeListener?.();
 
-    if (!willClose) {
-      currentInstance.instanceCount = currentInstance.instanceCount - 1;
-      currentInstance.onMessageCBList = currentInstance.onMessageCBList.filter(
-        item => item.id !== id,
-      );
-      return;
-    }
+    // the owner cleanup calls `close` again after a manual call: count this user only once
+    if (closed) return;
+    closed = true;
+    currentInstance.instanceCount -= 1;
+    if (currentInstance.instanceCount > 0) return;
 
-    const bcObjectInstance = currentInstance.instance.instance;
-    bcObjectInstance.close();
-    bcObjectInstance.removeEventListener("message", cbRef);
+    currentInstance.instance.instance.close();
     map[name] = null as unknown as any;
   };
 
