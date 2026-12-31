@@ -4,10 +4,7 @@ import {
   expectPrimitiveHydrates,
   renderHydrationRoundTrip,
 } from "../../../scripts/test-utils/hydration-harness.ts";
-import {
-  allDevicePrimitives,
-  type DevicePrefixedPrimitive,
-} from "./constants.ts";
+import { allDevicePrimitives, type DevicePrefixedPrimitive } from "./constants.ts";
 
 // jsdom has no navigator.mediaDevices. Install a stub that reports one device of each kind;
 // vitest runs files in one worker (isolate: false), so restore the previous value after.
