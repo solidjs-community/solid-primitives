@@ -175,7 +175,11 @@ describe("createSelection", () => {
     type Boundary = [node: Node, offset: number];
 
     // text after the editable element must never be counted
-    const readRange = (html: string, getRange: (el: HTMLElement) => [Boundary, Boundary]) => {
+    const readRange = (
+      html: string,
+      getRange: (el: HTMLElement) => [Boundary, Boundary],
+      contentEditable = "true",
+    ) => {
       const { container, unmount } = renderTest(() => (
         <>
           <div />
@@ -184,7 +188,7 @@ describe("createSelection", () => {
       ));
       const el = container.querySelector("div")!;
       // jsdom does not implement contentEditable
-      el.contentEditable = "true";
+      el.contentEditable = contentEditable;
       el.innerHTML = html;
       const [selection, dispose] = createRoot(dispose => [createSelection()[0], dispose]);
       try {
@@ -239,6 +243,10 @@ describe("createSelection", () => {
       ["an element without text", "<br>", el => caret(el, 0), [NaN, NaN]],
     ])("reads the text offsets of %s", (_, html, getRange, expected) => {
       expect(readRange(html, getRange)).toEqual(expected);
+    });
+
+    it("reads the text offsets in a plaintext-only element", () => {
+      expect(readRange("Hello world", contents, "plaintext-only")).toEqual([0, 11]);
     });
   });
 });
