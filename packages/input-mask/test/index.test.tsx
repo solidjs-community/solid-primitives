@@ -128,6 +128,12 @@ describe("createInputMask", () => {
     expect(apply([/\D+/g, () => ""], "aaa1b2", 5, 6)).toEqual(["12", 1, 2]);
     // inside of a match that gets shorter
     expect(apply([/\D+/g, () => "-"], "12abc34", 4)).toEqual(["12-34", 3, 3]);
+    // a match that is cut at its end
+    const decimals: InputMask = [/\.\d+/g, s => s.slice(0, 3)];
+    expect(apply(decimals, "1.23456789", 5)).toEqual(["1.23", 4, 4]);
+    expect(apply(decimals, "1.23456789", 3)).toEqual(["1.23", 3, 3]);
+    expect(apply(decimals, "1.23456789", 4, 5)).toEqual(["1.23", 4, 4]);
+    expect(apply(decimals, "1.23456789", 2, 7)).toEqual(["1.23", 2, 4]);
     // empty matches
     expect(apply([/\B(?=(\d{3})+(?!\d))/g, () => ","], "1234567", 7)).toEqual(["1,234,567", 9, 9]);
     expect(apply([/\B(?=(\d{3})+(?!\d))/g, () => ","], "1234", 1)).toEqual(["1,234", 1, 1]);

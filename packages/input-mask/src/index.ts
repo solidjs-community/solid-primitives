@@ -35,6 +35,8 @@ const getCaretShift = (caret: number, index: number, match: string, replacement:
   // a prefix added at the start of the input goes in front of the caret
   if (caret === 0 && index === 0 && match && replacement.endsWith(match)) return diff;
   const before = match.slice(0, Math.max(caret - index, 0));
+  // a match that is only cut at its end: the caret stays in place or moves to the cut
+  if (match.startsWith(replacement)) return Math.min(replacement.length - before.length, 0);
   // added text stays behind the caret if the text in front of the caret is unchanged
   return replacement.startsWith(before) ? 0 : Math.round((diff * before.length) / match.length);
 };
