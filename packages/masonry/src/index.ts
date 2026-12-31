@@ -3,8 +3,6 @@ import { type MaybeAccessor, asAccessor } from "@solid-primitives/utils";
 
 const $SET_ITEM = Symbol("set-item");
 
-const noopIndex = () => 0;
-
 export type MasonryItemData<T> = {
   /**
    * Reference to the source item.
@@ -63,12 +61,10 @@ export type MasonryOptionsNoElements<TSource> = Omit<MasonryOptions<TSource, any
   mapElement?: undefined;
 };
 
-const mapData = <TSource, TElement>(
+const mapData = <TSource>(
   source: TSource,
   track: VoidFunction,
   mapHeight: (item: TSource) => MaybeAccessor<number>,
-  mapElement: MasonryOptions<TSource, TElement>["mapElement"] | undefined,
-  index: Accessor<number>,
 ) => {
   let orderValue = 0,
     marginValue = 0,
@@ -76,7 +72,6 @@ const mapData = <TSource, TElement>(
 
   const data: MasonryItemData<TSource> & {
     [$SET_ITEM]: (col: number, order: number, margin: number) => void;
-    element?: TElement;
   } = {
     source,
     order: () => (track(), orderValue),
@@ -89,8 +84,6 @@ const mapData = <TSource, TElement>(
       marginValue = margin;
     },
   };
-
-  if (mapElement) data.element = mapElement(data, index);
 
   return data;
 };
@@ -154,64 +147,54 @@ export function createMasonry<TSource>(
 export function createMasonry<T>(
   options: MasonryOptionsNoElements<T> | MasonryOptions<T, any>,
 ): Accessor<any[]> & { height: Accessor<number> } {
-  // The layout memo is declared after `mapped` (it reads it), yet every item's accessors
-  // subscribe to it. `mapArray` may run the mapping callback — and so `mapElement`, which can
-  // read those accessors — before `layout` is assigned, so the subscription is looked up lazily
-  // and skipped until it exists (reads in that window see the initial `0`s; later reads track).
-  // No signal — and so no write during a server render (`SERVER_WRITE`) — is needed for that wiring.
-  let layout: Accessor<number> | undefined;
   const { source, mapHeight, mapElement } = options,
-    mapped = mapArray<T, any>(
-      source,
-
-      (item: any, index: any) =>
-        mapData(
-          item,
-          () => void layout?.(),
-          mapHeight,
-          mapElement,
-          mapElement && mapElement.length > 1 ? index : noopIndex,
-        ),
-    ),
+    mapped = mapArray(source, (item: T) => mapData(item, () => void layout(), mapHeight)),
     columns = asAccessor(options.columns),
     getColumns = createMemo(
       () => Array.from({ length: columns() }, (): ReturnType<typeof mapped> => []),
       { equals: (a, b) => a.length === b.length },
     ),
-    layoutMemo: Accessor<number> = (layout = createMemo(() => {
-      const items = mapped(),
-        columns = getColumns(),
-        heights = new Array(columns.length).fill(0);
+    // items can move while the height stays the same, so every layout has to reach them
+    layout: Accessor<number> = createMemo(
+      () => {
+        const items = mapped(),
+          columns = getColumns(),
+          heights = new Array(columns.length).fill(0);
 
-      for (let i = 0; i < items.length; i++) {
-        const item = items[i]!;
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i]!;
 
-        // find the shortest column
-        let col = 0;
-        for (let i = 0, record = Infinity; i < heights.length; i++)
-          if (heights[i]! < record) record = heights[(col = i)]!;
+          // find the shortest column
+          let col = 0;
+          for (let i = 0, record = Infinity; i < heights.length; i++)
+            if (heights[i]! < record) record = heights[(col = i)]!;
 
-        columns[col]!.push(item);
-        heights[col] += item.height();
-      }
-      const height = Math.max(...heights);
+          columns[col]!.push(item);
+          heights[col] += item.height();
+        }
+        const height = Math.max(...heights);
 
-      for (let colIndex = 0, order = 0; colIndex < columns.length; colIndex++) {
-        const col = columns[colIndex]!;
-        for (let i = 0; i < col.length; i++, order++)
-          col[i]![$SET_ITEM](
-            colIndex,
-            order,
-            i === col.length - 1 ? height - heights[colIndex]! : 0,
-          );
-        col.length = 0;
-      }
+        for (let colIndex = 0, order = 0; colIndex < columns.length; colIndex++) {
+          const col = columns[colIndex]!;
+          for (let i = 0; i < col.length; i++, order++)
+            col[i]![$SET_ITEM](
+              colIndex,
+              order,
+              i === col.length - 1 ? height - heights[colIndex]! : 0,
+            );
+          col.length = 0;
+        }
 
-      return height;
-    })),
-    result = mapElement ? createMemo(() => mapped().map(i => i.element)) : mapped;
+        return height;
+      },
+      { equals: false },
+    ),
+    // The elements are created after the layout, so what mapElement reads is computed and tracked.
+    result: Accessor<any[]> = mapElement
+      ? mapArray(mapped, (data, index) => mapElement(data, index))
+      : mapped;
 
-  (result as any).height = layoutMemo;
+  (result as any).height = createMemo(() => layout());
 
   return result as any;
 }
