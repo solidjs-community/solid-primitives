@@ -61,8 +61,8 @@ export type Flatten<T extends BaseDict, P = {}> = number extends T
         { [K in keyof T]: T[K] extends BaseDict ? Flatten<T[K], JoinPath<P, K>> : never }[keyof T]
       > & { readonly [K in keyof T as JoinPath<P, K>]: T[K] };
 
-const joinPath = <K extends string>(path: string, key: K) =>
-  (path ? `${path}.${key}` : key) as `${string}.${K}`;
+/** What to put before the keys at `path`. At the root there is nothing to put. */
+const pathPrefix = (path: string) => (path && `${path}.`) as `${string}.`;
 
 function visitDict(flatDict: Record<string, unknown>, dict: BaseDict, path: string): void {
   for (const [key, value] of Object.entries(dict)) {
@@ -515,7 +515,7 @@ export function scopedTranslator<O>(
   translator: Translator<BaseRecordDict, O>,
   scope: string,
 ): Translator<Scoped<BaseRecordDict, never>, O> {
-  return (path, ...args) => translator(joinPath(scope, path), ...args);
+  return (path, ...args) => translator(`${pathPrefix(scope)}${path}`, ...args);
 }
 
 export type ChainedTranslator<T extends BaseRecordDict, O = string> = {
@@ -571,13 +571,21 @@ export function chainedTranslator<T extends BaseRecordDict, O>(
   translate: Translator<T, O>,
   path: string = "",
 ): any {
-  const result: any = { ...initDict };
+  return chain(initDict, translate, pathPrefix(path));
+}
 
-  for (const [key, value] of Object.entries(initDict)) {
-    const keyPath = joinPath(path, key);
+function chain<T extends BaseRecordDict, O>(
+  dict: T,
+  translate: Translator<T, O>,
+  prefix: string,
+): any {
+  const result: any = { ...dict };
+
+  for (const [key, value] of Object.entries(dict)) {
+    const keyPath = prefix + key;
 
     result[key] = isRecordDict(value)
-      ? chainedTranslator(value, translate, keyPath)
+      ? chain(value, translate, `${keyPath}.`)
       : (...args: any[]) =>
           translate(
             keyPath,
@@ -626,30 +634,38 @@ export function proxyTranslator<T extends BaseRecordDict, O>(
   translate: Translator<T, O>,
   path: string = "",
 ): any {
-  return new Proxy(translate.bind(void 0, path), new Traps(translate, path));
+  return new Proxy(translate.bind(void 0, path), new Traps(translate, pathPrefix(path)));
 }
 
 class Traps<O> {
   constructor(
     private readonly translate: Translator<BaseRecordDict, O>,
-    private readonly path: string,
+    private readonly prefix: string,
   ) {}
+
+  private at(prop: string): any {
+    const path = this.prefix + prop;
+    return new Proxy(
+      (this.translate as any).bind(void 0, path),
+      new Traps(this.translate, `${path}.`),
+    );
+  }
 
   get(target: any, prop: PropertyKey): any {
     if (typeof prop !== "string") return Reflect.get(target, prop);
-    return (proxyTranslator as any)(this.translate, joinPath(this.path, prop));
+    return this.at(prop);
   }
 
   has(target: any, prop: PropertyKey): boolean {
     if (typeof prop !== "string") return Reflect.has(target, prop);
-    return (proxyTranslator as any)(this.translate, joinPath(this.path, prop)) !== undefined;
+    return this.at(prop) !== undefined;
   }
 
   getOwnPropertyDescriptor(target: any, prop: PropertyKey): PropertyDescriptor | undefined {
     if (typeof prop !== "string") return Reflect.getOwnPropertyDescriptor(target, prop);
     return {
       enumerable: true,
-      get: () => (proxyTranslator as any)(this.translate, joinPath(this.path, prop)),
+      get: () => this.at(prop),
     };
   }
 }

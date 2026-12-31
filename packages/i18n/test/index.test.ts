@@ -309,6 +309,17 @@ describe("source text as key", () => {
     (i18n.scopedTranslator as any)(t, "")("hello");
     expect(paths).toEqual(["food.meat", "food.meat", "hello"]);
   });
+
+  test("chained and proxied paths keep an empty key", () => {
+    const dict = { "": { hello: "nested" }, hello: "root" };
+    const flatDict: Record<string, any> = i18n.flatten(dict);
+    const t = i18n.translator(() => flatDict) as any;
+
+    expect((i18n.chainedTranslator(dict, t) as any)[""].hello()).toBe("nested");
+    expect((i18n.proxyTranslator(t) as any)[""].hello()).toBe("nested");
+    expect((i18n.chainedTranslator(dict, t) as any).hello()).toBe("root");
+    expect((i18n.proxyTranslator(t) as any).hello()).toBe("root");
+  });
 });
 
 describe("scopedTranslator", () => {
