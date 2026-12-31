@@ -50,7 +50,8 @@ function serializeCookieOptions(options?: CookieOptions) {
 }
 
 function deserializeCookieOptions(cookie: string, key: string) {
-  const found = cookie.match(`(^|;)\\s*${key}\\s*=\\s*([^;]+)`)?.pop();
+  const escapedKey = key.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
+  const found = cookie.match(`(^|;)\\s*${escapedKey}\\s*=\\s*([^;]+)`)?.pop();
   return found != null ? decodeURIComponent(found) : null;
 }
 

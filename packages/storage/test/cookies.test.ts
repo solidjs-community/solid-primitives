@@ -65,4 +65,13 @@ describe("cookieStorage", () => {
     cookieStorage.setItem("test7", encodeURIComponent('{"a":1}'));
     expect(set).toHaveBeenCalledWith("test7=%7B%22a%22%3A1%7D");
   });
+
+  it("matches special characters in the key literally", () => {
+    cookieStorage.setItem("test-8", "other");
+    expect(cookieStorage.getItem("test.8")).toBe(null);
+    cookieStorage.setItem("test.8", "1");
+    expect(cookieStorage.getItem("test.8")).toBe("1");
+    cookieStorage.setItem("$test9", "2");
+    expect(cookieStorage.getItem("$test9")).toBe("2");
+  });
 });

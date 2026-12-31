@@ -30,6 +30,11 @@ describe("parseCookie", () => {
   it("returns undefined for an empty cookie string", () => {
     expect(parseCookie("", "foo")).toBeUndefined();
   });
+
+  it("matches special characters in the key literally", () => {
+    expect(parseCookie("app-theme=dark; app.theme=light", "app.theme")).toBe("light");
+    expect(parseCookie("$theme=dark", "$theme")).toBe("dark");
+  });
 });
 
 describe("getCookiesString", () => {
