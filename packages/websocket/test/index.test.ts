@@ -148,6 +148,25 @@ describe("makeReconnectingWS", () => {
     vi.advanceTimersByTime(500);
     expect(ws.readyState).toBe(1);
   });
+  it("does not reconnect by itself with retries: 0", () => {
+    const ws = makeReconnectingWS("ws://localhost:5000", undefined, { delay: 100, retries: 0 });
+    vi.advanceTimersByTime(10);
+    ws.dispatchEvent(new Event("close"));
+    vi.advanceTimersByTime(500);
+    expect(ws.readyState).toBe(3);
+    ws.reconnect();
+    vi.advanceTimersByTime(10);
+    expect(ws.readyState).toBe(1);
+    ws.close();
+  });
+  it("reconnects without waiting with delay: 0", () => {
+    const ws = makeReconnectingWS("ws://localhost:5000", undefined, { delay: 0 });
+    vi.advanceTimersByTime(10);
+    ws.dispatchEvent(new Event("close"));
+    vi.advanceTimersByTime(20);
+    expect(ws.readyState).toBe(1);
+    ws.close();
+  });
   it("does not reconnect if manually closed", () => {
     const ws = makeReconnectingWS("ws://localhost:5000", undefined, { delay: 100 });
     ws.close();
