@@ -1,6 +1,14 @@
 import { describe, test, expect, vi, afterEach } from "vitest";
 import { createRoot, flush, runWithOwner } from "solid-js";
-import { createWebShare, createSocialShare, FACEBOOK, SMS, X, TWITTER } from "../src/index.js";
+import {
+  createWebShare,
+  createSocialShare,
+  FACEBOOK,
+  SMS,
+  X,
+  TWITTER,
+  type SharePopupOptions,
+} from "../src/index.js";
 
 describe("createWebShare", () => {
   test("initial values", () =>
@@ -114,6 +122,29 @@ const setupShare = (options: { hashtags?: string; twitterUser?: string } = {}) =
 };
 
 describe("createSocialShare popup", () => {
+  test("popup options are read when the popup opens", () => {
+    const { controller } = fakeWindows();
+    let popup: SharePopupOptions | undefined;
+    const { share, dispose } = createRoot(dispose => ({
+      dispose,
+      ...createSocialShare(
+        () => ({ url: "https://solidjs.com", title: "", description: "", popup }),
+        controller as unknown as Window,
+      ),
+    }));
+    activeDisposers.push(dispose);
+    const features = () => {
+      share(X);
+      return (controller.open.mock.lastCall as unknown[])[2];
+    };
+
+    expect(features()).toBe(",height=636,width=436,left=294,top=66,screenX=294,screenY=66");
+    popup = { width: 300, height: 200 };
+    expect(features()).toBe(",height=200,width=300,left=362,top=284,screenX=362,screenY=284");
+    popup = { popupLeft: 0, popupTop: 20 };
+    expect(features()).toBe(",height=636,width=436,left=0,top=20,screenX=0,screenY=20");
+  });
+
   afterEach(() => {
     while (activeDisposers.length) activeDisposers.pop()!();
     vi.useRealTimers();

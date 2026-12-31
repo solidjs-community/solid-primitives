@@ -6,7 +6,9 @@ import { type Network } from "./networks.ts";
 export type SharePopupOptions = {
   height?: number;
   width?: number;
+  /** Distance from the left edge of the screen, centered in the window by default. */
   popupLeft?: number;
+  /** Distance from the top edge of the screen, centered in the window by default. */
   popupTop?: number;
 };
 
@@ -70,16 +72,6 @@ export const createSocialShare = (
   const [isSharing, setIsSharing] = createSignal(false, INTERNAL_OPTIONS);
   let popupInterval: null | ReturnType<typeof setTimeout> = null;
   let popupWindow: null | Window;
-  let popup = {
-    height: 636,
-    width: 436,
-    popupLeft: 0,
-    popupRight: 0,
-    popupTop: 0,
-  };
-  if (options().popup) {
-    popup = { ...popup, ...options().popup };
-  }
   const rawLink = (network: Network) => {
     const ua = navigator.userAgent.toLowerCase();
     /**
@@ -117,14 +109,16 @@ export const createSocialShare = (
       .replace(/@h/g, encodedHashtags(network))
       .replace(/@m/g, encodeURIComponent(options().media || ""));
   };
-  const resizePopup = () => {
+  const popupFeatures = () => {
+    const popup = { height: 636, width: 436, ...options().popup };
     const width =
       controller.innerWidth || document.documentElement.clientWidth || controller.screenX;
     const height =
       controller.innerHeight || document.documentElement.clientHeight || controller.screenY;
     const systemZoom = width / controller.screen.availWidth;
-    popup.popupLeft = (width - popup.width) / 2 / systemZoom + controller.screenLeft;
-    popup.popupTop = (height - popup.height) / 2 / systemZoom + controller.screenTop;
+    const left = popup.popupLeft ?? (width - popup.width) / 2 / systemZoom + controller.screenLeft;
+    const top = popup.popupTop ?? (height - popup.height) / 2 / systemZoom + controller.screenTop;
+    return `,height=${popup.height},width=${popup.width},left=${left},top=${top},screenX=${left},screenY=${top}`;
   };
   const close = () => {
     if (popupInterval !== null) {
@@ -138,25 +132,9 @@ export const createSocialShare = (
   tryOnCleanup(close);
   const share = (network?: Network) => {
     network = network || options().network || "";
-    resizePopup();
     // If a popup window already exist, we close it (needed for Facebook).
     close();
-    popupWindow = controller.open(
-      shareLink(network),
-      "sharer-" + network,
-      ",height=" +
-        popup.height +
-        ",width=" +
-        popup.width +
-        ",left=" +
-        popup.popupLeft +
-        ",top=" +
-        popup.popupTop +
-        ",screenX=" +
-        popup.popupLeft +
-        ",screenY=" +
-        popup.popupTop,
-    );
+    popupWindow = controller.open(shareLink(network), "sharer-" + network, popupFeatures());
     // If popup are prevented (AdBlocker, Mobile App context..), popup.window stays undefined and we can't display it
     if (!popupWindow) return;
     popupWindow.focus();
