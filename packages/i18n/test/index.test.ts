@@ -289,6 +289,37 @@ describe("source text as key", () => {
     expect(results).toEqual(["Hello John!", "Hallo John!"]);
     dispose();
   });
+
+  test("keys may start with a dot", () => {
+    const dict: Record<string, string> = { ".NET developer": ".NET-Entwickler", "...": "…" };
+    const t = i18n.translator(() => dict, i18n.resolveTemplate, i18n.missingKeyAsPath);
+
+    expect(t(".NET developer")).toBe(".NET-Entwickler");
+    expect(t("...")).toBe("…");
+    expect(t(".gitignore")).toBe(".gitignore");
+  });
+
+  test("chained, proxied and unscoped paths don't start with a dot", () => {
+    const dict = { hello: "hello", food: { meat: "meat" } };
+    const paths: string[] = [];
+    const t = ((path: string) => paths.push(path)) as any;
+
+    i18n.chainedTranslator(dict, t).food.meat();
+    i18n.proxyTranslator<typeof dict, string>(t).food.meat();
+    (i18n.scopedTranslator as any)(t, "")("hello");
+    expect(paths).toEqual(["food.meat", "food.meat", "hello"]);
+  });
+
+  test("chained and proxied paths keep an empty key", () => {
+    const dict = { "": { hello: "nested" }, hello: "root" };
+    const flatDict: Record<string, any> = i18n.flatten(dict);
+    const t = i18n.translator(() => flatDict) as any;
+
+    expect((i18n.chainedTranslator(dict, t) as any)[""].hello()).toBe("nested");
+    expect((i18n.proxyTranslator(t) as any)[""].hello()).toBe("nested");
+    expect((i18n.chainedTranslator(dict, t) as any).hello()).toBe("root");
+    expect((i18n.proxyTranslator(t) as any).hello()).toBe("root");
+  });
 });
 
 describe("scopedTranslator", () => {
