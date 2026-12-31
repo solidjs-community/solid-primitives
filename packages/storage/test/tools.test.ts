@@ -55,6 +55,15 @@ describe("makeObjectStorage", () => {
     expect(obj).not.toHaveProperty("test");
     expect(storage.getItem("test")).toBeNull();
   });
+
+  it("distinguishes a stored empty string from a missing key", () => {
+    const storage = makeObjectStorage({});
+    storage.setItem("empty", "");
+
+    expect(storage.getItem("empty")).toBe("");
+    expect(storage.getItem("missing")).toBeNull();
+    expect(storage.getItem("toString")).toBeNull();
+  });
 });
 
 describe("multiplexStorage", () => {
