@@ -165,11 +165,13 @@ export const createTimeoutLoop = (handler: VoidFunction, timeout: TimeoutSource)
         handler();
       } finally {
         // also after an error in the handler, otherwise the loop could not be paused
-        const next = timeout();
-        if (next !== t && !disposed) {
-          clearInterval(id);
-          id = undefined;
-          start(next);
+        if (!disposed) {
+          const next = timeout();
+          if (next !== t && !disposed) {
+            clearInterval(id);
+            id = undefined;
+            start(next);
+          }
         }
       }
     }, t);

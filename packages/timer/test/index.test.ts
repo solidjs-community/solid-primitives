@@ -655,16 +655,23 @@ describe("createTimeoutLoop", () => {
 
   test("disposing in the handler leaves no timer", () => {
     const [delay, setDelay] = createSignal(100);
+    let disposed = false;
+    const readDelay = vi.fn(() => {
+      if (disposed) throw new Error("read after dispose");
+      return delay();
+    });
     createRoot(dispose => {
       createTimeoutLoop(() => {
         setDelay(200);
         flush();
+        disposed = true;
         dispose();
-      }, delay);
+      }, readDelay);
     });
     flush();
     vi.advanceTimersByTime(100);
     expect(vi.getTimerCount()).toBe(0);
+    expect(readDelay).toHaveBeenCalledTimes(2);
   });
 
   test("a batched same-delay resume keeps the next tick on schedule", async () => {
