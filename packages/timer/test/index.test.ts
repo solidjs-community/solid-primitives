@@ -556,6 +556,150 @@ describe("createTimeoutLoop", () => {
 
     dispose();
   });
+
+  test.each([100, false] as const)(
+    "a mid-interval change takes effect after the tick (initial delay: %s)",
+    initialDelay => {
+      const [delay, setDelay] = createSignal<number | false>(initialDelay);
+      const tick = vi.fn();
+      const dispose = createRoot(dispose => {
+        createTimeoutLoop(tick, delay);
+        return dispose;
+      });
+      flush();
+      if (initialDelay === false) {
+        setDelay(100);
+        flush();
+      }
+
+      vi.advanceTimersByTime(50);
+      setDelay(200);
+      flush();
+      vi.advanceTimersByTime(49);
+      expect(tick).not.toHaveBeenCalled();
+      vi.advanceTimersByTime(1);
+      expect(tick).toHaveBeenCalledTimes(1);
+      flush();
+      vi.advanceTimersByTime(199);
+      expect(tick).toHaveBeenCalledTimes(1);
+      vi.advanceTimersByTime(1);
+      expect(tick).toHaveBeenCalledTimes(2);
+      dispose();
+    },
+  );
+
+  test("false before the first tick lets it finish and the loop can resume", () => {
+    const [delay, setDelay] = createSignal<number | false>(false);
+    const tick = vi.fn();
+    const dispose = createRoot(dispose => {
+      createTimeoutLoop(tick, delay);
+      return dispose;
+    });
+    flush();
+    setDelay(100);
+    flush();
+
+    vi.advanceTimersByTime(50);
+    setDelay(false);
+    flush();
+    vi.advanceTimersByTime(49);
+    expect(tick).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(tick).toHaveBeenCalledTimes(1);
+    flush();
+    vi.advanceTimersByTime(100);
+    expect(tick).toHaveBeenCalledTimes(1);
+
+    setDelay(100);
+    flush();
+    vi.advanceTimersByTime(100);
+    expect(tick).toHaveBeenCalledTimes(2);
+    dispose();
+  });
+
+  test("a loop can be paused when the handler throws", () => {
+    const [delay, setDelay] = createSignal<number | false>(false);
+    const dispose = createRoot(dispose => {
+      createTimeoutLoop(() => {
+        throw new Error("handler");
+      }, delay);
+      return dispose;
+    });
+    flush();
+    setDelay(100);
+    flush();
+    setDelay(false);
+    flush();
+    expect(() => vi.advanceTimersByTime(100)).toThrow("handler");
+    expect(vi.getTimerCount()).toBe(0);
+    dispose();
+  });
+
+  test("calls the delay accessor without arguments", () => {
+    const [on, setOn] = createSignal(false);
+    const delay = vi.fn((scale = 1) => (on() ? 100 * scale : false));
+    const tick = vi.fn();
+    const dispose = createRoot(dispose => {
+      createTimeoutLoop(tick, delay);
+      return dispose;
+    });
+    flush();
+    setOn(true);
+    flush();
+    vi.advanceTimersByTime(99);
+    expect(tick).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(tick).toHaveBeenCalledTimes(1);
+    dispose();
+  });
+
+  test("disposing in the handler leaves no timer", () => {
+    const [delay, setDelay] = createSignal(100);
+    let disposed = false;
+    const readDelay = vi.fn(() => {
+      if (disposed) throw new Error("read after dispose");
+      return delay();
+    });
+    createRoot(dispose => {
+      createTimeoutLoop(() => {
+        setDelay(200);
+        flush();
+        disposed = true;
+        dispose();
+      }, readDelay);
+    });
+    flush();
+    vi.advanceTimersByTime(100);
+    expect(vi.getTimerCount()).toBe(0);
+    expect(readDelay).toHaveBeenCalledTimes(2);
+  });
+
+  test("a batched same-delay resume keeps the next tick on schedule", async () => {
+    const [delay, setDelay] = createSignal<number | false>(100);
+    const tick = vi.fn().mockImplementationOnce(() => queueMicrotask(() => setDelay(100)));
+    const dispose = createRoot(dispose => {
+      createTimeoutLoop(tick, delay);
+      return dispose;
+    });
+    flush();
+    setDelay(false);
+    // Let the pause flush before the tick queues the resume.
+    await Promise.resolve();
+
+    vi.advanceTimersByTime(100);
+    expect(tick).toHaveBeenCalledTimes(1);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    vi.advanceTimersByTime(50);
+    setDelay(200);
+    flush();
+    vi.advanceTimersByTime(49);
+    expect(tick).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(tick).toHaveBeenCalledTimes(2);
+    dispose();
+  });
 });
 
 // createPolled
