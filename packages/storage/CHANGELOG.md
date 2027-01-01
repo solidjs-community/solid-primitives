@@ -1,5 +1,11 @@
 # @solid-primitives/storage
 
+## 5.0.6
+
+### Patch Changes
+
+- 6ad6eab: `multiplexStorage` now returns a stored empty string from the first storage that has a value.
+
 ## 5.0.5
 
 ### Patch Changes
