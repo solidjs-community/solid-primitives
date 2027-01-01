@@ -97,9 +97,19 @@ export function createResizeObserver<T extends Element>(
 
   let prev: T[] = [];
   createEffect(
-    () => filterNonNullable(asArray(access(targets))),
+    // without duplicates, which the diff would take for added and removed elements
+    () => Array.from(new Set(filterNonNullable(asArray(access(targets))))),
     (refs: T[]) => {
-      handleDiffArray(refs, prev, observe, unobserve);
+      handleDiffArray(
+        refs,
+        prev,
+        ref => {
+          // a new observation starts over, as in the browser: its first entry is always reported
+          previousMap.delete(ref);
+          observe(ref);
+        },
+        unobserve,
+      );
       prev = refs;
     },
     { transparent: true },

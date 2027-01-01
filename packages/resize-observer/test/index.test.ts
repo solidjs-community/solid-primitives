@@ -52,10 +52,12 @@ afterAll(() => {
 let _targets: Set<Element>;
 let disconnect_count = 0;
 let _observe_calls: Element[] = [];
+let _callback: ResizeObserverCallback;
 class TestResizeObserver {
   _targets: Set<Element>;
-  constructor() {
+  constructor(callback: ResizeObserverCallback) {
     this._targets = _targets;
+    _callback = callback;
   }
   observe(target: Element): void {
     this._targets.add(target);
@@ -206,6 +208,63 @@ describe("createResizeObserver", () => {
     setRefs([]);
     flush();
     expect(targets.size).toBe(0);
+
+    dispose();
+  });
+
+  test("reports a target again when it is observed again", () => {
+    _targets = new Set<Element>();
+    const widths: number[] = [];
+    const { dispose, setRef } = createRoot(dispose => {
+      const [ref, setRef] = createSignal(div1);
+      createResizeObserver(ref, ({ width }) => widths.push(width));
+      return { dispose, setRef };
+    });
+    // a browser delivers an entry when it starts to observe an element, and on each change
+    const deliver = (target: Element, width: number) =>
+      _callback([{ target, contentRect: { width, height: 20 } } as any], {} as ResizeObserver);
+
+    flush();
+    deliver(div1, 80);
+    setRef(div2);
+    flush();
+    deliver(div2, 140);
+    setRef(div1);
+    flush();
+    deliver(div1, 80);
+    expect(widths).toEqual([80, 140, 80]);
+
+    // still observed and the rounded size is the same
+    deliver(div1, 80.2);
+    expect(widths).toEqual([80, 140, 80]);
+
+    dispose();
+  });
+
+  test("a target that is listed twice stays observed and is not reported again", () => {
+    _targets = new Set<Element>();
+    const widths: number[] = [];
+    const { dispose, setRefs } = createRoot(dispose => {
+      const [refs, setRefs] = createSignal([div1]);
+      createResizeObserver(refs, ({ width }) => widths.push(width));
+      return { dispose, setRefs };
+    });
+    const deliver = () =>
+      _callback(
+        [{ target: div1, contentRect: { width: 80, height: 20 } } as any],
+        {} as ResizeObserver,
+      );
+
+    flush();
+    deliver();
+    setRefs([div1, div1]);
+    flush();
+    deliver();
+    expect(widths).toEqual([80]);
+
+    setRefs([div1]);
+    flush();
+    expect(_targets.has(div1)).toBe(true);
 
     dispose();
   });
