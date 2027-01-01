@@ -153,10 +153,11 @@ export function createSearchParams(init: ReactiveSearchParamsInit = ""): Reactiv
  */
 /** Tracking key standing in for "any part of the collection" — reads that iterate the whole thing (`toString`, `keys`, `entries`, `values`, `forEach`) depend on it, and every mutation dirties it. */
 const WHOLE = Symbol("whole");
+const SIZE = Symbol("size");
 
 export class ReactiveSearchParams extends URLSearchParams {
-  readonly #track: (key: string | typeof WHOLE) => void;
-  readonly #dirty: (key: string | typeof WHOLE) => void;
+  readonly #track: (key: string | typeof WHOLE | typeof SIZE) => void;
+  readonly #dirty: (key: string | typeof WHOLE | typeof SIZE) => void;
   readonly #onChange: VoidFunction | undefined;
 
   /**
@@ -170,33 +171,37 @@ export class ReactiveSearchParams extends URLSearchParams {
     // (or constructing) a `ReactiveSearchParams` that no one has read yet is then a plain,
     // signal-free operation — important since this class gets constructed and written to from
     // plenty of non-reactive contexts (e.g. `ReactiveURL`'s internal `.search` sync).
-    const [track, dirty] = createTriggerCache<string | typeof WHOLE>();
+    const [track, dirty] = createTriggerCache<string | typeof WHOLE | typeof SIZE>();
     this.#track = track;
     this.#dirty = dirty;
     this.#onChange = onChange;
   }
 
-  #notify(name?: string): void {
+  #notify(name?: string, sizeChanged = false): void {
     if (name !== undefined) this.#dirty(name);
     this.#dirty(WHOLE);
+    if (sizeChanged) this.#dirty(SIZE);
     this.#onChange?.();
   }
 
   // writes
   override append(name: string, value: string): void {
+    const size = super.size;
     super.append(name, value);
-    this.#notify(name);
+    this.#notify(name, super.size !== size);
   }
   override delete(name: string, value?: string): void {
     if (!super.has(name, value)) return;
+    const size = super.size;
     super.delete(name, value);
-    this.#notify(name);
+    this.#notify(name, super.size !== size);
   }
   override set(name: string, value: string): void {
     const prev = super.getAll(name);
     if (prev.length === 1 && prev[0] === value) return;
+    const size = super.size;
     super.set(name, value);
-    this.#notify(name);
+    this.#notify(name, super.size !== size);
   }
   override sort(): void {
     super.sort();
@@ -204,6 +209,10 @@ export class ReactiveSearchParams extends URLSearchParams {
   }
 
   // reads
+  override get size(): number {
+    this.#track(SIZE);
+    return super.size;
+  }
   override get(name: string): string | null {
     this.#track(name);
     return super.get(name);

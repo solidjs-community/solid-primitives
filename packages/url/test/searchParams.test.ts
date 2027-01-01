@@ -1,10 +1,11 @@
-import { createEffect, createRoot, flush } from "solid-js";
+import { createEffect, createMemo, createRoot, flush } from "solid-js";
 import { describe, test, expect, afterEach, vi } from "vitest";
 import {
   createLocationSearchParams,
   createSearchParams,
   getSearchParamsRecord,
   ReactiveSearchParams,
+  ReactiveURL,
 } from "../src/index.js";
 
 const origin = location.origin;
@@ -120,6 +121,62 @@ describe("ReactiveSearchParams", () => {
     expect(params.has("tag", "b")).toBe(true);
     expect(params.has("tag", "c")).toBe(false);
   });
+
+  test.each([
+    ["append", (params: ReactiveSearchParams) => params.append("tag", "c"), 4],
+    ["delete", (params: ReactiveSearchParams) => params.delete("tag"), 1],
+    ["set", (params: ReactiveSearchParams) => params.set("tag", "c"), 2],
+  ] as const)("size updates after %s()", (_method, write, expected) =>
+    createRoot(dispose => {
+      const params = new ReactiveSearchParams("tag=a&tag=b&page=1");
+      const size = createMemo(() => params.size);
+      expect(size()).toBe(3);
+
+      write(params);
+      flush();
+      expect(size()).toBe(expected);
+
+      dispose();
+    }),
+  );
+
+  test("size readers only rerun when the count changes", () =>
+    createRoot(dispose => {
+      const params = new ReactiveSearchParams("tag=a&tag=b&page=1");
+      const readSize = vi.fn(() => params.size);
+      const size = createMemo(readSize);
+      expect(size()).toBe(3);
+
+      params.set("page", "2");
+      flush();
+      expect(size()).toBe(3);
+      expect(readSize).toHaveBeenCalledTimes(1);
+
+      params.sort();
+      flush();
+      expect(size()).toBe(3);
+      expect(readSize).toHaveBeenCalledTimes(1);
+
+      params.delete("tag", "c");
+      flush();
+      expect(size()).toBe(3);
+      expect(readSize).toHaveBeenCalledTimes(1);
+
+      dispose();
+    }));
+
+  test("size updates when ReactiveURL.search is assigned", () =>
+    createRoot(dispose => {
+      const url = new ReactiveURL("https://example.com/?tag=a");
+      const size = createMemo(() => url.searchParams.size);
+      expect(size()).toBe(1);
+
+      url.search = "?tag=a&tag=b&page=1";
+      flush();
+      expect(size()).toBe(3);
+
+      dispose();
+    }));
 });
 
 describe("createLocationSearchParams", () => {
