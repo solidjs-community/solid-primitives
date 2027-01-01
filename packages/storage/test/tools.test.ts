@@ -173,4 +173,20 @@ describe("multiplexStorage", () => {
     const storage = multiplexStorage(asyncStorage({}, 0), asyncStorage({ test: "1" }, 10));
     await expect(storage.key(0)).resolves.toBe("test");
   });
+
+  it("sync: returns an empty string from the first storage", () => {
+    const storage = multiplexStorage(
+      makeObjectStorage({ draft: "" }),
+      makeObjectStorage({ draft: "fallback" }),
+    );
+    expect(storage.getItem("draft")).toBe("");
+  });
+
+  it("all async: returns an empty string from the first storage", async () => {
+    const storage = multiplexStorage(
+      asyncStorage({ draft: "" }, 10),
+      asyncStorage({ draft: "fallback" }),
+    );
+    await expect(storage.getItem("draft")).resolves.toBe("");
+  });
 });

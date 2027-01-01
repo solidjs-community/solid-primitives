@@ -63,9 +63,9 @@ export const addWithOptionsMethod = <
 
 /**
  * Resolves the results of multiple storages in storage order and returns the first
- * valid (truthy) value, so the earliest storage with a value is the source of truth
- * regardless of which storage answers first. All storages are queried in parallel;
- * the result is available once every storage before the winning one has settled.
+ * value other than null or undefined, regardless of which storage answers first.
+ * All storages are queried in parallel; the result is available once every storage
+ * before the winning one has settled.
  * A rejecting storage is skipped like one without a value; if no storage provides
  * a value and at least one rejected, the first rejection (in storage order) is rethrown.
  */
@@ -81,7 +81,7 @@ const firstValueInOrder = async (results: unknown[]): Promise<any> => {
   for (const pending of settled) {
     const outcome = await pending;
     if ("rejected" in outcome) error ??= outcome;
-    else if (outcome.value) return outcome.value;
+    else if (outcome.value != null) return outcome.value;
   }
   if (error) throw error.reason;
   return null;
@@ -107,7 +107,7 @@ const callStorageMethod = (
       ? firstValueInOrder(results)
       : Promise.all(results)
     : first
-      ? results.filter(Boolean)[0]
+      ? results.find(result => result != null)
       : results;
 };
 
