@@ -32,8 +32,10 @@ const getRangePos = (container: Node, offset: number, parent: Node, texts: Node[
   return range.toString().length;
 };
 
+const EDITABLE = new Set<string | undefined>(["true", "plaintext-only"]);
+
 const getParent = (node: Node | null): Node | null =>
-  node === null || (node as HTMLElement).contentEditable === "true"
+  node === null || EDITABLE.has((node as HTMLElement).contentEditable)
     ? node
     : getParent(node.parentNode || null);
 
