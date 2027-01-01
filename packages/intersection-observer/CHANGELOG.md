@@ -1,5 +1,11 @@
 # @solid-primitives/intersection-observer
 
+## 3.0.2
+
+### Patch Changes
+
+- 5f31707: Fix `createIntersectionObserver` storing empty entries in browsers: `entries[i].isIntersecting`, `entries[i].target` and `isVisible(el)` were all `undefined`. The entry was copied with `{ ...entry }`, which drops every field of an `IntersectionObserverEntry`, so the entry itself is stored now.
+
 ## 3.0.1
 
 ### Patch Changes
