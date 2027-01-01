@@ -1,5 +1,11 @@
 # @solid-primitives/storage
 
+## 5.0.7
+
+### Patch Changes
+
+- f4960ab: `makePersisted` now restores stored empty strings on initialization.
+
 ## 5.0.6
 
 ### Patch Changes
