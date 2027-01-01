@@ -155,20 +155,34 @@ export const createTimeoutLoop = (handler: VoidFunction, timeout: TimeoutSource)
     onCleanup(makeTimer(handler, timeout, setInterval));
     return;
   }
-  const [currentTimeout, setCurrentTimeout] = createSignal(untrack(timeout));
-  createEffect(
-    () => {
-      const t = timeout();
-      const curr = currentTimeout();
-      return curr === false ? t : curr;
-    },
-    (currTimeout: number | false) => {
-      if (currTimeout === false) return () => {};
-      const id = setInterval(() => {
+  let id: ReturnType<typeof setInterval> | undefined;
+  let disposed = false;
+
+  const start = (t: number | false) => {
+    if (t === false || disposed) return;
+    id = setInterval(() => {
+      try {
         handler();
-        setCurrentTimeout(timeout());
-      }, currTimeout);
-      return () => clearInterval(id);
+      } finally {
+        // also after an error in the handler, otherwise the loop could not be paused
+        const next = timeout();
+        if (next !== t && !disposed) {
+          clearInterval(id);
+          id = undefined;
+          start(next);
+        }
+      }
+    }, t);
+  };
+
+  onCleanup(() => {
+    disposed = true;
+    clearInterval(id);
+  });
+  createEffect(
+    () => timeout(),
+    t => {
+      if (id === undefined) start(t);
     },
     // Client-only (the server returned above): takes no hydration id (#1181).
     { transparent: true },
