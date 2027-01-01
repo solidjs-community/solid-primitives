@@ -261,8 +261,8 @@ export function makePersisted<
   let unchanged = true;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  if (init instanceof Promise) init.then(data => unchanged && data && set(data));
-  else if (init)
+  if (init instanceof Promise) init.then(data => unchanged && data != null && set(data));
+  else if (init != null)
     // in case of hydration mismatches due to the server lacking the same initial value,
     // we want to defer the initialization by a short amount so the same state can be used
     // during hydration

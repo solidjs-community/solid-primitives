@@ -720,6 +720,77 @@ describe("makePersisted", () => {
       dispose();
     });
   });
+
+  it("restores a stored empty string from synchronous storage", () => {
+    const name = "empty-sync";
+    mockStorage.setItem(name, "");
+    const [signal] = makePersisted(createSignal("default"), {
+      storage: mockStorage,
+      name,
+      serialize: value => value,
+      deserialize: value => value,
+    });
+    flush();
+    expect(signal()).toBe("");
+  });
+
+  it("restores a stored empty string from asynchronous storage", async () => {
+    const name = "empty-async";
+    await mockAsyncStorage.setItem(name, "");
+    const [signal, , init] = makePersisted(createSignal("default"), {
+      storage: mockAsyncStorage,
+      name,
+      serialize: value => value,
+      deserialize: value => value,
+    });
+    await init;
+    flush();
+    expect(signal()).toBe("");
+  });
+
+  it("restores a stored empty string after hydration", () => {
+    vi.useFakeTimers();
+    try {
+      const name = "empty-hydrated";
+      mockStorage.setItem(name, "");
+      const [signal] = makePersisted(createSignal("default"), {
+        storage: mockStorage,
+        name,
+        serialize: value => value,
+        deserialize: value => value,
+        hydrated: true,
+      });
+      flush();
+      expect(signal()).toBe("default");
+      vi.runAllTimers();
+      flush();
+      expect(signal()).toBe("");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps signal and store defaults when JSON parsing a stored empty string", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const name = "empty-json";
+      for (const storage of [mockStorage, mockAsyncStorage]) {
+        await storage.setItem(name, "");
+        const [signal, , signalInit] = makePersisted(createSignal("default"), { storage, name });
+        const [store, , storeInit] = makePersisted(createStore({ value: "default" }), {
+          storage,
+          name,
+        });
+        await Promise.all([signalInit, storeInit]);
+        flush();
+        expect(signal()).toBe("default");
+        expect(store.value).toBe("default");
+      }
+      expect(warn.mock.calls).toEqual(Array.from({ length: 4 }, () => [expect.any(SyntaxError)]));
+    } finally {
+      warn.mockRestore();
+    }
+  });
 });
 
 describe("storageSync", () => {
