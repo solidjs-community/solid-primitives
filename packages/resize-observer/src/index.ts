@@ -104,7 +104,7 @@ export function createResizeObserver<T extends Element>(
         prev,
         ref => {
           // a new observation starts over, as in the browser: its first entry is always reported
-          previousMap.delete(ref);
+          if (!prev.includes(ref)) previousMap.delete(ref);
           observe(ref);
         },
         unobserve,

@@ -241,6 +241,30 @@ describe("createResizeObserver", () => {
     dispose();
   });
 
+  test("a target that is listed twice is not reported again", () => {
+    _targets = new Set<Element>();
+    const widths: number[] = [];
+    const { dispose, setRefs } = createRoot(dispose => {
+      const [refs, setRefs] = createSignal([div1]);
+      createResizeObserver(refs, ({ width }) => widths.push(width));
+      return { dispose, setRefs };
+    });
+    const deliver = () =>
+      _callback(
+        [{ target: div1, contentRect: { width: 80, height: 20 } } as any],
+        {} as ResizeObserver,
+      );
+
+    flush();
+    deliver();
+    setRefs([div1, div1]);
+    flush();
+    deliver();
+    expect(widths).toEqual([80]);
+
+    dispose();
+  });
+
   test("observe is called only once per node", () => {
     _targets = new Set<Element>();
     _observe_calls = [];
