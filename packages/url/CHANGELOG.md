@@ -1,5 +1,11 @@
 # @solid-primitives/url
 
+## 0.2.5
+
+### Patch Changes
+
+- cef0c3a: `ReactiveSearchParams.size` now updates reactively when the number of search parameters changes.
+
 ## 0.2.4
 
 ### Patch Changes
