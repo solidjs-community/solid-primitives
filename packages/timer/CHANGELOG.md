@@ -1,5 +1,11 @@
 # @solid-primitives/timer
 
+## 2.0.3
+
+### Patch Changes
+
+- b264c63: `createTimeoutLoop` now finishes the active interval before applying a new delay, including the first interval after resuming. Setting the delay to `false` lets the pending tick run before the loop pauses.
+
 ## 2.0.2
 
 ### Patch Changes
