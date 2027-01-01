@@ -241,7 +241,7 @@ describe("createResizeObserver", () => {
     dispose();
   });
 
-  test("a target that is listed twice is not reported again", () => {
+  test("a target that is listed twice stays observed and is not reported again", () => {
     _targets = new Set<Element>();
     const widths: number[] = [];
     const { dispose, setRefs } = createRoot(dispose => {
@@ -261,6 +261,10 @@ describe("createResizeObserver", () => {
     flush();
     deliver();
     expect(widths).toEqual([80]);
+
+    setRefs([div1]);
+    flush();
+    expect(_targets.has(div1)).toBe(true);
 
     dispose();
   });
