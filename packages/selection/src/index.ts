@@ -106,7 +106,11 @@ export const createSelection = (): [Accessor<HTMLSelection>, Setter<HTMLSelectio
       } else if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) {
         document.activeElement !== node && node.focus();
         // `null` for the types without a text selection, such as "number" or "email"
-        node.selectionStart !== null && node.setSelectionRange(start, end);
+        if (node.selectionStart !== null) {
+          node.setSelectionRange(start, end);
+        } else if (document.activeElement === node) {
+          selectionHandler();
+        }
       } else {
         selection?.removeAllRanges();
         const range = document.createRange();

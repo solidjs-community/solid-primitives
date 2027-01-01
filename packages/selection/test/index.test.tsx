@@ -87,9 +87,13 @@ describe("createSelection", () => {
         const saved = selection();
         expect(saved).toEqual([input, NaN, NaN]);
         input.blur();
+        document.dispatchEvent(new Event("click"));
+        flush();
+        expect(selection()).toEqual([null, NaN, NaN]);
         setSelection(saved);
         flush();
         expect(document.activeElement).toBe(input);
+        expect(selection()).toEqual([input, NaN, NaN]);
       } finally {
         unmount?.();
         dispose();
