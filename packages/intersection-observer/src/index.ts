@@ -139,7 +139,9 @@ export function createIntersectionObserver(
         idx = nextIdx++;
         indexMap.set(entry.target, idx);
       }
-      const frozen = Object.freeze({ ...entry });
+      // Not a copy: a browser's entry has its fields as getters on the prototype, so
+      // `{ ...entry }` is an empty object.
+      const frozen = Object.freeze(entry);
       runWithOwner(null as any, () => {
         setEntries(draft => {
           draft[idx] = frozen as any;

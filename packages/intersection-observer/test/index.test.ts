@@ -280,6 +280,33 @@ describe("createIntersectionObserver", () => {
     });
   });
 
+  test("reads an entry whose fields are getters on its prototype, as in browsers", () => {
+    createRoot(dispose => {
+      const [entries, isVisible] = createIntersectionObserver(() => [div]);
+      const instance = _getLastIOInstance() as unknown as IntersectionObserver;
+      flush();
+
+      // a browser's IntersectionObserverEntry has no own properties at all
+      const entry: IntersectionObserverEntry = Object.create({
+        [Symbol.toStringTag]: "IntersectionObserverEntry",
+        get target() {
+          return div;
+        },
+        get isIntersecting() {
+          return true;
+        },
+      });
+      instance.onChange([entry], instance as any);
+      flush();
+
+      expect(entries[0]?.target).toBe(div);
+      expect(entries[0]?.isIntersecting).toBe(true);
+      expect(isVisible(div)).toBe(true);
+
+      dispose();
+    });
+  });
+
   test("isVisible re-runs readers of a not-yet-observed element once it is reported", () => {
     const seen: (boolean | "pending")[] = [];
     const dispose = createRoot(dispose => {
