@@ -32,13 +32,34 @@ export const stringMaskToArray = (
 const getCaretShift = (caret: number, index: number, match: string, replacement: string) => {
   const diff = replacement.length - match.length;
   if (caret > index + match.length) return diff;
-  // a prefix added at the start of the input goes in front of the caret
-  if (caret === 0 && index === 0 && match && replacement.endsWith(match)) return diff;
-  const before = match.slice(0, Math.max(caret - index, 0));
-  // a match that is only cut at its end: the caret stays in place or moves to the cut
-  if (match.startsWith(replacement)) return Math.min(replacement.length - before.length, 0);
-  // added text stays behind the caret if the text in front of the caret is unchanged
-  return replacement.startsWith(before) ? 0 : Math.round((diff * before.length) / match.length);
+  if (caret < index || !match) return 0;
+  const pos = caret - index;
+  // a prefix added to the match goes in front of a caret at index 0 or inside the match
+  if (replacement.endsWith(match) && !replacement.startsWith(match)) {
+    return caret === 0 || pos > 0 ? diff : 0;
+  }
+  // keep carets inside an unchanged prefix/suffix anchored and scale only the changed middle
+  let prefix = 0;
+  while (
+    prefix < match.length &&
+    prefix < replacement.length &&
+    match[prefix] === replacement[prefix]
+  ) {
+    prefix++;
+  }
+  if (pos <= prefix) return 0;
+  let suffix = 0;
+  while (
+    suffix < match.length - prefix &&
+    suffix < replacement.length - prefix &&
+    match[match.length - 1 - suffix] === replacement[replacement.length - 1 - suffix]
+  ) {
+    suffix++;
+  }
+  if (pos >= match.length - suffix) return diff;
+  const oldMid = match.length - prefix - suffix;
+  const newMid = replacement.length - prefix - suffix;
+  return prefix + Math.round(((pos - prefix) * newMid) / oldMid) - pos;
 };
 
 /** Convert a regex mask to a mask function */

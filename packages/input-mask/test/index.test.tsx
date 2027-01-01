@@ -141,7 +141,16 @@ describe("createInputMask", () => {
     // added prefix
     expect(apply([/^\d/, s => "+" + s], "1", 1)).toEqual(["+1", 2, 2]);
     expect(apply([/^\d/, s => "+" + s], "123", 0)).toEqual(["+123", 1, 1]);
+    expect(apply([/^\d+/, s => "+++" + s], "123", 1)).toEqual(["+++123", 4, 4]);
+    expect(apply([/^\d+/, s => "+++" + s], "123", 0, 1)).toEqual(["+++123", 3, 4]);
+    expect(apply([/^\d+/, s => "111" + s], "123", 0, 1)).toEqual(["111123", 3, 4]);
+    expect(apply([/^\d+/, s => "11" + s], "1", 0, 1)).toEqual(["111", 0, 1]);
     expect(apply([/\d{2}$/, s => "." + s], "1234", 0)).toEqual(["12.34", 0, 0]);
+    expect(apply([/\d+$/, s => "+++" + s], "ab123", 2)).toEqual(["ab+++123", 2, 2]);
+    expect(apply([/\d+$/, s => "+++" + s], "ab123", 3)).toEqual(["ab+++123", 6, 6]);
+    // shortened match with changed tail & stripped prefix (monotonic selection)
+    expect(apply([/\.\d+/g, () => ".24"], "1.2399999", 3, 4)).toEqual(["1.24", 3, 3]);
+    expect(apply([/^0+(\d)/, (_, d) => d], "0005", 3)).toEqual(["5", 0, 0]);
     // named groups
     expect(apply([/(?<four>\d{4})(?=\d)/g, s => s + " "], "12345", 5)).toEqual(["1234 5", 6, 6]);
 
