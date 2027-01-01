@@ -73,6 +73,34 @@ describe("createSelection", () => {
     });
   });
 
+  it("restores the focus of an input that has no text selection", () => {
+    createRoot(dispose => {
+      let unmount: (() => void) | undefined;
+      try {
+        const [selection, setSelection] = createSelection();
+        const rendered = renderTest(() => <input type="number" value="12" />);
+        unmount = rendered.unmount;
+        const input = rendered.container.querySelector("input") as HTMLInputElement;
+        input.focus();
+        document.dispatchEvent(new Event("selectionchange"));
+        flush();
+        const saved = selection();
+        expect(saved).toEqual([input, NaN, NaN]);
+        input.blur();
+        document.dispatchEvent(new Event("click"));
+        flush();
+        expect(selection()).toEqual([null, NaN, NaN]);
+        setSelection(saved);
+        flush();
+        expect(document.activeElement).toBe(input);
+        expect(selection()).toEqual([input, NaN, NaN]);
+      } finally {
+        unmount?.();
+        dispose();
+      }
+    });
+  });
+
   it("reads selection from textarea", () => {
     createRoot(dispose => {
       let unmount: (() => void) | undefined;
