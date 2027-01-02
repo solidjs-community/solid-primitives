@@ -11,6 +11,21 @@ describe("cookieStorage", () => {
     expect(cookieStorage.getItem("test")).toBe(null);
   });
 
+  it("keeps a cookie whose value is empty", () => {
+    cookieStorage.setItem("empty", "");
+    expect(cookieStorage.getItem("empty")).toBe("");
+    cookieStorage.removeItem("empty");
+    expect(cookieStorage.getItem("empty")).toBe(null);
+  });
+
+  it("counts a cookie with an empty value and lists its key", () => {
+    cookieStorage.setItem("empty-listed", "");
+    const keys: (string | null)[] = [];
+    for (let i = 0; i < cookieStorage.length; i++) keys.push(cookieStorage.key(i));
+    expect(keys).toContain("empty-listed");
+    cookieStorage.removeItem("empty-listed");
+  });
+
   describe("serializes options correctly", () => {
     it("all options set", () => {
       const set = vi.spyOn(document, "cookie", "set");
