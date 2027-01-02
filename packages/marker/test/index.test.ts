@@ -37,7 +37,25 @@ describe("makeSearchRegex", () => {
     ["हिन्दी", "यह हिन्दी है", ["हिन्दी"]], // vowel signs are marks
     ["می\u200cخواهم", "من می\u200cخواهم", ["می\u200cخواهم"]], // zero-width non-joiner
     ["(привет!)", "привет", ["привет"]],
+    ["ന്\u200d", "അവന്\u200d", ["ന്\u200d"]], // zero-width joiner
+    ["Straße", "STRAẞE", ["STRAẞE"]],
+    ["𞤆𞤵𞤤𞤢𞤪", "𞤆𞤓𞤂𞤀𞤈", ["𞤆𞤓𞤂𞤀𞤈"]], // letters outside of the basic plane
+    ["caf\u00e9", "the cafe\u0301", ["cafe\u0301"]], // the same text, composed and decomposed
+    ["cafe\u0301", "the caf\u00e9", ["caf\u00e9"]],
+    ["\uf900", "\uf900", ["\uf900"]], // a letter that normalize() replaces with another one
   ])("matches words in other languages: %s", (search, text, expected) => {
+    expect(text.match(makeSearchRegex(search))).toEqual(expected);
+  });
+
+  test.each([
+    ["a❤️", "a b", ["a"]],
+    ["1️⃣ step", "step 1", ["step", "1"]],
+    ["👩‍💻 dev", "👩‍👧 dev", ["dev"]],
+    ["👍🏽 ok", "👍🏽 ok", ["ok"]],
+    ["🇩🇪 Berlin", "🇩🇪 Berlin", ["Berlin"]],
+    ["❤️", "a ❤️", null],
+    ["👩‍💻", "a 👩‍💻", null],
+  ])("ignores all parts of an emoji: %s", (search, text, expected) => {
     expect(text.match(makeSearchRegex(search))).toEqual(expected);
   });
 
