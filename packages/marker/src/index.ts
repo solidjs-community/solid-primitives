@@ -7,7 +7,9 @@ import {
   runWithOwner,
 } from "solid-js";
 
-const SANITIZE_REGEX = /[^\w\s]/g,
+// `\w` only knows ASCII, so this lists the word characters of all languages: letters, the
+// marks that are combined with them (accents, vowel signs), digits, and zero-width joiners.
+const SANITIZE_REGEX = /[^\p{L}\p{M}\p{N}\p{Join_Control}_\s]/gu,
   SPLIT_WORDS_REGEX = /\s+/g,
   NEVER_REGEX = /.^/;
 
