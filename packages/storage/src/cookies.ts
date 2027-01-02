@@ -51,7 +51,7 @@ function serializeCookieOptions(options?: CookieOptions) {
 
 function deserializeCookieOptions(cookie: string, key: string) {
   const escapedKey = key.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&");
-  const found = cookie.match(`(^|;)\\s*${escapedKey}\\s*=\\s*([^;]+)`)?.pop();
+  const found = cookie.match(`(^|;)\\s*${escapedKey}\\s*=\\s*([^;]*)`)?.pop();
   return found != null ? decodeURIComponent(found) : null;
 }
 
@@ -104,9 +104,9 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
           ).getSetCookie();
           const cookies: Record<string, string> = {};
           const addCookie = (_: string, key: string, val: string) => (cookies[key] = val);
-          requestCookies?.replace(/(?:^|;\s*)([^=]+)=([^;]+)/g, addCookie);
+          requestCookies?.replace(/(?:^|;\s*)([^=]+)=([^;]*)/g, addCookie);
           // only the first pair of each Set-Cookie header, the rest are attributes
-          responseCookies.forEach(cookie => cookie.replace(/^([^=]+)=([^;]+)/, addCookie));
+          responseCookies.forEach(cookie => cookie.replace(/^([^=]+)=([^;]*)/, addCookie));
           return Object.entries(cookies)
             .map(keyval => keyval.join("="))
             .join("; ");
@@ -152,7 +152,7 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
       let count = 0;
       cookieStorage
         ._read(options)
-        .replace(/(?:^|;)\s*(.+?)\s*=\s*[^;]+/g, (_: string, found: string) => {
+        .replace(/(?:^|;)\s*(.+?)\s*=\s*[^;]*/g, (_: string, found: string) => {
           if (!key && found && count++ === index) {
             key = found;
           }
@@ -162,7 +162,7 @@ export const cookieStorage: SyncStorageWithOptions<CookieOptions> = addWithOptio
     },
     getLength: (options?: CookieOptions) => {
       let length = 0;
-      cookieStorage._read(options).replace(/(?:^|;)\s*.+?\s*=\s*[^;]+/g, (found: string) => {
+      cookieStorage._read(options).replace(/(?:^|;)\s*.+?\s*=\s*[^;]*/g, (found: string) => {
         length += found ? 1 : 0;
         return "";
       });
