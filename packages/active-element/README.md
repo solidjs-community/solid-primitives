@@ -12,16 +12,16 @@
 ##### Non-reactive primitives:
 
 - [`makeActiveElementListener`](#makeactiveelementlistener) - Listen for changes to the `document.activeElement`.
-- [`makeFocusListener`](#makefocuslistener) - Attaches "blur" and "focus" event listeners to the element.
 
 ##### Reactive primitives:
 
 - [`createActiveElement`](#createactiveelement) - Provides reactive signal of `document.activeElement`.
-- [`createFocusSignal`](#createfocussignal) - Provides a signal representing element's focus state.
 
 ##### Directives:
 
 - [`focus`](#focus) - A directive that notifies you when the element becomes active or inactive.
+
+> **Looking for `makeFocusListener` or `createFocusSignal`?** They moved to [`@solid-primitives/focus`](https://github.com/solidjs-community/solid-primitives/tree/main/packages/focus#makefocuslistener) in version 3.0.0.
 
 ## Installation
 
@@ -53,32 +53,6 @@ clear();
 
 ```ts
 function makeActiveElementListener(callback: (element: Element | null) => void): VoidFunction;
-```
-
-## `makeFocusListener`
-
-###### Added id `@2.0.0`
-
-Attaches "blur" and "focus" event listeners to the element.
-
-```ts
-import { makeFocusListener } from "@solid-primitives/active-element";
-
-const [isFocused, setIsFocused] = createSignal(false);
-const clear = makeFocusListener(focused => setIsFocused(focused));
-
-// remove listeners (happens also on cleanup)
-clear();
-```
-
-#### Definition
-
-```ts
-function makeFocusListener(
-  target: Element,
-  callback: (isActive: boolean) => void,
-  useCapture?: boolean,
-): VoidFunction;
 ```
 
 ## `createActiveElement`
@@ -124,37 +98,6 @@ createEffect(() => {
 
 ```ts
 function createActiveElement(): Accessor<Element | null>;
-```
-
-## `createFocusSignal`
-
-Provides a signal representing element's focus state.
-
-#### How to use it
-
-```tsx
-import { createFocusSignal } from "@solid-primitives/active-element";
-
-const isFocused = createFocusSignal(el);
-isFocused(); // T: boolean
-
-// you can also use signals for ref
-const [ref, setRef] = createSignal<Element>(el);
-const isFocused = createFocusSignal(ref);
-// this way if the element changes,
-// the "isFocused" will start checking the new element
-
-// is targeting a ref from jsx, pass it as a function
-// or wrap primitive in onMount, so that it is accessed once mounted
-let ref;
-createFocusSignal(() => ref);
-<div ref={ref} />;
-```
-
-#### Definition
-
-```ts
-function createFocusSignal(target: MaybeAccessor<Element>): Accessor<boolean>;
 ```
 
 ## `focus`
