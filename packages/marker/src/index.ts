@@ -7,10 +7,11 @@ import {
   runWithOwner,
 } from "solid-js";
 
-// `\w` only knows ASCII, so this lists the word characters of all languages: letters, the
-// marks that are combined with them (accents, vowel signs), digits, and zero-width joiners.
-const SANITIZE_REGEX = /[^\p{L}\p{M}\p{N}\p{Join_Control}_\s]/gu,
-  SPLIT_WORDS_REGEX = /\s+/g,
+// Matches any single character, and captures the ones to keep: `\w` only knows ASCII, so these are
+// the word characters of all languages. Marks (accents, vowel signs) and zero-width joiners belong
+// to the letter before them, and are parts of emoji otherwise.
+const SANITIZE_REGEX = /(\p{L}[\p{M}\p{Join_Control}]*|[\p{N}_\s])|[^]/gu,
+  SPLIT_WORDS_REGEX = /\s+/,
   NEVER_REGEX = /.^/;
 
 /**
@@ -21,14 +22,14 @@ const SANITIZE_REGEX = /[^\p{L}\p{M}\p{N}\p{Join_Control}_\s]/gu,
  */
 export function makeSearchRegex(search: string): RegExp {
   // sanitize search string (trim and remove non-word characters)
-  search = search.trim().replace(SANITIZE_REGEX, "");
-  return search
-    ? new RegExp(
-        // join words `|` to match any of them
-        search.trim().replace(SPLIT_WORDS_REGEX, "|"),
-        "gi",
-      )
-    : NEVER_REGEX;
+  search = search.replace(SANITIZE_REGEX, "$1").trim();
+  if (!search) return NEVER_REGEX;
+  // the same letter can be one character or a letter and a mark, so look for both
+  const words = search
+    .split(SPLIT_WORDS_REGEX)
+    .flatMap(word => [word, word.normalize("NFC"), word.normalize("NFD")]);
+  // join words `|` to match any of them
+  return new RegExp([...new Set(words)].join("|"), "giu");
 }
 
 const disposeAll = (list: { dispose: VoidFunction }[]) => {
