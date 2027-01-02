@@ -150,7 +150,7 @@ age(); // => 34
 
 ##### Caching only used properties
 
-When [caching](#caching-keys) is enabled, eager evaluation will create memos for each key, regardless of if it was accessed or not. As `lazy` waits for your read, the memos are created only for accessed keys.
+When [caching](#caching-keys-memo) is enabled, eager evaluation will create memos for each key, regardless of if it was accessed or not. As `lazy` waits for your read, the memos are created only for accessed keys.
 
 ```ts
 const [user, setUser] = createSignal({

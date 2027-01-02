@@ -10,7 +10,7 @@
 [![tested with vitest](https://img.shields.io/badge/tested_with-vitest-6E9F18?style=for-the-badge&logo=vitest)](https://vitest.dev)
 
 - [`createVirtualList`](#createvirtuallist) - A headless utility function for [virtualized lists](https://www.patterns.dev/vanilla/virtual-lists/)
-- [`VirtualList`](#virtuallist) - a basic, unstyled component based on `createVirtualList`
+- [`VirtualList`](#virtuallist-) - a basic, unstyled component based on `createVirtualList`
 
 ## Installation
 
