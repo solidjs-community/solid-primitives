@@ -27,6 +27,20 @@ describe("makeSearchRegex", () => {
     expect(makeSearchRegex("a.bc").test("a.bc")).toBe(false);
   });
 
+  test.each([
+    ["Müller", "Herr Müller", ["Müller"]],
+    ["über uns", "Über uns", ["Über", "uns"]],
+    ["cafe\u0301", "the cafe\u0301 is open", ["cafe\u0301"]], // e + combining accent
+    ["привет", "Привет, мир", ["Привет"]],
+    ["東京", "東京タワー", ["東京"]],
+    ["안녕", "안녕하세요", ["안녕"]],
+    ["हिन्दी", "यह हिन्दी है", ["हिन्दी"]], // vowel signs are marks
+    ["می\u200cخواهم", "من می\u200cخواهم", ["می\u200cخواهم"]], // zero-width non-joiner
+    ["(привет!)", "привет", ["привет"]],
+  ])("matches words in other languages: %s", (search, text, expected) => {
+    expect(text.match(makeSearchRegex(search))).toEqual(expected);
+  });
+
   test("trims search", () => {
     expect(makeSearchRegex("   abc   ").test("abc")).toBe(true);
     expect(makeSearchRegex("   abc   ").test("hello abc")).toBe(true);
