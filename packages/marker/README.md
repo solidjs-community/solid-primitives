@@ -130,7 +130,7 @@ const highlight = createMarker(text => <mark>{text()}</mark>);
 Regex returned by `makeSearchRegex` will:
 
 - match the searched text case-insensitively
-- escape all regex special characters (only words can be matched)
+- escape all regex special characters (only words can be matched, in any language)
 - trim the searched text
 - match multiple words independently
 
