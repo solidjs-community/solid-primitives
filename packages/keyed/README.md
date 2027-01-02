@@ -429,7 +429,7 @@ You can treat `on` prop like sources argument of the Solid's `on` helper, and th
 
 #### Using with Transition
 
-`<Rerun>` can be used together with [`solid-transition-group`](#https://github.com/solidjs/solid-transition-group) to animate single component's transition, on state change.
+`<Rerun>` can be used together with [`solid-transition-group`](https://github.com/solidjs/solid-transition-group) to animate single component's transition, on state change.
 
 ```tsx
 <Transition name="your-animation" mode="outin">

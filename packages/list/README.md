@@ -13,7 +13,7 @@
 A control-flow component and underlying helper for iterating over arrays. Provides additional `recycle` option. If enabled, the mapped elements are reused.
 `<List>` is based on `<For>` and has all of it's functionalities, but it can also recycle elements. The examples are interchangeable with `<For>`, wherever `recycle` is not used.
 
-- [`List`](#list) — Component that provides additional `recycle` option besides standard `For` functionality.
+- [`List`](#recycle-list) — Component that provides additional `recycle` option besides standard `For` functionality.
 - [`listArray`](#listarray) — The underlying reactive array mapper that powers `<List>`, usable outside JSX.
 
 ## Installation
